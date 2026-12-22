@@ -602,7 +602,7 @@ function bindMark(group,list,id){
 function animateActor(group,time,air,swing,fighter){
  const {model,joints:j,sole,shade}=actors.get(group),idle=1-gait,breath=Math.sin(time*2.36)*idle;
  shade.visible=!choosing&&!(mechAnim?.swim?.deep>.3)&&!(Math.abs(group.parent.position.x)<4&&group.parent.position.z<6&&group.parent.position.z>-6);
- j.hips.position.x=.018*Math.cos(stride)*gait;j.hips.rotation.y=-.083*swing;
+ j.hips.position.x=.018*Math.cos(stride)*gait;j.hips.rotation.set(0,-.083*swing,0);
  j.spine.rotation.set(.02+gait*(.04+.095*runBlend)+(fighter?.09-fighter.stun:0),.105*swing,-.014*idle);
  j.chest.rotation.set(-.013*breath,.103*swing+.015*idle*Math.sin(time),.018*swing);
  j.neck.rotation.x=-.042*gait;j.head.rotation.set(.006*breath,-.123*swing+.019*idle*Math.sin(time*.81),.012*idle);if(!fighter&&!closeView)headsGlance(j.head,time,idle);
@@ -3476,6 +3476,7 @@ function rcMats(){
   check:new T.MeshBasicMaterial({map:tex(256,64,(g,w,h)=>{for(let i=0;i<16;i++)for(let j=0;j<4;j++){g.fillStyle=(i+j)%2?'#f4f4f2':'#121315';g.fillRect(i*16,j*16,16,16)}}),polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),line:new T.MeshBasicMaterial({color:'#f4f4f2',polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),
   flame:new T.MeshBasicMaterial({color:'#a9d2ff',transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false})}
 }
+const rcLift=(x,z)=>campus.north.railway.lift(x,z);
 function rcBuild(t){
  const g=new T.Group(),m=rcMats(),lamps=[];g.name='race';
  const cross=(i,s,off)=>{const x=t.X[i]+Math.cos(t.H[i])*s*off,z=t.Z[i]-Math.sin(t.H[i])*s*off;for(let j=0;j<t.n;j+=3)if(Math.abs(j-i)*RC_STEP>34){const dx=x-t.X[j],dz=z-t.Z[j];const q=dx*dx+dz*dz,h=Math.min(t.A[j],t.B[j]);if(q<49&&q<(h+(j<i?.5:-.5))**2)return true}return false};
@@ -3483,17 +3484,17 @@ function rcBuild(t){
  for(let from=0;from<t.n-1;from+=60){const p=[],u=[],n=[],idx=[];
   for(const s of [1,-1]){let last=-1;for(let i=from;i<=Math.min(from+60,t.n-1);i++){const half=(s>0?t.A:t.B)[i];if(cross(i,s,half)){last=-1;continue}
     const c=Math.cos(t.H[i])*s,e=-Math.sin(t.H[i])*s,b=p.length/3,q=i*RC_STEP/16*s,v=turn(i)?0:.5;
-    for(const [o,y,k] of [[0,.03,.02],[.14,.88,.42],[.14,.88,.42],[.34,.88,.48],[.34,.88,.42],[.5,.03,.02]]){p.push(t.X[i]+c*(half+o),y,t.Z[i]+e*(half+o));u.push(q,v+k)}
+    for(const [o,y,k] of [[0,.03,.02],[.14,.88,.42],[.14,.88,.42],[.34,.88,.48],[.34,.88,.42],[.5,.03,.02]]){p.push(t.X[i]+c*(half+o),y+rcLift(t.X[i],t.Z[i]),t.Z[i]+e*(half+o));u.push(q,v+k)}
     n.push(-c,.16,-e,-c,.16,-e,0,1,0,0,1,0,c,.16,e,c,.16,e);
     if(last>=0)for(const a of [0,2,4])idx.push(last+a,last+a+1,b+a,b+a,last+a+1,b+a+1);last=b}}
   if(!idx.length)continue;const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(p,3));o.setAttribute('uv',new T.Float32BufferAttribute(u,2));o.setAttribute('normal',new T.Float32BufferAttribute(n,3));o.setIndex(idx);const w=new T.Mesh(o,m.wall);w.receiveShadow=!PHONE;g.add(w)}
  // arrows on the outside of the turns
  const signs=[[],[]];for(let i=8;i<t.n-8;i+=3){const k=t.K[i];if(Math.abs(k)<.022)continue;const s=k>0?-1:1,half=(s>0?t.A:t.B)[i];if(!cross(i,s,half+.3))signs[k>0?0:1].push([i,s,half+.32])}
  signs.forEach((list,left)=>{if(!list.length)return;const q=new T.PlaneGeometry(1.75,1.1);if(!left){const uv=q.attributes.uv;for(let i=0;i<4;i++)uv.setX(i,1-uv.getX(i))}const o=new T.InstancedMesh(q,m.arrow,list.length),M=new T.Object3D();
-  list.forEach(([i,s,d],n)=>{M.position.set(t.X[i]+Math.cos(t.H[i])*s*d,1.5,t.Z[i]-Math.sin(t.H[i])*s*d);M.rotation.y=t.H[i]+Math.PI+s*.75;M.updateMatrix();o.setMatrixAt(n,M.matrix)});o.frustumCulled=false;g.add(o)});
+  list.forEach(([i,s,d],n)=>{M.position.set(t.X[i]+Math.cos(t.H[i])*s*d,1.5+rcLift(t.X[i],t.Z[i]),t.Z[i]-Math.sin(t.H[i])*s*d);M.rotation.y=t.H[i]+Math.PI+s*.75;M.updateMatrix();o.setMatrixAt(n,M.matrix)});o.frustumCulled=false;g.add(o)});
  // gates across the street
  const arch=(s,face,opt={})=>{const [x,z,h]=rcPoint(t,s),i=Math.round(s/RC_STEP),a=t.A[i]+.6,b=t.B[i]+.6,o=new T.Group(),w=a+b,mid=(a-b)/2,box=(X,Y,D,px,py,pz,k)=>{const q=new T.Mesh(new T.BoxGeometry(X,Y,D),k);q.position.set(px,py,pz);o.add(q);return q};
-  o.position.set(x,0,z);o.rotation.y=h;for(const px of [a,-b])for(const pz of [-.28,.28])box(.13,5.6,.13,px,2.8,pz,m.dark);for(const px of [a,-b])for(let y=.6;y<5.4;y+=.8)box(.07,.07,.62,px,y,0,m.dark);
+  o.position.set(x,rcLift(x,z),z);o.rotation.y=h;for(const px of [a,-b])for(const pz of [-.28,.28])box(.13,5.6,.13,px,2.8,pz,m.dark);for(const px of [a,-b])for(let y=.6;y<5.4;y+=.8)box(.07,.07,.62,px,y,0,m.dark);
   box(w+.3,.12,.62,mid,5.55,0,m.dark);box(w+.3,.12,.62,mid,4.3,0,m.dark);const p=new T.Mesh(new T.PlaneGeometry(Math.min(w-.2,7.4),1.15),face);p.position.set(mid,4.92,-.34);p.rotation.y=Math.PI;o.add(p);
   if(opt.lights){p.position.y=6.25;box(w+.3,.12,.3,mid,6.9,0,m.dark);const hold=box(3.5,1.06,.3,mid,4.92,-.2,m.dark);for(let k=0;k<4;k++){const l=new T.Mesh(new T.CircleGeometry(.36,24),new T.MeshBasicMaterial({color:'#2a2e34'}));l.position.set(mid+1.26-k*.84,4.92,-.37);l.rotation.y=Math.PI;o.add(l);lamps.push(l.material)}}
   if(opt.ground){const f=new T.Mesh(new T.PlaneGeometry(w-1.2,opt.ground),opt.check?m.check:m.line);f.rotation.x=-Math.PI/2;f.position.set(mid,.085,opt.at||0);f.renderOrder=1;o.add(f)}g.add(o)};
@@ -3518,7 +3519,7 @@ const rcEl={};
 <svg class="car" viewBox="0 0 64 104"><path class="body" d="M14 22Q14 8 32 8T50 22V84Q50 96 32 96T14 84Z"/><path class="body" d="M18 40Q32 33 46 40L43 50H21ZM21 76H43L45 85Q32 90 19 85Z"/>
 <path data-p="bumper" d="M12 14Q32 -4 52 14L48 18Q32 5 16 18Z"/><rect data-p="engine" x="22" y="17" width="20" height="16" rx="3"/><path data-p="gearbox" d="M28 37H36V52L40 57V68H24V57L28 52Z"/><rect data-p="fl" x="4" y="22" width="9" height="19" rx="3"/><rect data-p="fr" x="51" y="22" width="9" height="19" rx="3"/><rect data-p="rl" x="4" y="66" width="9" height="19" rx="3"/><rect data-p="rr" x="51" y="66" width="9" height="19" rx="3"/></svg>
 <svg class="map" viewBox="0 0 100 100"><path class="a"/><path class="b"/><g></g></svg><div class="turn" hidden>${S('<path d="M6 21V13Q6 8 11 8H19M14 3L19 8L14 13" stroke-width="3"/>')}</div>
-<div class="lights" hidden><i></i><i></i><i></i><i></i></div><div class="msg" hidden></div><div class="boost"><span>Турбо</span><i><u></u></i></div></div>
+<div class="lights" hidden><i></i><i></i><i></i><i></i></div><div class="msg" hidden></div><div class="boost"><span>${PHONE?"Турбо":"Турбо · Shift"}</span><i><u></u></i></div></div>
 <button id="rcNear" hidden></button>
 <div id="rcAsk" hidden><b></b><div class="what"></div><div class="btns"><button data-a="yes" class="main">Принять гонку</button><button data-a="no">Не сейчас</button></div></div>
 <div id="rcMenu" class="rcwin" hidden><div class="box"></div></div><div id="rcEnd" class="rcwin" hidden><div class="box"></div></div>
@@ -3531,6 +3532,7 @@ const rcHero=()=>NET.on&&NET.name||names[selected]||'Ты';
 
 /* ---- going to the grid ---- */
 function raceBusy(){return !!RC||!!rcAsk}
+const RC_SKILL=[[.87,.83,.79],[.985,.95,.915],[1.045,1.02,.99]],RC_LEVEL=['Легко','Нормально','Сложно'];   // how close to the limit the machine drives
 function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  if(RC)rcFinish(true);if(duel||choosing)return;if(!started){started=true;reset();$('intro').hidden=true}
  let t;try{t=rcTrack(o.t)}catch(e){console.error(e);notify('Трасса не построилась');return}
@@ -3542,8 +3544,8 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  const [x,z,h]=at(o.grid);mechRace=RC_API;const car=mech.raceIn(name,x,z,h);if(!car){mechRace=null;RC.dead=true;rcFinish(true);notify('Машин слишком много, гонка не началась');return}
  RC.car=car;RC.i=rcAt(t,x,z,Math.round(RC_START/RC_STEP),30);
  if(o.peer)RC.rivals.push({id:o.peer,name:NET.players.get(o.peer)?.name||'Соперник',color:o.other,i:RC.i,s:RC_START,fin:null});
- const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>p!==o.paint),kinds=mech.KINDS.filter(k=>k!=='bus'&&k!=='van');let grid=0;
- for(let n=0;n<(o.bots||0);n++){if(grid===o.grid)grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*2+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:[.985,.95,.915][n],i:RC.i,fin:null});grid++}
+ const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>p!==o.paint&&p!==o.other),kinds=mech.KINDS.filter(k=>k!=='bus'&&k!=='van');let grid=o.peer?2:0;
+ for(let n=0;n<(o.bots||0);n++){if(grid===o.grid)grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*2+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:RC_SKILL[o.level??1][n],far:!!o.peer&&!o.host,i:RC.i,fin:null});grid++}
  for(const b of RC.rivals)if(b.bot)rcBotDraw(b,.001);
  {const c=new T.ConeGeometry(.13,1.1,10,1,true);c.rotateX(-Math.PI/2);c.translate(0,0,-.55);RC.flames=[-.45,.45].map(q=>{const f=new T.Mesh(c,rcMats().flame);f.position.set(q,.33,-car.spec.half+.05);f.visible=false;f.userData.noCast=true;car.root.add(f);return f});
   RC.bumper=new T.Mesh(new T.BoxGeometry(1.5,.2,.07),new T.MeshStandardMaterial({color:o.paint,roughness:.5}));RC.bumper.visible=false;RC.bumper.userData.noCast=true;car.root.add(RC.bumper);RC.tail=RC.bumper.clone();car.root.add(RC.tail);
@@ -3589,15 +3591,17 @@ window.raceTurbo=on=>on?rcHeld.add('pad'):rcHeld.delete('pad');
 
 /* ---- every frame ---- */
 function rcReset(){const r=RC,c=r.car,[x,z,h]=rcPoint(r.t,Math.max(3,r.s-2));Object.assign(c,{x,z,h,vx:0,vz:0,u:0,w:0,steer:0});r.stuck=r.lost=0;r.boost=Math.max(r.boost,.15);r.kept=null;mech.raceSnap();rcSay('Машина снова на дороге',1.2)}
-let rcDark=null;   // nobody sits in the cars of the machine, so their glass is dark
+let rcDark=null,rcTold=0;   // nobody sits in the cars of the machine, so their glass is dark
 function rcBotDraw(b,dt){const [x,z,h]=rcPoint(RC.t,b.s,b.lane),turn=RC.t.K[rcClamp(Math.round(b.s/RC_STEP),0,RC.t.n-1)];b.car=mech.ghost(b.id,b.car0,x,z,h+rcClamp((b.slip||0)/Math.max(b.u,6),-.25,.25),rcClamp(turn*9,-1,1),b.u,dt,0);if(b.car){if(!b.dark){b.dark=1;const m=rcDark??=Object.assign(CARS.glassMat().clone(),{opacity:.93});b.car.root.traverse(o=>{if(o.material===CARS.glassMat())o.material=m})}b.car.vx=Math.sin(h)*b.u;b.car.vz=Math.cos(h)*b.u}}
 function rcBots(dt){
  const r=RC,t=r.t,me={s:r.s,lane:rcSide(t,r.car.x,r.car.z,r.i),u:r.car.u};
- for(const b of r.rivals)if(b.bot){
+ if(r.o.peer){const h=r.rivals[0];h.lane=h.car?rcSide(t,h.car.x,h.car.z,h.i):0;h.u=h.car?.u||0;if(r.o.host&&!r.gone&&(r.botAt=(r.botAt||0)-dt)<=0&&r.rivals.length>1){r.botAt=.16;NET.bus.send(r.o.peer,{k:'racebots',v:r.rivals.slice(1).map(b=>[+b.s.toFixed(1),+b.lane.toFixed(2),+b.u.toFixed(1),b.fin==null?0:+b.fin.toFixed(2)])})}}
+ for(const b of r.rivals)if(b.bot&&b.far&&!r.gone){b.s=Math.min(t.L-6,b.s+b.u*dt);if(b.to){b.to[0]+=b.u*dt;b.s+=(b.to[0]-b.s)*Math.min(1,dt*5);b.lane+=(b.to[1]-b.lane)*Math.min(1,dt*5);b.u+=(b.to[2]-b.u)*Math.min(1,dt*6)}rcBotDraw(b,dt)}
+ else if(b.bot){
   const i=rcClamp(Math.round(b.s/RC_STEP),0,t.n-1),ahead=rcClamp(i+Math.round(4+b.u*.4),0,t.n-1),gap=me.s-b.s;let v=0;
   if(!r.hold)v=t.V[ahead<t.n?Math.min(i+2,t.n-1):i]*b.skill*(1+rcClamp(gap/240,-.2,.08));if(b.fin!=null)v=Math.max(0,Math.min(12,(t.L-8-b.s)*.6));
   let aim=rcClamp(t.K[ahead]*60,-1,1)*(Math.min(t.A[i],t.B[i])-1.9);
-  for(const o of [me,...r.rivals.filter(q=>q.bot&&q!==b)]){const d=o.s-b.s;if(d>0&&d<13+b.u*.25){const side=b.lane-o.lane;if(Math.abs(side)<2.15){aim=o.lane+(side>=0?2.3:-2.3);if(aim>t.A[i]-1.15)aim=o.lane-2.3;if(aim<-t.B[i]+1.15)aim=o.lane+2.3;if(d<6.2)v=Math.min(v,Math.max(3,o.u-1.5));else if(d<9)v=Math.min(v,o.u+1)}}else if(d>-5&&d<=0&&Math.abs(b.lane-o.lane)<2.3)aim=b.lane+(b.lane>=o.lane?1.5:-1.5)}
+  for(const o of [me,...r.rivals.filter(q=>q!==b&&(q.bot||q.car&&!q.out))]){const d=o.s-b.s;if(d>0&&d<13+b.u*.25){const side=b.lane-o.lane;if(Math.abs(side)<2.15){aim=o.lane+(side>=0?2.3:-2.3);if(aim>t.A[i]-1.15)aim=o.lane-2.3;if(aim<-t.B[i]+1.15)aim=o.lane+2.3;if(d<6.2)v=Math.min(v,Math.max(3,o.u-1.5));else if(d<9)v=Math.min(v,o.u+1)}}else if(d>-5&&d<=0&&Math.abs(b.lane-o.lane)<2.3)aim=b.lane+(b.lane>=o.lane?1.5:-1.5)}
   if(!r.hold||b.fin!=null){b.u+=rcClamp(v-b.u,-13*dt,(b.u<8?6.4:5.6*(1-(b.u/36)**3))*dt);b.u=Math.max(0,b.u)}
   aim=rcClamp(aim,-t.B[i]+1.15,t.A[i]-1.15);const want=rcClamp((aim-b.lane)*1.6,-2.6,2.6)*Math.min(1,b.u/8);b.slip=(b.slip||0)+(want-(b.slip||0))*Math.min(1,dt*5);b.lane=rcClamp(b.lane+b.slip*dt,-t.B[i]+1.05,t.A[i]-1.05);b.s=Math.min(t.L-6,b.s+b.u*dt);
   if(b.fin==null&&b.s>=t.end-2.2)b.fin=r.time;rcBotDraw(b,dt)}
@@ -3608,7 +3612,7 @@ function rcStep(dt){
  // the lights: red, red, yellow, green, the same on the gantry and on the screen
  let lamp=-1;RC_LIGHTS.forEach((q,i)=>{if(r.time>=q)lamp=i});
  if(lamp!==r.lamp){r.lamp=lamp;const col=['#ff2a1f','#ff2a1f','#ffd92e','#35e567'];r.built.lamps.forEach((m,i)=>m.color.set(lamp===3?(i===3?col[3]:'#2a2e34'):i<=lamp?col[i]:'#2a2e34'));[...rcEl.lights.children].forEach((e,i)=>e.className=(lamp===3?i===3:i<=lamp)?['r','r','y','g'][i]:'');
-  if(lamp>=0){tone(lamp===3?920:lamp===2?520:430,lamp===3?920:lamp===2?520:430,lamp===3?.55:.16);haptic(lamp===3?'good':'tap')}if(lamp===3){r.phase='go';r.hold=false;rcSay('Вперёд!',.9,'go');r.greenT=1.1}}
+  if(lamp>=0){tone(lamp===3?920:lamp===2?520:430,lamp===3?920:lamp===2?520:430,lamp===3?.55:.16);haptic(lamp===3?'good':'tap')}if(lamp===3){r.phase='go';r.hold=false;rcSay('Вперёд!',.9,'go');r.greenT=1.1;if(!rcTold){rcTold=1;setTimeout(()=>{if(RC===r)rcSay(PHONE?'Турбо: держи кнопку с молнией':'Турбо: держи Shift',4)},2600)}}}
  if(r.greenT>0&&(r.greenT-=dt)<=0)rcEl.lights.hidden=true;
  if(r.hold){c.vx=c.vz=c.w=0}
  r.i=rcAt(t,c.x,c.z,r.i,Math.ceil(4+Math.abs(c.u)*.1)+6);r.s=rcAlong(t,c.x,c.z,r.i);
@@ -3675,13 +3679,13 @@ function rcMenu(to=null){
   box.innerHTML=`<header><h3>${p?'Гонка: '+rcEsc(p.name):'Гонка'}</h3><button data-m="close" aria-label="Закрыть">Закрыть</button></header>
   <div class="tracks">${RC_DEFS.map(d=>{const t=rcShape(d.id);return `<button data-t="${d.id}" class="${d.id===rcPick.t?'on':''}"><svg viewBox="0 0 100 100">${t.svg}</svg><b>${d.t}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км${rcBest[d.id]?' · '+rcTime(rcBest[d.id].t):''}</small></button>`}).join('')}</div>
   <div class="cars">${mech.KINDS.map(k=>`<button data-c="${k}" class="${k===rcPick.c?'on':''}"><img alt="" src="${rcPhoto(k)}"><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b></button>`).join('')}</div>
-  <footer>${p?`<p>Обе машины одинаково быстрые, отличается только вид.</p>`:`<div class="seg">${[[3,'Три соперника'],[1,'Один соперник'],[0,'На время']].map(([v,x])=>`<button data-s="${v}" class="${v===rcPick.solo?'on':''}">${x}</button>`).join('')}</div>`}<button data-m="go" class="main">${p?'Вызвать на гонку':'На старт'}</button></footer>`;
+  <footer><div class="seg">${(p?[[0,'Вдвоём'],[2,'И два бота']]:[[3,'Три бота'],[1,'Один бот'],[0,'На время']]).map(([v,x])=>`<button data-s="${v}" class="${v===(p?rcPick.bots||0:rcPick.solo)?'on':''}">${x}</button>`).join('')}</div>${(p?rcPick.bots:rcPick.solo)?`<div class="seg">${RC_LEVEL.map((x,v)=>`<button data-l="${v}" class="${v===(rcPick.level??1)?'on':''}">${x}</button>`).join('')}</div>`:''}<button data-m="go" class="main">${p?'Вызвать на гонку':'На старт'}</button></footer>`;
   box.querySelector('.cars').scrollLeft=keep};
  draw();rcEl.menu.hidden=false;netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');
  rcEl.menu.onclick=e=>{if(e.target===rcEl.menu){close();return}const b=e.target.closest('button');if(!b)return;haptic('tap');const d=b.dataset;
-  if(d.t)rcPick.t=d.t;if(d.c)rcPick.c=d.c;if(d.s)rcPick.solo=+d.s;if(d.t||d.c||d.s){draw();return}
+  if(d.t)rcPick.t=d.t;if(d.c)rcPick.c=d.c;if(d.s){if(p)rcPick.bots=+d.s;else rcPick.solo=+d.s}if(d.l)rcPick.level=+d.l;if(d.t||d.c||d.s||d.l){draw();return}
   if(d.m==='close'){close();return}
-  if(d.m==='go'){try{localStorage.setItem('bratva-race',JSON.stringify({t:rcPick.t,c:rcPick.c,solo:rcPick.solo}))}catch{}close();if(to)rcInvite(to);else rcStart({t:rcPick.t,c:rcPick.c,paint:rcPaint(),grid:rcPick.solo,bots:rcPick.solo})}};
+  if(d.m==='go'){try{localStorage.setItem('bratva-race',JSON.stringify({t:rcPick.t,c:rcPick.c,solo:rcPick.solo,level:rcPick.level??1,bots:rcPick.bots||0}))}catch{}close();if(to)rcInvite(to);else rcStart({t:rcPick.t,c:rcPick.c,paint:rcPaint(),grid:rcPick.solo,bots:rcPick.solo,level:rcPick.level??1})}};
  const close=()=>{rcEl.menu.hidden=true;if(started)renderer.domElement.focus()};rcEl.menu.close=close;
 }
 const rcShots={};function rcPhoto(k){const key=k+rcPaint();if(rcShots[key])return rcShots[key];try{return rcShots[key]=NET.carPhoto(k)}catch{return ''}}
@@ -3689,28 +3693,29 @@ const rcShots={};function rcPhoto(k){const key=k+rcPaint();if(rcShots[key])retur
 /* ---- with a friend ---- */
 const rcOk=m=>RC_DEFS.some(d=>d.id===m.t)&&mech.KINDS.includes(m.c),rcHex=(v,d='#123a86')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 function rcInvite(id){const p=NET.players.get(id);if(!p||RC||duel)return;if(p.busy){notify(p.name+' сейчас занят');return}
- rcAsked={id,t:rcPick.t,c:rcPick.c,until:performance.now()+33000};NET.bus.send(id,{k:'race',t:rcPick.t,c:rcPick.c,p:rcPaint()});notify('Вызов отправлен, жду ответа: '+p.name)}
+ rcAsked={id,t:rcPick.t,c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,until:performance.now()+33000};NET.bus.send(id,{k:'race',t:rcPick.t,c:rcPick.c,p:rcPaint(),n:rcPick.bots||0});notify('Вызов отправлен, жду ответа: '+p.name)}
 const rcPair=(a,b)=>a===b?(b==='#e6e8ea'?'#17191e':'#e6e8ea'):b;   // two cars of one colour cannot be told apart
-function rcHost(id,paint,o){const mine=rcPaint(),his=rcPair(mine,rcHex(paint));NET.bus.send(id,{k:'racego',t:o.t,c:o.c,p:his,q:mine});rcStart({t:o.t,c:o.c,paint:mine,other:his,grid:0,peer:id,host:true});if(RC)RC.ping=[]}
+function rcHost(id,paint,o){const mine=rcPaint(),his=rcPair(mine,rcHex(paint));NET.bus.send(id,{k:'racego',t:o.t,c:o.c,p:his,q:mine,n:o.bots||0});rcStart({t:o.t,c:o.c,paint:mine,other:his,grid:0,peer:id,host:true,bots:o.bots||0,level:o.level??1});if(RC)RC.ping=[]}
 function raceMessage(id,p,m){
  const mine=RC?.o.peer===id;
  if(m.k==='race'){if(!rcOk(m))return;if(rcAsked?.id===id){if(NET.bus.id<id){const o=rcAsked;rcAsked=null;rcHost(id,m.p,o)}return}
   if(RC||rcAsk||NET.ask||duel||choosing||!started){NET.bus.send(id,{k:'raceno',busy:1});return}
   rcAsk={id,t:m.t,c:m.c,p:rcHex(m.p),until:performance.now()+30000};const t=rcShape(m.t),k=m.c;rcEl.ask.firstElementChild.textContent=p.name+' вызывает тебя на гонку';
-  rcEl.ask.querySelector('.what').innerHTML=`<svg viewBox="0 0 100 100">${t.svg}</svg><div><b>${t.name}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км</small></div><img alt="" src="${rcPhoto(k)}"><div><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b><small>Машины равны</small></div>`;rcEl.ask.hidden=false;haptic('call')}
+  rcEl.ask.querySelector('.what').innerHTML=`<svg viewBox="0 0 100 100">${t.svg}</svg><div><b>${t.name}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км</small></div><img alt="" src="${rcPhoto(k)}"><div><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b><small>${m.n===2?'И два бота':'Машины равны'}</small></div>`;rcEl.ask.hidden=false;haptic('call')}
  else if(m.k==='raceyes'){const o=rcAsked;if(o?.id===id&&!duel&&!choosing&&started&&!RC){rcAsked=null;rcHost(id,m.p,o)}else NET.bus.send(id,{k:'racebye'})}
  else if(m.k==='raceno'){if(rcAsked?.id===id){rcAsked=null;notify(m.busy?p.name+' сейчас занят':p.name+' отказался от гонки')}}
  else if(m.k==='racego'){if(!rcOk(m))return;if(!(NET.raceYes===id||rcAsked?.id===id||mine&&RC.wantMe)||duel||choosing){NET.bus.send(id,{k:'racebye'});return}NET.raceYes=null;if(mine)RC.gone=true;
-  rcStart({t:m.t,c:m.c,paint:rcHex(m.p),other:rcHex(m.q),grid:1,peer:id,host:false});if(RC){RC.ping=[];NET.bus.send(id,{k:'racep',a:Math.round(performance.now())})}}
+  rcStart({t:m.t,c:m.c,paint:rcHex(m.p),other:rcHex(m.q),grid:1,peer:id,host:false,bots:m.n===2?2:0,level:1});if(RC){RC.ping=[];NET.bus.send(id,{k:'racep',a:Math.round(performance.now())})}}
  else if(m.k==='racep'&&mine){const now=performance.now();if(RC.o.host){NET.bus.send(id,{k:'racep',a:m.a,b:Math.round(now)});return}   // the guest learns the difference of the clocks
   if(!Number.isFinite(m.a)||!Number.isFinite(m.b))return;const rtt=now-m.a;RC.ping.push([rtt,m.b+rtt/2-now]);if(RC.ping.length<5)NET.bus.send(id,{k:'racep',a:Math.round(performance.now())});else{RC.off=RC.ping.sort((a,b)=>a[0]-b[0])[0][1];NET.bus.send(id,{k:'racerdy'})}}
  else if(m.k==='racerdy'&&mine&&RC.o.host&&RC.t0==null){const at=performance.now()+5200;RC.t0=at/1000;NET.bus.send(id,{k:'racelight',at:Math.round(at)})}
  else if(m.k==='racelight'&&mine&&!RC.o.host&&Number.isFinite(m.at))RC.t0=(m.at-(RC.off||0))/1000;
  else if(m.k==='racefin'&&mine&&Number.isFinite(m.v)){const b=RC.rivals[0];b.fin=Math.max(5,m.v);b.s=RC.t.end;if(RC.phase==='go'){rcSay(b.name+' финишировал. У тебя 60 секунд',2.6);RC.left=performance.now()+60000}if(!rcEl.end.hidden)rcResult()}
+ else if(m.k==='racebots'&&mine&&!RC.o.host&&Array.isArray(m.v)){m.v.slice(0,3).forEach((v,i)=>{const b=RC.rivals[i+1];if(!b||!Array.isArray(v)||!v.every(Number.isFinite))return;b.to=[rcClamp(v[0],0,RC.t.L),rcClamp(v[1],-6,6),rcClamp(v[2],0,60)];if(v[3]&&b.fin==null)b.fin=v[3]})}
  else if(m.k==='racebye'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(mine&&!RC.gone){RC.gone=true;RC.rivals[0].out=RC.rivals[0].fin==null;if(RC.t0==null){const n=p.name;rcFinish();notify(n+' вышел из гонки')}else{rcSay(p.name+' сошёл с трассы',2);if(!rcEl.end.hidden)rcResult()}}}
  else if(m.k==='raceagain'&&mine){RC.wantHim=true;if(!rcEl.end.hidden)rcResult();rcAgain()}
 }
-function rcAgain(){const r=RC;if(r?.wantMe&&r.wantHim&&r.o.host){r.gone=true;const {peer,other,t,c}=r.o;rcHost(peer,other,{t,c})}}
+function rcAgain(){const r=RC;if(r?.wantMe&&r.wantHim&&r.o.host){r.gone=true;const {peer,other,t,c,bots,level}=r.o;rcHost(peer,other,{t,c,bots,level})}}
 function raceGone(id){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.id===id)rcAsked=null;if(rcPick.to===id)rcEl.menu.hidden=true;if(RC?.o.peer===id&&!RC.gone){RC.gone=true;RC.rivals[0].out=RC.rivals[0].fin==null;RC.rivals[0].car=null;if(RC.t0==null)rcFinish();else{rcSay('Соперник отключился',2);if(!rcEl.end.hidden)rcResult()}}}
 function rcNetStep(){const r=RC,now=performance.now();r.born??=now;if(r.t0==null&&now-r.born>20000){rcFinish();notify('Соперник не вышел на старт');return}if(r.left&&now>r.left&&r.phase==='go'){r.left=0;r.phase='done';r.auto=true;r.endT=.4}}
 rcEl.ask.onclick=e=>{const a=e.target.dataset?.a;if(!a||!rcAsk)return;const id=rcAsk.id;rcAsk=null;rcEl.ask.hidden=true;if(a==='yes'){NET.raceYes=id;NET.bus.send(id,{k:'raceyes',p:rcPaint()});notify('Едем на старт…')}else NET.bus.send(id,{k:'raceno'})};
@@ -3738,7 +3743,7 @@ rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
 }
 window.__race={start:rcStart,track:rcTrack,defs:RC_DEFS,menu:rcMenu,result:()=>rcResult(),leave:()=>rcFinish(),get now(){return RC},pilot(v=true){if(RC)RC.pilot=v}};   // for the tests
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=35;
+const UI_VERSION=36;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
@@ -3905,7 +3910,7 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  else if(!overview)mech.follow(dt,camPos,aim);
  else if(!mech.driving)mark.visible=!mech.firstPerson;
  }else{camPos.set(-11+Math.sin(t*.14)*1.6,4.2,27.4);aim.set(-1,6,4);}
- {const q=campus.north.railway.touch(player.x,player.z,.32);if(q&&!mech.driving){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=campus.north.ground(player.x,player.z);floorY+=(lift-floorY)*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
+ const rail=campus.north.railway;rail.foot=jump+floorY;if(!mech.driving){if(rail.carry&&rail.flat&&jump===0&&Math.abs(floorY-rail.lift(player.x,player.z))<.1&&rail.onFlat(player.x,player.z)){player.x+=rail.carry[0];player.z+=rail.carry[1]}const q=rail.touch(player.x,player.z,.32,rail.foot);if(q){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=mech.driving?mech.carY:campus.north.ground(player.x,player.z),up=lift-floorY;if(mech.driving)floorY=lift;else if(jump>0&&Math.abs(up)>.25){const n=Math.max(0,jump-up);floorY+=jump-n;jump=n}else floorY+=up*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
  shadow.position.y=.104;shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=(WORLD.frozen?.55:1)*(1-jump*.38)*(1-(mechAnim?.swim?.deep||0));
  pins.forEach((p,i)=>{p.pin.position.y=.75+Math.sin(t*2.3+i)*.15;p.pin.rotation.y=t+i;p.pin.visible=!seen.has(metas[i].id);});
  if(overview){
