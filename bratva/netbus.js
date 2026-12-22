@@ -11,6 +11,7 @@ async function netLogin(){
  if(!window.firebase?.database)for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js'])await netScript((window.NET_LIB||'')+f);
  netApp??=firebase.initializeApp(NET_CONFIG,'bratva');
  if(NET_CONFIG.test)return 'test'+Math.random().toString(36).slice(2,12);
+ const known=await window.regUser?.();if(known)return known.uid;
  const user=netApp.auth().currentUser||(await new Promise(r=>{const off=netApp.auth().onAuthStateChanged(u=>{off();r(u)})}))||(await netApp.auth().signInAnonymously()).user;
  return user.uid;
 }

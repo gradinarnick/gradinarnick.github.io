@@ -965,11 +965,13 @@ $('cupHome').onclick=()=>leaveDuel();
 $('cupNew').onclick=()=>{leaveDuel();$('menuBack').click();$('cup').click()};
 $('difficulty').querySelectorAll('button').forEach(b=>b.onclick=()=>{level=+b.dataset.level;for(const e of $('difficulty').querySelectorAll('button'))e.classList.toggle('chosen',b===e)});
 function choose(i,id){
+ if(!heroOk(picks[0]))picks[0]=ME_ID;if(!i&&!heroOk(id))id=ME_ID;if(i&&!heroOk(picks[1])&&id===ME_ID)return;
 
  if(picks[1-i]===id)picks[1-i]=picks[i];picks[i]=id;
  for(let n=0;n<2;n++){
  const area=$('select'+n);area.replaceChildren();
  names.slice(0,heroN()).forEach((name,j)=>{
+ if(!n&&!heroOk(j)||n&&j===picks[0])return;
  const b=document.createElement('button');b.className=picks[n]===j?'chosen':'';
  const img=document.createElement('canvas');img.width=img.height=144;img.getContext('2d').drawImage(portraits[j],0,0);b.append(img,name);b.onclick=()=>choose(n,j);area.append(b)
  });
@@ -978,6 +980,7 @@ function choose(i,id){
 }
 let pendingMode=false;
 function selection(two,tournament=false){
+ if(heroNeeded())return;if(!heroOk(picks[0])||!regMember())picks[0]=selected;if(picks[1]===picks[0])picks[1]=picks[0]?0:1;
  cup=tournament?{stage:0}:null;
  $('choose').classList.toggle('cupMode',tournament);
  $('difficulty').hidden=two;$('begin').textContent=tournament?'Начать турнир':'Начать бой';
@@ -2982,7 +2985,8 @@ async function netStart(){
  if($('start').disabled||NET.busy)return;
  if(!renderer.isWebGLRenderer){$('netBtn').textContent='Нужен WebGL';return}
  if(NET.on){openPick();return}
- if(!NET.name){regOpen(netStart);return}
+ if(!regIn()||!NET.name){regOpen(netStart);return}
+ if(heroNeeded())return;
  NET.busy=true;$('netBtn').textContent='Подключаюсь…';
  try{
   NET.bus=await netOpen(NET.room,{n:NET.name,h:selected},{join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
@@ -3347,38 +3351,70 @@ const REG={me:null,known:{}};window.REG=REG;
 const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy(s,n).replace(/\s+/g,' ');const r={l:w(o.l,24),f:w(o.f,20),n:w(o.n,14),h:w(o.h,14)};if(o.g===1)r.g=1;return r.n?r:null};
 try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.known=JSON.parse(localStorage.getItem('bratva-known')||'{}')||{}}catch{}
 if(REG.me)NET.name=REG.me.n;meNames();
-const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header>
+// Google is the only way in, once per device. acc: {u number of the account, h print of the address, m may play the heroes of the bratva}.
+const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
+REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0}}catch{}
+const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
+const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
+const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
+async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
+// where Google does not let anybody sign in: windows inside other apps
+const regInside=!regApp&&/; wv\)|FBAN|FBAV|Instagram|TelegramBot|Telegram-|VKAndroidApp|Viber|WhatsApp|Line\//.test(navigator.userAgent);
+const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header><p class="lead"></p>
+<div class="or"><button type="button" data-r="google"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.600v5.500h7.100c4.200-3.800 6.600-9.500 6.600-16.100z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.600-5.400l-7.100-5.500c-2 1.300-4.500 2.100-7.500 2.100-5.700 0-10.600-3.900-12.300-9.100H4.300v5.700C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.700 28.100c-.4-1.300-.7-2.700-.7-4.100s.2-2.800.7-4.100v-5.700H4.300C2.800 17.200 2 20.500 2 24s.8 6.800 2.300 9.800z"/><path fill="#EA4335" d="M24 10.800c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C35 4.200 30 2 24 2 15.400 2 8 6.900 4.300 14.200l7.400 5.700c1.700-5.200 6.600-9.100 12.300-9.100z"/></svg><span>Войти через Google</span></button><button type="button" data-r="chrome" class="main">Открыть в браузере</button></div>
 <label><span>Никнейм</span><input name="n" maxlength="14" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Например, Kolya"></label><p class="bad" role="alert"></p>
-<footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer>
-<div class="or"><button type="button" data-r="google"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.600v5.500h7.100c4.200-3.800 6.600-9.500 6.600-16.100z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.600-5.400l-7.100-5.500c-2 1.300-4.500 2.100-7.500 2.100-5.700 0-10.600-3.900-12.300-9.100H4.300v5.700C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.700 28.100c-.4-1.300-.7-2.700-.7-4.100s.2-2.800.7-4.100v-5.700H4.300C2.800 17.200 2 20.500 2 24s.8 6.800 2.300 9.800z"/><path fill="#EA4335" d="M24 10.800c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C35 4.200 30 2 24 2 15.400 2 8 6.900 4.300 14.200l7.400 5.700c1.700-5.200 6.600-9.100 12.300-9.100z"/></svg><span>Войти через Google</span></button><p class="tip"></p></div></form>`;document.body.append(regBox);
+<footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer><p class="tip"></p><button type="button" data-r="out">Сменить аккаунт</button></form>`;document.body.append(regBox);
 let regThen=null,regFireOn=null;window.regOpen=(...a)=>regOpen(...a);
-const regForm=regBox.querySelector('form'),regBad=t=>regBox.querySelector('.bad').textContent=t,regCanGoogle=!/BratvaApp/.test(navigator.userAgent)&&location.protocol.startsWith('http')&&!NET_CONFIG.test;
+const regForm=regBox.querySelector('form'),regBad=t=>regBox.querySelector('.bad').textContent=t,regQ=k=>regBox.querySelector('[data-r='+k+']');
 // the login window may only be opened straight from the press, so its scripts are fetched beforehand
 const regFire=()=>regFireOn??=(async()=>{if(!window.firebase?.database)for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js'])await netScript((window.NET_LIB||'')+f);netApp??=firebase.initializeApp(NET_CONFIG,'bratva');return netApp})().catch(e=>{regFireOn=null;throw e});
-function regShow(){const g=REG.me?.g;regBox.querySelector('header b').textContent=REG.me?'Мой профиль':'Как тебя звать?';regForm.querySelector('.main').textContent=REG.me?'Сохранить':'Играть';regBox.querySelector('[data-r=close]').hidden=!REG.me;
- regBox.querySelector('.or').hidden=!regCanGoogle;regBox.querySelector('[data-r=google]').hidden=!!g;regBox.querySelector('.tip').textContent=g?'Вход через Google: '+(REG.me.f+' '+REG.me.l).trim():'Друзья увидят твоё имя из Google и узнают, что это ты.'}
-function regOpen(then=null){regThen=then;regForm.n.value=REG.me?.n||NET.name||'';regShow();regBad('');keys.clear();regBox.hidden=false;if(regCanGoogle)regFire().catch(()=>{});if(!PHONE)regForm.n.focus()}
+function regShow(){const inn=regIn(),full=[REG.me?.f,REG.me?.l].filter(Boolean).join(' ');regBox.classList.toggle('gate',!inn);
+ regBox.querySelector('header b').textContent=!inn?'Братва: Заокский':REG.me?.n&&!regBox.classList.contains('first')?'Мой профиль':'Как тебя звать?';
+ const lead=regBox.querySelector('.lead');lead.hidden=inn;lead.textContent=regInside?'Эта страница открыта внутри другого приложения, а Google разрешает вход только в обычном браузере.':'Вход через Google нужен один раз на этом устройстве.';
+ regBox.querySelector('.or').hidden=inn;regQ('google').hidden=regInside;regQ('chrome').hidden=!regInside;regBox.querySelector('label').hidden=regBox.querySelector('footer').hidden=!inn;
+ regForm.querySelector('footer .main').textContent=REG.me?.n&&!regBox.classList.contains('first')?'Сохранить':'Дальше';regQ('close').hidden=!REG.me?.n||regBox.classList.contains('first');
+ const tip=regBox.querySelector('.tip');tip.textContent=inn&&full?'Аккаунт Google: '+full:'';tip.hidden=!tip.textContent;regQ('out').hidden=!(regNeed&&inn)||regBox.classList.contains('first')}
+function regOpen(then=null){regThen=then;regForm.n.value=REG.me?.n||NET.name||REG.me?.f||'';regShow();regBad('');keys.clear();regBox.hidden=false;if(!regIn()&&!regApp&&!regInside)regFire().catch(()=>{});if(regIn()&&!PHONE)regForm.n.focus()}
 function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));localStorage.setItem('bratva-name',NET.name);return true}catch{return false}}
-regForm.onsubmit=e=>{e.preventDefault();const n=netTidy(regForm.n.value,14);if(n.length<2){regBad('Напиши никнейм, хотя бы две буквы');regForm.n.focus();return}
- const kept=regKeep({...REG.me,n,h:n});navigator.storage?.persist?.().catch(()=>{});document.activeElement?.blur();regBox.hidden=true;meNames();mePortrait();if(!choosing&&started)mechCard();
+regForm.onsubmit=e=>{e.preventDefault();if(!regIn())return;const n=netTidy(regForm.n.value,14);if(n.length<2){regBad('Напиши никнейм, хотя бы две буквы');regForm.n.focus();return}
+ const first=regBox.classList.contains('first'),kept=regKeep({...REG.me,n,h:n});navigator.storage?.persist?.().catch(()=>{});document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
- if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();const go=regThen;regThen=null;go?.()};
-async function regGoogle(){const b=regBox.querySelector('[data-r=google]');regBad('');b.disabled=true;
- try{const app=netApp||await regFire(),p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const u=(await app.auth().signInWithPopup(p)).user,w=(u.displayName||'').trim().split(/\s+/);
-  const saved=await regCloudGet(u.uid),n=regForm.n.value.trim()||saved?.id?.n||w[0]||'Игрок';regKeep({...saved?.id,n,h:n,f:w[0]||'',l:w.slice(1).join(' '),g:1});
-  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
-  regForm.n.value=REG.me.n;regShow();if(NET.on){netStop();netStart()}}
- catch(e){const c=e?.code||'';if(!/popup-closed|cancelled-popup/.test(c))regBad(/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google пока не включён. Играй с никнеймом.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':'Не получилось войти. Проверь интернет и нажми ещё раз.')}
+ if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
+async function regEnter(user){   // the account is known: from now on this device stays signed in
+ REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),saved=await Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]);
+ const old=REG.me?.n||saved?.id?.n||'';REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
+ if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
+ await regList();const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
+const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
+async function regGoogle(){const b=regQ('google');regBad('');b.disabled=true;
+ try{if(regApp){   // Google signs nobody in inside an app: the browser does it and brings the player back
+   const s=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');localStorage.setItem('bratva-login',s);location.href=REG_SITE+'login.html?s='+s;regBad('Войди в открывшемся браузере, потом игра откроется снова.')}
+  else{const app=netApp||await regFire(),p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await regEnter((await app.auth().signInWithPopup(p)).user)}}
+ catch(e){regBad(regWhy(e))}
  b.disabled=false}
+window.regToken=async(s,t)=>{let want='';try{want=localStorage.getItem('bratva-login');localStorage.removeItem('bratva-login')}catch{}if(!want||want!==s||!t)return;regBad('Вхожу…');
+ try{const app=netApp||await regFire();await regEnter((await app.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t))).user)}catch(e){regBad(regWhy(e)||'Не получилось войти. Нажми ещё раз.')}};
+{const m=/^#login=([0-9a-f]+),([\w.-]+)$/.exec(location.hash);if(m){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>regToken(m[1],m[2]),300)}}
+async function regOut(){if(NET.on)netStop();REG.acc=null;regAccKeep();REG.me=null;NET.name='';try{localStorage.removeItem('bratva-id');localStorage.removeItem('bratva-name')}catch{}try{(netApp||await regFire()).auth().signOut()}catch{}if(started)$('menuBack').click();regHeroes();regOpen()}
+// the online game asks for the same account
+window.regUser=async()=>{if(!regNeed)return null;const app=await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(u&&!u.isAnonymous)return u;REG.acc=null;regAccKeep();regOpen(netStart);throw Error('Войди через Google')};
 // the profile in the account: works when the database allows it, otherwise everything stays on the device
 async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
 function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg})).catch(()=>{})}
-regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle()};for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me)regBox.hidden=true});
+regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle();if(k==='out')regOut();
+ if(k==='chrome'){const u=location.host+location.pathname+location.search;if(/Android/.test(navigator.userAgent))location.href='intent://'+u+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';else{navigator.clipboard?.writeText('https://'+u).catch(()=>{});regBad('Ссылка скопирована. Вставь её в Safari или Chrome.')}}};
+for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me?.n&&regIn()&&!regBox.classList.contains('first'))regBox.hidden=true});
+// nothing behind the entrance may be used before it
+addEventListener('keydown',e=>{if(!regIn()&&!regBox.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}},true);
+/* the heroes of the bratva are only for the bratva: everybody else plays the hero he has made */
+function regHeroes(){const own=!regMember();document.body.classList.toggle('ownhero',own);if(own&&selected!==ME_ID&&ME.cfg&&!duel&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}}
+window.heroNeeded=()=>{if(heroOk(selected)&&(selected!==ME_ID||ME.cfg))return false;if(ME.cfg){selected=ME_ID;if(!choosing&&!duel){dress(body,skins,ME_ID);mechCard()}return false}notify('Сначала создай своего героя');meOpen();return true};
+readyFaces.then(()=>setTimeout(()=>{regHeroes();regList()},0));
 function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:REG.me})},250)}
 function regGot(p,v){const r=regClean(v);if(!r)return;const uid=p.id.slice(0,p.id.lastIndexOf('_')),full=r.g?(r.f+' '+r.l).trim().toLowerCase():'',old=REG.known[uid],twin=Object.entries(REG.known).some(([u,w])=>u!==uid&&w===full);
  r.mark=!full?'':old===full?'':twin?' · новое устройство':'';if(full&&old!==full){delete REG.known[uid];REG.known[uid]=full;const all=Object.keys(REG.known);for(const u of all.slice(0,Math.max(0,all.length-80)))delete REG.known[u];try{localStorage.setItem('bratva-known',JSON.stringify(REG.known))}catch{}}
  const first=!p.who;p.who=r;if(p.own)names[p.own]=r.h||p.name;if(first&&r.f)notify(p.name+' — это '+(r.f+' '+r.l).trim());netPanel()}
-if(!REG.me)regOpen();
+if(!regIn()||!REG.me)regOpen();
 {const b=document.createElement('button');b.id='regBtn';b.textContent='Мой профиль';b.onclick=()=>regOpen();$('netBtn').after(b)}
 
 /* ---------- settings on a computer (the phone has its own, phone.js): key O or the gear, also at the wheel ---------- */
@@ -3674,7 +3710,7 @@ rcEl.quit.onclick=e=>{const k=e.target.closest('[data-q]')?.dataset.q;if(!k)retu
 
 /* ---- choosing a track and a car ---- */
 function rcMenu(to=null){
- if(RC||duel||choosing||!$('choose').hidden)return;rcPick.to=to;if(!mech.KINDS.includes(rcPick.c))rcPick.c='sedan';keys.clear();const p=to&&NET.players.get(to);
+ if(RC||duel||choosing||!$('choose').hidden||heroNeeded())return;rcPick.to=to;if(!mech.KINDS.includes(rcPick.c))rcPick.c='sedan';keys.clear();const p=to&&NET.players.get(to);
  const draw=()=>{const box=rcEl.menu.firstElementChild,keep=box.querySelector('.cars')?.scrollLeft||0;
   box.innerHTML=`<header><h3>${p?'Гонка: '+rcEsc(p.name):'Гонка'}</h3><button data-m="close" aria-label="Закрыть">Закрыть</button></header>
   <div class="tracks">${RC_DEFS.map(d=>{const t=rcShape(d.id);return `<button data-t="${d.id}" class="${d.id===rcPick.t?'on':''}"><svg viewBox="0 0 100 100">${t.svg}</svg><b>${d.t}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км${rcBest[d.id]?' · '+rcTime(rcBest[d.id].t):''}</small></button>`}).join('')}</div>
@@ -3743,7 +3779,7 @@ rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
 }
 window.__race={start:rcStart,track:rcTrack,defs:RC_DEFS,menu:rcMenu,result:()=>rcResult(),leave:()=>rcFinish(),get now(){return RC},pilot(v=true){if(RC)RC.pilot=v}};   // for the tests
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=36;
+const UI_VERSION=37;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
@@ -3803,7 +3839,7 @@ for(const [x,y,z,c,v] of [[4,5,4,0xffecd5,1.62],[-3,3,-4,0xc2dfff,1.8],[-4,1,4,0
 }
 const floorShade=shadow.clone();floorShade.scale.set(1.29,1.15,1);floorShade.position.set(0,.069,0);studio.add(floorShade);
 function showCandidate(id){
- candidate=(id+HEROES)%HEROES;if(candidate===ME_ID&&!ME.cfg){candidate=selected;meOpen();return}spin=0;$('makeMe').textContent=ME.cfg?'Свой герой':'+ Свой герой';dress(body,skins,candidate);
+ candidate=(id+HEROES)%HEROES;if(!heroOk(candidate))candidate=ME_ID;if(candidate===ME_ID&&!ME.cfg){candidate=selected;meOpen();return}$('roster').classList.toggle('only',!regMember());spin=0;$('makeMe').textContent=ME.cfg?'Свой герой':'+ Свой герой';dress(body,skins,candidate);
  $('who').textContent=names[candidate];$('slot').textContent='0'+(candidate+1)+' / 0'+HEROES;
  $('disc').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===candidate));
 }
@@ -3846,7 +3882,7 @@ function mechCard(){
  card.querySelector('.face').style.backgroundSize='cover';
 }
 function mechHero(id){  // change hero where he stands, without the selection wheel
- id=(id+heroN())%heroN();if(id===selected||$('start').disabled)return;
+ id=(id+heroN())%heroN();if(!heroOk(id)){if(ME.cfg&&selected!==ME_ID)id=ME_ID;else{meOpen();return}}if(id===selected||$('start').disabled)return;
  originals??=body.children.map(o=>o.material);originalBases??=skins.map(o=>o.base);
  selected=id;dress(body,skins,id);mechCard();notify(names[id]);warmAround(id);
 }
