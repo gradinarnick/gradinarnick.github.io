@@ -5,7 +5,7 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 const phoneStick={x:0,y:0,on:false,wheel:0};   // wheel: analogue steering, -1 left .. 1 right
 let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
 const phoneView={w:innerWidth,h:innerHeight,turned:false};
-const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
 const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify(phoneCfg))}catch{}};
 // Short vibration for things that matter: never for steps, driving or holding a button. 0 off, 1 light, 2 strong.
 const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],crash:[45],hit:[14],hurt:[30],heavy:[22,30,38],good:[12,50,12,50,24],call:[40,60,40]},ORDER=['tap','pick','hit','door','bump','hurt','good','heavy','crash','call'];let until=0,rank=0;
@@ -171,9 +171,9 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const seg=(name,title,list)=>`<div class="row"><span>${title}</span><div class="seg" data-seg="${name}">${list.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`,
   slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
  panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
- <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="full">На весь экран</button></div>
+ <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
- <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки ◀ ▶'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}<div class="quick"><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
+ <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки ◀ ▶'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}<div class="quick"><button data-do="garage" data-in="walk car">Вызвать другую машину</button><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
  <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
  const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);
  strip.innerHTML='<p></p><div><button data-do="set-walk">Пешком</button><button data-do="set-car">Машина</button><button data-do="set-duel">Бой</button></div><div><button data-do="less">Меньше</button><button data-do="more">Больше</button><button data-do="back">Как было</button><button data-do="done" class="main">Готово</button></div>';
@@ -192,14 +192,14 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const open=on=>{free();panel.hidden=!on;phonePaused=on;if(on){page=real==='car'?'car':'game';show()}};
  gear.onclick=()=>open(true);
  panel.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave();place()};
- const doing={close:()=>open(false),moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
+ const doing={close:()=>open(false),reg:()=>{open(false);regOpen()},garage:()=>{open(false);NET.garage()},moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
   full:async()=>{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await goFull();show()},
   arrange:()=>{panel.hidden=true;edit=true;picked=null;mode=real||'walk';strip.hidden=false;layer.classList.add('edit');place();bar()},
   arrangeCar:()=>{doing.arrange();doing['set-car']()},net:()=>{open(false);$('netJoin').click()},places:()=>{open(false);$('placesOpen').click()},
   less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
   back:()=>{delete phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')];picked=null;place();bar()},
   done:()=>{edit=false;picked=null;strip.hidden=true;layer.classList.remove('edit');mode=real;place();open(true)}};
- const pick={music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
+ const pick={engine:v=>mechApi.setEngine(!!+v),music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
   wheel:async v=>{phoneCfg.wheel=v;phoneStick.wheel=0;if(v==='tilt'&&!await tiltOn()){phoneCfg.wheel='keys';alertNote('Этот телефон не отдаёт наклон. Поставил кнопки')}place()},
   view:v=>{phoneCfg.view=v;try{if(v==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit()}};
  const alertNote=t=>{const n=$('note');n.textContent=t;n.hidden=false};
