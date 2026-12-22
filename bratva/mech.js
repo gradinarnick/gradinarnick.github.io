@@ -107,28 +107,6 @@ function nameplate(parent,text,x,y,z){  // plain spaced lettering on the tailgat
  const t=new T.CanvasTexture(n);t.colorSpace=T.SRGBColorSpace;
  part(new T.PlaneGeometry(.56,.105),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}),x,y,z,parent).rotation.y=Math.PI;
 }
-function yellowBody(shell,hex='#c48a16'){
- const paint=paintMat(hex),pbox=(w,h,d,m,x,y,z)=>box(w,h,d,m,x,y,z,shell);
- profile(shell,s=>{s.moveTo(-2.12,.42);s.lineTo(-1.82,.36);s.absarc(-1.36,.37,.46,Math.PI,0,true);s.lineTo(.9,.36);s.absarc(1.36,.37,.46,Math.PI,0,true);
-  s.lineTo(2.1,.42);s.quadraticCurveTo(2.2,.62,2.08,.8);s.quadraticCurveTo(1.5,.96,.86,1.0);s.lineTo(-1.62,1.02);s.quadraticCurveTo(-2.14,.98,-2.16,.82);s.closePath();},1.82,paint,.07);
- profile(shell,s=>{s.moveTo(-1.66,.99);s.lineTo(.9,.98);s.lineTo(.3,1.5);s.lineTo(-1.22,1.52);s.closePath();},1.6,glass,.04);
- profile(shell,s=>{s.moveTo(-1.3,1.49);s.quadraticCurveTo(-.45,1.68,.36,1.48);s.lineTo(.3,1.45);s.lineTo(-1.25,1.46);s.closePath();},1.66,ivory,.04);
- for(const s of [-1,1]){
-  const x=s*.81;
-  const pillar=(z,y,len,tilt,w)=>{pbox(.05,len,w,paint,x,y,z).rotation.x=tilt};
-  pillar(.6,1.25,.8,-.86,.08);pillar(-.42,1.26,.53,0,.11);pillar(-1.44,1.25,.66,.71,.14);
-  pbox(.05,.05,3.6,steel,s*.915,.78,0);pbox(.035,.03,.17,steel,s*.925,.91,-.02);pbox(.035,.03,.17,steel,s*.925,.91,-.98);
-  pbox(.012,.56,.014,black,s*.913,.7,.62);pbox(.012,.56,.014,black,s*.913,.7,-.4);
-  pbox(.14,.11,.2,paint,s*1.0,1.09,.66);pbox(.1,.04,.06,black,s*.93,1.05,.68);
-  part(new T.CylinderGeometry(.14,.14,.07,16),lampF,s*.6,.7,2.16,shell).rotation.x=Math.PI/2;
-  part(new T.TorusGeometry(.145,.022,6,18),steel,s*.6,.7,2.19,shell);
-  pbox(.16,.07,.05,amber,s*.74,.52,2.21);pbox(.18,.3,.06,lampR,s*.68,.76,-2.19);
- }
- for(let i=0;i<4;i++)pbox(.7,.024,.04,steel,0,.6+i*.06,2.2);
- pbox(1.86,.17,.2,black,0,.45,2.15);pbox(1.86,.17,.2,black,0,.45,-2.16);pbox(1.6,.2,3.9,black,0,.36,0);
- plates(shell,'ЗК 016',2.256,.45,-2.236,.66);
- return {};
-}
 // Smooth panels: a surface lofted through cross sections. A section runs from the bottom centre round the side to the top centre.
 function curveAt(pts,t){  // Catmull-Rom through pts, t in control-point units
  const n=pts.length-1,i=Math.min(n-1,Math.max(0,Math.floor(t))),f=t-i,p=k=>pts[Math.max(0,Math.min(n,k))];
@@ -312,23 +290,23 @@ function turbineWheel(wheel,s,r){
  part(new T.ShapeGeometry(star),silver,s*.17,0,0,wheel).rotation.y=s*Math.PI/2;
 }
 const SPECS={
- yellow:{title:'Шмель',build:yellowBody,color:'#ffc23b',side:1,half:2.22,wheelbase:2.72,axle:1.36,drive:6.4,vmax:27.8,brake:15,reverse:6,grip:11,lat:14,low:.6,high:.17,roll:.0075,yaw:9},
+ yellow:{title:'Шмель',shape:'yellow',paint:'#e0a010',color:'#ffc23b',side:1,half:2.24,wheelbase:2.72,axles:CARS.K.yellow.axles,r:CARS.K.yellow.r,drive:6.4,vmax:27.8,brake:15,reverse:6,grip:11,lat:14,low:.6,high:.17,roll:.0075,yaw:9},
  blue:{title:'Альфа-Братва',build:shell=>blueBody(shell),color:'#4d8dff',side:-1,half:2.34,wheelbase:2.8,axles:[1.28,-1.52],r:.385,drive:5.6,vmax:27.8,brake:14,reverse:6,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7,hybrid:true,seated:true}
 };
 SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(shell,['#cfd4da','#eef1f4','#101214']),color:'#ffffff'};
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
-const shapeCar=k=>shell=>{const g=c.north.carGeo.bare(k),m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,color:SPECS[k].paint||'#8d9296',roughness:.3,metalness:.35,side:T.DoubleSide}));m.position.y=.02;shell.add(m);return {}},
+// bodies from cars.js: the colour of the paint is the colour of the instance
+const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(CARS.full(k,PHONE),CARS.material(),1);o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(hex||SPECS[k].paint||'#8d9296'));o.castShadow=o.receiveShadow=true;o.position.y=-.016;shell.add(o);return {}},
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:5.4,vmax:27.8,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:5.3},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:5.2,vmax:26.4,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:4.2,vmax:23.6,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:4.3,vmax:23.6,brake:12,yaw:5.5,roll:.013}});
 const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','white','dark'];
-for(const k of KINDS.slice(2)){SPECS[k].build=shapeCar(k)}
+for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
 const CALLED=/^(blue|yellow|sedan|wagon|jeep|van|bus):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
 function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=q[1],s={...SPECS[k],color:hex};
  if(k==='blue'){const a=new T.Color(hex),b=a.clone().lerp(new T.Color('#ffffff'),.16),d=a.clone().multiplyScalar(.09);s.title='Альфа';s.build=shell=>blueBody(shell,['#'+a.getHexString(),'#'+b.getHexString(),'#'+d.getHexString()])}
- else if(k==='yellow')s.build=shell=>yellowBody(shell,hex);
- else s.build=shell=>{const e=shapeCar(k)(shell);shell.children.at(-1).material.color.set(hex);return e};
+ else s.build=shapeCar(k,hex);
  return s;}
 // The bare model: metres, origin on the ground under the middle of the car, nose towards +z, driver side -x.
 function buildCar(name){
@@ -337,11 +315,7 @@ function buildCar(name){
  for(const z of spec.axles||[spec.axle,-spec.axle])for(const s of [-1,1]){
   const pivot=new T.Group(),wheel=new T.Group();pivot.position.set(s*.765,spec.r||.37,z);pivot.add(wheel);root.add(pivot);
   if(spec.hybrid)turbineWheel(wheel,s,spec.r);
-  else{
-   part(new T.CylinderGeometry(.37,.37,.27,28),rubber,0,0,0,wheel).rotation.z=Math.PI/2;
-   part(new T.CylinderGeometry(.245,.245,.28,24),steel,0,0,0,wheel).rotation.z=Math.PI/2;
-   for(let k=0;k<3;k++)box(.02,.42,.055,black,s*.146,0,0,wheel).rotation.x=k*Math.PI/3;part(new T.SphereGeometry(.065,12,10),steel,s*.15,0,0,wheel);
-  }
+  else{const o=new T.Mesh(CARS.wheel(spec.shape,s),CARS.material());o.castShadow=true;wheel.add(o);pivot.position.x=s*(CARS.track(CARS.K[spec.shape].hull,z)[1]-.15)}
   wheels.push({pivot,wheel,front:z>0});
  }
  return {name,spec,root,shell,wheels,door:extra.door,helm:extra.wheel};
