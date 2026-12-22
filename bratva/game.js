@@ -2515,29 +2515,33 @@ const ME_ID=7,HEROES=8,heroN=()=>ME.cfg?8:7;
 const meB64=(s,A=Uint16Array)=>new A(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),meTo64=a=>{const b=new Uint8Array(a.buffer);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
 const ME_RATIO=832/832;
 const ME_TRI=meB64(ME_BASE.tri),ME_PTS=ME_BASE.pts.map(s=>Float32Array.from(meB64(s),v=>v/65535));
+// Some base heads smile with an open mouth: the points of the lips are closed or opened as on the player's photo.
+const ME_LIPS=[[13,14],[82,87],[312,317],[81,178],[311,402],[80,88],[310,318],[191,95],[415,324]],ME_LIPUP=[0,37,267,39,269,40,270,185,409,11,12,72,302,73,303,74,304,38,268,41,271,42,272,183,407],ME_LIPLOW=[17,84,314,181,405,91,321,146,375,15,16,85,315,180,404,90,320,86,316,179,403,89,319,96,325,77,307];
+function meBase(cfg){const B=ME_PTS[cfg.base];if(!cfg.pts)return B;const U=meB64(cfg.pts),o=Float32Array.from(B),e=(P,k)=>Math.hypot(P[263*2]-P[33*2],(P[263*2+1]-P[33*2+1])*k),s=e(B,1)/e(U,1.25)*1.25;
+ const shift=ME_LIPS.map(([a,b])=>((B[b*2+1]-B[a*2+1])-(U[b*2+1]-U[a*2+1])*s)/2),mid=shift[0];ME_LIPS.forEach(([a,b],i)=>{o[a*2+1]+=shift[i];o[b*2+1]-=shift[i]});const half=Math.abs(B[291*2]-B[61*2])/2,cx=(B[291*2]+B[61*2])/2,f=k=>mid*Math.max(0,1-((B[k*2]-cx)/half)**2);for(const k of ME_LIPUP)o[k*2+1]+=f(k);for(const k of ME_LIPLOW)o[k*2+1]-=f(k);return o}
 const ME_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109],ME_SKIN=[50,280,101,330,205,425,151,9,108,337,118,347,36,266,6,197];
 const ME_HAIR=['Короткие','С бородой','Кудри','Зачёс','Объёмные','Завитки','Ёжик, борода'],ME_TOP=['Футболка','Рубашка'],ME_PAT=['Гладкий','Полоска','Клетка','Низ другой'];
-const ME_NUM={tall:0,fat:0,arms:0,shoulders:0,belly:0,legs:0,head:0,fw:0,jaw:0,cheek:0,nose:0,skin:0,like:.8},ME_STR={topA:'#23406b',topB:'#e9e4d6',pants:'#2a2f38',shoes:'#e9e7e2',hair:''};
+const ME_NUM={tall:0,fat:0,arms:0,shoulders:0,belly:0,legs:0,head:0,fw:0,jaw:0,cheek:0,nose:0,line:0,skin:0,like:1},ME_STR={topA:'#23406b',topB:'#e9e4d6',pants:'#2a2f38',shoes:'#e9e7e2',hair:''};
 function meClean(o){   // the record may come from another player: only known fields, only sane values
  const c={v:1};if(!o||typeof o!=='object')o={};for(const k in ME_NUM){const v=+o[k];c[k]=Number.isFinite(v)?Math.max(-1,Math.min(1,v)):ME_NUM[k]}
  for(const k in ME_STR)c[k]=/^#[0-9a-f]{6}$/i.test(o[k])?o[k]:ME_STR[k];c.base=o.base>=0&&o.base<=6?o.base|0:4;c.top=o.top===1?1:0;c.pat=o.pat>=0&&o.pat<=3?o.pat|0:0;
  c.sex=o.sex===1?1:0;c.wig=o.wig>=0&&o.wig<=5?o.wig|0:0;c.sup=Object.hasOwn(movesSuperName,o.sup)?o.sup:'rebar';c.face=typeof o.face==='string'&&o.face.length<140000&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.face)?o.face:null;
- c.pts=typeof o.pts==='string'&&o.pts.length>2400&&o.pts.length<2600&&/^[A-Za-z0-9+/=]+$/.test(o.pts)?o.pts:null;if(!c.pts)c.face=null;c.share=o.share===true||o.share===false?o.share:undefined;return c;
+ c.pts=typeof o.pts==='string'&&o.pts.length>2400&&o.pts.length<2600&&/^[A-Za-z0-9+/=]+$/.test(o.pts)?o.pts:null;if(!c.pts)c.face=null;c.ptz=c.pts&&typeof o.ptz==='string'&&o.ptz.length===1248&&/^[A-Za-z0-9+/=]+$/.test(o.ptz)?o.ptz:null;c.share=o.share===true||o.share===false?o.share:undefined;return c;
 }
 function meSave(){try{localStorage.setItem('bratva-me',JSON.stringify(ME.cfg));navigator.storage?.persist?.().catch(()=>{});return true}catch{return false}}
 try{const s=localStorage.getItem('bratva-me');if(s)ME.cfg=meClean(JSON.parse(s))}catch{}
 
 /* ---- shape ---- */
 function meGrid(cfg,base){   // how far the features of this face sit from those of the base head, in parts of the photo square
- const N=24,out=new Float32Array(N*N*3),B=ME_PTS[base],U=cfg.pts?Float32Array.from(meB64(cfg.pts),v=>v/65535):null,D=new Float32Array(936);
+ const N=24,out=new Float32Array(N*N*3),B=ME_PTS[base],U=cfg.pts&&!cfg.ptz?Float32Array.from(meB64(cfg.pts),v=>v/65535):null,D=new Float32Array(936);
  if(U){let mx=0,my=0,bx=0,by=0,n=468;const asp=1.25;for(let i=0;i<n;i++){mx+=U[i*2];my+=U[i*2+1]*asp;bx+=B[i*2];by+=B[i*2+1]}mx/=n;my/=n;bx/=n;by/=n;let a=0,b=0,q=0;
   for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my,X=B[i*2]-bx,Y=B[i*2+1]-by;a+=x*X+y*Y;b+=x*Y-y*X;q+=x*x+y*y}a/=q;b/=q;
   const k=Math.max(0,cfg.like);for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my;D[i*2]=(a*x-b*y+bx-B[i*2])*k;D[i*2+1]=(b*x+a*y+by-B[i*2+1])*k}
-  for(let i=0;i<936;i++)D[i]=Math.max(-.065,Math.min(.065,D[i]))}
+  for(let i=0;i<936;i++)D[i]=Math.max(-.11,Math.min(.11,D[i]))}
  const at=i=>[B[i*2],B[i*2+1]],[cx]=at(1),chin=at(152),nose=at(1),brow=at(9),l=at(50),r=at(280),bump=(u,v,p,s)=>Math.exp(-((u-p[0])**2+(v-p[1])**2)/(2*s*s));
- for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/(N-1),v=j/(N-1);let sx=0,sy=0,w=.35;for(let k=0;k<468;k+=2){const q=((u-B[k*2])**2+(v-B[k*2+1])**2)/.0032;if(q>12)continue;const e=Math.exp(-q);w+=e;sx+=e*D[k*2];sy+=e*D[k*2+1]}
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/(N-1),v=j/(N-1);let sx=0,sy=0,w=.1;for(let k=0;k<468;k+=2){const q=((u-B[k*2])**2+(v-B[k*2+1])**2)/.0032;if(q>12)continue;const e=Math.exp(-q);w+=e;sx+=e*D[k*2];sy+=e*D[k*2+1]}
   let dx=sx/w,dy=sy/w,dz=0;const low=T.MathUtils.smoothstep(v,nose[1],chin[1]),face=T.MathUtils.smoothstep(v,brow[1]-.12,brow[1])*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1));
-  dx+=(u-cx)*(cfg.fw*.13*face+(cfg.jaw-cfg.sex*.62)*.2*low*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1)));dy+=cfg.jaw*.012*low;
+  dx+=(u-cx)*(cfg.fw*.13*face+(cfg.jaw-(cfg.ptz?0:cfg.sex*.62))*.2*low*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1)));dy+=cfg.jaw*.012*low;
   const ch=bump(u,v,[l[0],l[1]+.03],.05)-bump(u,v,[r[0],r[1]+.03],.05);dx-=ch*cfg.cheek*.022;dz+=(Math.abs(ch))*cfg.cheek*.008;
   const nb=bump(u,v,[nose[0],nose[1]],.04);dx+=(u-cx)*nb*cfg.nose*.35;dz+=nb*cfg.nose*.011;
   out.set([dx,dy,dz],(j*N+i)*3)}
@@ -2556,22 +2560,47 @@ function meBody(cfg){   // moves any point of the resting body; arm says how muc
   const nk=1+(F*.09+m*.05)*meStep(1.44,1.52,y)*(1-meStep(1.6,1.7,y));X*=nk;Z=.01+(Z-.01)*nk;
   if(w&&arm<.5){const flat=1-arm*2,q=Math.exp(-(((y-1.13)/.085)**2)),h=Math.exp(-(((y-.93)/.1)**2));X*=1+(h*.05-q*.1)*flat;Z=-.005+(Z+.005)*(1-q*.1*flat);
    for(const e of [-1,1])Z+=.05*flat*Math.exp(-(((x-e*.077)/.062)**2)-(((y-1.315)/.066)**2))*meStep(.0,.07,z);
-   const t=meStep(1.45,1.54,y)*(1-meStep(1.6,1.68,y));X*=1-.25*t;Z=.005+(Z-.005)*(1-.12*t)}
+   const t=meStep(1.45,1.54,y)*(1-meStep(1.6,1.68,y));X*=1-.2*t;Z=.005+(Z-.005)*(1-.12*t)}
+  if(cfg.ptz&&arm<.5){const t=meStep(1.47,1.55,y)*(1-meStep(1.615,1.66,y));X*=1-(w?.14:.1)*t}
   if(y<.95){const [ax,az]=axis(leg,y),k=1+(l*.13+F*.2)*meStep(.1,.3,y),q=1-meStep(.72,.95,y),u=(x*s-ax),inner=u<0?.25+.75*(1-meStep(.45,.75,y)):1,hip=.1*(kx(.95)-1);
    const LX=s*(ax+hip+u*(1+(k-1)*inner)),LZ=az+(z-az)*k;X=X+(LX-X)*q;Z=Z+(LZ-Z)*q;}
   if(arm>0){const [ax,az]=axis(path,y),k=1+(m*.17+F*.12)*meStep(.96,1.04,y),AX=s*(ax+armX+(x*s-ax)*k),AZ=az+(z-az)*k;X+=(AX-X)*arm;Z+=(AZ-Z)*arm}
   return [X,y,Z]};
 }
+// The face points of the photo are laid over the head in space (turn, size and place are found first); what remains is the
+// difference between this face and the base head: width of the cheeks and the jaw, height of the forehead, the nose.
+function meMould(p,uv,bodyN,cfg,headUv,base){
+ if(!cfg.pts||!cfg.ptz)return null;const B=meBase(cfg),{a:ua,z:nz}=headUv,n=p.count,H=new Float64Array(468*3),best=new Float64Array(468).fill(9),U=meB64(cfg.pts),Z=meB64(cfg.ptz);let c=0,su=0,sx=0,suu=0,sux=0;
+ const first=bodyN+MARK3D.meta.hands.n;   // the hands stand before the head in the list
+ for(let i=first;i<n;i++){const j=i-first;if(uv.getX(i)!==0||nz[j*4+2]<4)continue;const u=ua[j*4]/65535,v=ua[j*4+1]/65535,x=p.getX(i);if(nz[j*4+2]>70){c++;su+=u;sx+=x;suu+=u*u;sux+=u*x}
+  for(let k=0;k<468;k++){const q=(u-B[k*2])**2+(v-B[k*2+1])**2;if(q<best[k]){best[k]=q;H[k*3]=x;H[k*3+1]=p.getY(i);H[k*3+2]=p.getZ(i)}}}
+ const side=c*sux-su*sx<0?-1:1,F=new Float64Array(468*3),W=new Float64Array(468).fill(1);
+ for(let k=0;k<468;k++){F[k*3]=side*(U[k*2]/65535-.5);F[k*3+1]=-(U[k*2+1]/65535-.5)*1.25;F[k*3+2]=-(Z[k]/65535-.5);if(best[k]>9e-4)W[k]=0}
+ for(const k of ME_OVAL)W[k]*=.35;for(const k of [0,11,12,13,14,15,16,17,37,39,40,61,84,91,146,181,185,267,269,270,291,314,321,375,405,409])W[k]*=.3;
+ let R=[1,0,0,0,1,0,0,0,1],S=1,tf=[0,0,0],th=[0,0,0];const sw=W.reduce((a,b)=>a+b,0);for(let k=0;k<468;k++)for(let a=0;a<3;a++){tf[a]+=W[k]*F[k*3+a]/sw;th[a]+=W[k]*H[k*3+a]/sw}
+ {const M=new Float64Array(9);for(let k=0;k<468;k++)for(let a=0;a<3;a++)for(let b=0;b<3;b++)M[a*3+b]+=W[k]*(H[k*3+a]-th[a])*(F[k*3+b]-tf[b]);
+  const inv=m=>{const [a,b,c,d,e,f,g,h,i]=m,D=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);return[(e*i-f*h)/D,(c*h-b*i)/D,(b*f-c*e)/D,(f*g-d*i)/D,(a*i-c*g)/D,(c*d-a*f)/D,(d*h-e*g)/D,(b*g-a*h)/D,(a*e-b*d)/D]};
+  let Q=[...M];for(let it=0;it<40;it++){const I=inv(Q),g=Math.sqrt(Math.hypot(...I)/Math.hypot(...Q));Q=Q.map((v,i)=>.5*(v*g+I[(i%3)*3+(i/3|0)]/g))}R=Q;
+  let up=0,dn=0;for(let k=0;k<468;k++)for(let a=0;a<3;a++){let q=0;for(let b=0;b<3;b++){q+=R[a*3+b]*(F[k*3+b]-tf[b]);dn+=W[k]*(F[k*3+b]-tf[b])**2/3}up+=W[k]*q*(H[k*3+a]-th[a])}S=up/(dn)}
+ const T3=new Float64Array(468*3),D=new Float64Array(468*3);for(let k=0;k<468;k++)for(let a=0;a<3;a++){let q=0;for(let b=0;b<3;b++)q+=R[a*3+b]*(F[k*3+b]-tf[b]);T3[k*3+a]=q*S+th[a]}
+ // both halves of the face get the same difference
+ const cx=H[168*3]*.5+H[1*3]*.5,mate=new Int16Array(468);for(let k=0;k<468;k++){let q=9;for(let j=0;j<468;j++){const e=(H[j*3]-(2*cx-H[k*3]))**2+(H[j*3+1]-H[k*3+1])**2+(H[j*3+2]-H[k*3+2])**2;if(e<q){q=e;mate[k]=j}}}
+ const g=Math.max(0,cfg.like);for(let k=0;k<468;k++){const m=mate[k];for(let a=0;a<3;a++){const s=a?1:-1,q=((T3[k*3+a]-H[k*3+a])+s*(T3[m*3+a]-H[m*3+a]))/2;D[k*3+a]=Math.max(-.03,Math.min(.03,q))*g*(a===2?.7:1)}}
+ const ok=[];for(let k=0;k<468;k++)if(best[k]<9e-4&&best[mate[k]]<9e-4)ok.push(k);
+ const chin=H[152*3+1],zc=H[234*3+2]*.5+H[454*3+2]*.5;
+ return(x,y,z)=>{const low=T.MathUtils.smoothstep(y,chin-.055,chin-.004),back=T.MathUtils.smoothstep(z,zc-.075,zc+.005),f=low*back;if(f<=0)return null;let w=1e-9,o=[0,0,0];for(const k of ok){const q=(x-H[k*3])**2+(y-H[k*3+1])**2+(z-H[k*3+2])**2,e=Math.exp(-q/3.2e-4)+.02*Math.exp(-q/5e-3);w+=e;o[0]+=e*D[k*3];o[1]+=e*D[k*3+1];o[2]+=e*D[k*3+2]}return[o[0]/w*f,o[1]/w*f,o[2]/w*f]};
+}
 function meShape(geo,bodyN,cfg,headUv,base){   // changes geo in place and returns new resting places of the joints
  const p=geo.attributes.position,uv=geo.attributes.uv,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=meBody(cfg),n=p.count;
  // photo square -> metres, from the front of the head itself
  let c=0,su=0,sx=0,suu=0,sux=0,sv=0,sy=0,svv=0,svy=0;const {a:ua,z:nz}=headUv;
- for(let i=bodyN;i<n;i++){if(uv.getX(i)!==0||nz[(i-bodyN)*4+2]<70)continue;const u=ua[(i-bodyN)*4]/65535,v=ua[(i-bodyN)*4+1]/65535,x=p.getX(i),y=p.getY(i);c++;su+=u;sx+=x;suu+=u*u;sux+=u*x;sv+=v;sy+=y;svv+=v*v;svy+=v*y}
- const mx=(c*sux-su*sx)/(c*suu-su*su),bx=(sx-mx*su)/c,my=(c*svy-sv*sy)/(c*svv-sv*sv),by=(sy-my*sv)/c,field=meGrid(cfg,base),size=1+cfg.head*.07;
+ const first=bodyN+MARK3D.meta.hands.n;for(let i=first;i<n;i++){const j=(i-first)*4;if(uv.getX(i)!==0||nz[j+2]<70)continue;const u=ua[j]/65535,v=ua[j+1]/65535,x=p.getX(i),y=p.getY(i);c++;su+=u;sx+=x;suu+=u*u;sux+=u*x;sv+=v;sy+=y;svv+=v*v;svy+=v*y}
+ const mx=(c*sux-su*sx)/(c*suu-su*su),bx=(sx-mx*su)/c,my=(c*svy-sv*sy)/(c*svv-sv*sv),by=(sy-my*sv)/c,field=meGrid(cfg,base),mould=meMould(p,uv,bodyN,cfg,headUv,base),size=1+cfg.head*.07;
  for(let i=0;i<n;i++){
   let x=p.getX(i),y=p.getY(i),z=p.getZ(i),arm=0;for(let k=0;k<4;k++)arm+=sw.array[i*4+k]*isArm[si.array[i*4+k]];
-  if(i>=bodyN&&uv.getX(i)<5.5){const u=(x-bx)/mx,v=(y-by)/my,neck=meStep(1.585,1.66,y);
+  if(i>=bodyN&&uv.getX(i)<5.5){const d=mould&&Math.abs(x)<.2&&y>1.5?mould(x,y,z):null;if(cfg.line&&Math.abs(x)<.2){const l=cfg.line*.027*meStep(-.02,.1,z);y+=y<1.838?l*meStep(1.795,1.838,y):l*(1-.6*meStep(1.838,1.915,y))}const u=(x-bx)/mx,v=(y-by)/my,neck=meStep(1.585,1.66,y);
    if(neck>0&&u>-.2&&u<1.2){const [dx,dy,dz]=field(u,v),front=.35+.65*meStep(-.06,.06,z);x+=dx*mx*front*neck;y+=dy*my*front*neck*meStep(-.09,.03,z);z+=dz*meStep(.02,.09,z)}
+   if(d){x+=d[0];y+=d[1];z+=d[2]}
    const big=1+(size-1)*meStep(1.56,1.66,y);x*=big;z=.02+(z-.02)*big;y=1.6+(y-1.6)*(y>1.6?1+(size-1)*meStep(1.6,1.68,y):1);}
   const q=move(x,y,z,arm);p.setXYZ(i,q[0],q[1],q[2]);}
  const bones={};for(const k in MARK3D.meta.bones){const [x,y,z]=MARK3D.meta.bones[k],a=isArm[names.indexOf(k)]===1?1:0;bones[k]=/^(neck|head|hips|spine|chest)$/.test(k)?[x,y,z]:move(x,y,z,a)}
@@ -2608,10 +2637,12 @@ function meTidy(d,w,h,U,ut){
  const lip=[164,167,393].reduce((s,i)=>s+lum(i),0)/3,chin=[199,200,208,428].reduce((s,i)=>s+lum(i),0)/4,beard=chin<.62||lip<.5&&chin<.78,glass=Math.min(...[168,6,197,195].map(i=>lum(i,1)))<.6,eye=(at(33)[1]+at(263)[1])/2,nose=at(2)[1];
  const X=l=>l.map(i=>at(i)[0]),Y=l=>l.map(i=>at(i)[1]),left=(at(33)[0]*1.4+at(70)[0]*.6)/2,right=(at(263)[0]*1.4+at(300)[0]*.6)/2,bl=Math.min(...Y([70,63,105,66,107])),br=Math.min(...Y([300,293,334,296,336])),mid0=at(168)[0];
  const outer=new Float32Array(468);for(let i=0;i<468;i++){const [x,y]=at(i),brow=Math.max(0,Math.min(1,(x-mid0)/tall/.4+.5)),up=meStep(.012,.05,((bl+(br-bl)*brow)-y)/tall),out=meStep(.004,.045,Math.max(left-x,x-right)/tall);let o=Math.max(up,out);if(beard&&y>nose)o*=1-meStep(0,.08,(y-nose)/tall);if(glass)o*=meStep(.06,.1,Math.abs(y-eye-tall*.015)/tall);outer[i]=o}
- const M=new Float32Array(w*h);
+ if(beard){const mx=mid0,dark=i=>lum(i,3)<.68;for(let i=0;i<468;i++){const [x,y]=at(i);if(y<=nose||Math.abs(x-mx)<tall*.16||!dark(i))continue;let q=1e9,k=-1;const ax=at(152)[0],line=mx+(ax-mx)*(y-at(168)[1])/(at(152)[1]-at(168)[1]);for(let j=0;j<468;j++){const [u,v]=at(j),e=Math.hypot(u-(2*line-x),v-y);if(e<q){q=e;k=j}}if(!dark(k))outer[i]=1}}
+ let hid=0,seen=0;const M=new Float32Array(w*h),Z=new Float32Array(w*h);
  for(let t=0;t<ME_TRI.length;t+=3){const [a,b,c]=[ME_TRI[t],ME_TRI[t+1],ME_TRI[t+2]],[ax,ay]=at(a),[bx,by]=at(b),[cx,cy]=at(c),den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<.3)continue;
   for(let y=Math.max(0,Math.floor(Math.min(ay,by,cy)));y<=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx,cx)));x<=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx)));x++){const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,g=1-u-v;if(u<-.01||v<-.01||g<-.01)continue;
-   const k=y*w+x,o=k*4;M[k]=(u*outer[a]+v*outer[b]+g*outer[c])*(1-meSkinLike(d[o],d[o+1],d[o+2],ut.t))}}
+   const k=y*w+x,o=k*4;const O=u*outer[a]+v*outer[b]+g*outer[c],no=1-meSkinLike(d[o],d[o+1],d[o+2],ut.t);M[k]=O*no;if(y<Math.min(bl,br)&&O>.5){seen++;hid+=no;Z[k]=O}}}
+ if(seen&&hid/seen>.3)for(let k=0;k<Z.length;k++)if(Z[k])M[k]=Z[k];   // a fringe: the whole forehead is painted evenly
  // the mask is widened a little and softened
  const blur=(A,q)=>{const B=new Float32Array(A.length);for(let y=0;y<h;y++){let s=0;for(let x=-q;x<w;x++){if(x+q<w)s+=A[y*w+x+q];if(x-q-1>=0)s-=A[y*w+x-q-1];if(x>=0)B[y*w+x]=s/(2*q+1)}}const C=new Float32Array(A.length);for(let x=0;x<w;x++){let s=0;for(let y=-q;y<h;y++){if(y+q<h)s+=B[(y+q)*w+x];if(y-q-1>=0)s-=B[(y-q-1)*w+x];if(y>=0)C[y*w+x]=s/(2*q+1)}}return C};
  let K=blur(M,Math.max(3,w/90|0));K=blur(K.map(v=>Math.min(1,v*3.2)),Math.max(2,w/170|0));
@@ -2622,25 +2653,26 @@ function meTidy(d,w,h,U,ut){
  return{beard,glass};
 }
 // the colour of the hair: what grows right above the forehead and at the temples and is not skin
-function meHairTone(d,w,h,U,ut){const R=[],tall=Math.hypot((U[20]-U[304])*w,(U[21]-U[305])*h);
- for(const [i,dx,dy] of [[10,0,-1],[338,.3,-1],[109,-.3,-1],[297,.6,-.8],[67,-.6,-.8],[284,1,-.4],[54,-1,-.4],[251,1,0],[21,-1,0]])for(let q=.03;q<.17;q+=.014){const x=U[i*2]*w+dx*q*tall|0,y=U[i*2+1]*h+dy*q*tall|0;if(x<1||y<1||x>=w-1||y>=h-1)continue;const o=(y*w+x)*4;if(meSkinLike(d[o],d[o+1],d[o+2],ut.t)<.45)R.push([d[o],d[o+1],d[o+2],q])}
- if(R.length<14)return'';R.sort((a,b)=>meLum(...a)-meLum(...b));const m=R.slice(R.length*.3|0,Math.ceil(R.length*.75)),c=[0,1,2].map(k=>m.reduce((s,q)=>s+q[k],0)/m.length);if(meLum(...c)>215)return'';return'#'+c.map(v=>Math.round(Math.max(12,Math.min(225,v))).toString(16).padStart(2,'0')).join('')}
+function meHairTone(d,w,h,U,ut){meHairTone.line=0;const R=[],tall=Math.hypot((U[20]-U[304])*w,(U[21]-U[305])*h),px=(x,y)=>{const c=[0,0,0];for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const o=((y+v)*w+x+u)*4;for(let k=0;k<3;k++)c[k]+=d[o+k]/9}return c};
+ // from the forehead upwards: skin first, then hair; what comes after the hair may be the background
+ for(const [i,dx,dy] of [[10,0,-1],[338,.12,-1],[109,-.12,-1],[297,.3,-1],[67,-.3,-1],[332,.55,-.85],[103,-.55,-.85]]){let got=0,skip=0;for(let q=0;q<.34&&got<6;q+=.012){const x=U[i*2]*w+dx*q*tall|0,y=U[i*2+1]*h+dy*q*tall|0;if(x<2||y<2||x>=w-2||y>=h-2)break;const c=px(x,y),m=Math.max(...c),grey=(m-Math.min(...c))/m<.42*(ut.t[0]-Math.min(...ut.t))/ut.t[0]&&meLum(...c)<meLum(...ut.t)*1.15,s=meSkinLike(...c,ut.t);if(s>.4&&!grey)continue;if(skip++<1)continue;if(c[1]>c[0]+4||c[2]>c[0]+8+m*.05)break;R.push(c);if(!got++&&i===10)meHairTone.line=q}}
+ if(R.length<8)return'';R.sort((a,b)=>meLum(...a)-meLum(...b));const m=R.slice(R.length*.2|0,Math.ceil(R.length*.7)),c=[0,1,2].map(k=>m.reduce((s,q)=>s+q[k],0)/m.length);if(meLum(...c)>225)return'';return'#'+c.map(v=>Math.round(Math.max(12,Math.min(225,v))).toString(16).padStart(2,'0')).join('')}
 async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, repainted with this player's skin, hair and face
  const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair,cfg.sex]);const old=ME.atlas.get(key);if(old)return old;
- const im=await meImage(hero.atlas),W=im.naturalWidth,H=im.naturalHeight,size=W/3|0,px=mePixels(im,W,H),d=px.d.data,B=ME_PTS[cfg.base];
+ const im=await meImage(hero.atlas),W=im.naturalWidth,H=im.naturalHeight,size=W/3|0,px=mePixels(im,W,H),d=px.d.data,B=meBase(cfg);
  const front={c:0};{const c=document.createElement('canvas');}
  const cell=new Uint8ClampedArray(size*size*4);for(let y=0;y<size;y++)cell.set(d.subarray(y*W*4,(y*W+size)*4),y*size*4);
  const bt=meTone(cell,size,size,B),light=1+cfg.skin*(cfg.skin<0?.5:.22);let goal=bt.t.slice(),face=null;
- if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),look=meTidy(fp.d.data,fw,fh,U,ut),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.45+lb*.55)),k=aim/Math.max(8,lu),bk=aim/lb;
-  goal=ut.t.map((v,i)=>v*k*.72+bt.t[i]*bk*.28);face={fw,fh,fp,U,ut,look}}
+ if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),look=meTidy(fp.d.data,fw,fh,U,ut),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.72+lb*.28)),k=aim/Math.max(8,lu),bk=aim/lb;
+  goal=ut.t.map((v,i)=>v*k*.9+bt.t[i]*bk*.1);face={fw,fh,fp,U,ut,look}}
  goal=goal.map(v=>Math.min(238,v*light));
  const ratio=goal.map((v,i)=>v/bt.t[i]),lb=meLum(...bt.t),hair=cfg.hair?[1,3,5].map(i=>parseInt(cfg.hair.substr(i,2),16)):null;
  // base head: skin takes the new tone, hair may take a new colour
- const rg=Math.log(bt.t[0]/bt.t[1]),gb=Math.log(bt.t[1]/bt.t[2]);let hl=0,hn=0;
+ const rg=Math.log(bt.t[0]/bt.t[1]),gb=Math.log(bt.t[1]/bt.t[2]);let hl=0,hn=0;if(hair)for(let y=size*.05|0;y<size*.24;y+=3)for(let x=size*.36|0;x<size*.68;x+=3){const o=(y*W+x)*4,q=meLum(d[o],d[o+1],d[o+2]);if(d[o+3]>200&&q<lb*.97&&q>4){hl+=q;hn++}}const Lh=hn>40?hl/hn:46;
  const smooth=(cfg.sex||face&&!face.look.beard)&&cfg.base!==1&&cfg.base!==6,top=size;for(let y=0;y<top;y++)for(let x=0;x<W;x++){const o=(y*W+x)*4,r=d[o]+1,g=d[o+1]+1,b=d[o+2]+1,l=meLum(r,g,b)/lb;
-  const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;const shave=x<size&&smooth&&y>size*.6?meStep(.6,.66,y/size)*(1-meStep(.3,.42,Math.abs(x/size-B[2]))):0;let s=Math.max(meStep(.3,.62,l),shave*meStep(.06,.16,l))*Math.max(0,1-e*.45*(1-shave));if(hair&&y<size*.86){const h=1-s,m=l*lb/92;const q=.22+.85*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
+  const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;const shave=x<size&&smooth&&y>size*.6?meStep(.6,.66,y/size)*(1-meStep(.3,.42,Math.abs(x/size-B[2]))):0;let s=Math.max(meStep(.3,.62,l),shave*meStep(.06,.16,l))*Math.max(0,1-e*.45*(1-shave));if(hair&&y<size*.86){const h=1-s,m=Math.min(2.6,l*lb/Lh);const q=.3+.62*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
   if(s>0)for(let k=0;k<3;k++){const v=d[o+k];const L=l+(.96-l)*.72*shave;d[o+k]=v+((v*ratio[k]*.45*(1-.7*shave)+goal[k]*L*(.55+.45*.7*shave))-v)*s}}
- if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468).fill(1);for(const i of ME_OVAL)al[i]=0;
+ if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468);for(let k=0;k<468;k++){let q=1;for(let j=0;j<36;j++){const a=ME_OVAL[j],b=ME_OVAL[(j+1)%36],ax=B[a*2],ay=B[a*2+1],u=B[b*2]-ax,v=B[b*2+1]-ay,t=Math.max(0,Math.min(1,((B[k*2]-ax)*u+(B[k*2+1]-ay)*v)/(u*u+v*v||1)));q=Math.min(q,Math.hypot(B[k*2]-ax-u*t,B[k*2+1]-ay-v*t))}al[k]=meStep(.002,face.look.beard&&B[k*2+1]>B[5]?.014:.04,q)}for(const i of ME_OVAL)al[i]=0;
   meWarp(px.d,W,0,size,B,fp.d,fw,fh,U,al,paint);
   // profile: every face point is looked up on the head, there the side photo has its own place for it
   const {a,z,kind}=headUv,n=a.length/4,side=new Float32Array(936),sa=new Float32Array(468),best=new Float32Array(468).fill(9),half=(()=>{let L=0,R=0;for(const i of ME_OVAL){const q=U[i*2]-U[2];q<0?L-=q:R+=q}return L>R?-1:1})();
@@ -2648,7 +2680,7 @@ async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, 
   // the head is uneven there (locks, ears), so depth comes from the face points and is only fitted to the head
   {const Z=meB64(ME_BASE.z[cfg.base]),fit=(get,axis)=>{let L=[];for(let k=0;k<468;k++)if(best[k]<2e-4)L.push([get(k),side[k*2+axis]]);let a=0,b=0;for(let it=0;it<6;it++){let n=0,x=0,y=0,xx=0,xy=0;for(const [p,q] of L){n++;x+=p;y+=q;xx+=p*p;xy+=p*q}a=(n*xy-x*y)/(n*xx-x*x);b=(y-a*x)/n;const e=L.map(([p,q])=>Math.abs(a*p+b-q)).sort((p,q)=>p-q)[L.length*.72|0];L=L.filter(([p,q])=>Math.abs(a*p+b-q)<=e)}return[a,b]},[a1,b1]=fit(k=>Z[k]/65535,0),[a2,b2]=fit(k=>B[k*2+1],1);
    const nose=side[2];for(let k=0;k<468;k++){side[k*2]=a1*Z[k]/65535+b1;side[k*2+1]=a2*B[k*2+1]+b2}}
-  const cx=B[2];let uEar=0,uNose=side[2];for(const k of [234,454])uEar+=side[k*2]/2;for(let k=0;k<468;k++){const s=(B[k*2]-cx)*half;sa[k]=s<-.004?0:meStep(uEar+(uNose-uEar)*.16,uEar+(uNose-uEar)*.52,side[k*2])}
+  const cx=B[2];let uEar=0,uNose=side[2];for(const k of [234,454])uEar+=side[k*2]/2;for(let k=0;k<468;k++){const s=(B[k*2]-cx)*half;sa[k]=s<-.004?0:meStep(0,.6,al[k])*meStep(uEar+(uNose-uEar)*.16,uEar+(uNose-uEar)*.52,side[k*2])}
   for(const i of ME_OVAL)sa[i]*=.25;sa[10]=sa[152]=.4;
   const keep=ME_TRI,ok=new Float32Array(468);for(let k=0;k<468;k++)ok[k]=(B[k*2]-cx)*half>-.012?sa[k]:0;
   meWarp(px.d,W,size,size,side,fp.d,fw,fh,U,ok,paint)}
@@ -2731,7 +2763,7 @@ const meCam=document.createElement('section');meCam.id='meCam';meCam.hidden=true
 // what the sheet shows: guide (how to), live (camera), wait (looking for the face), hand (the player fits the photo himself)
 const meSheet=(k,help='')=>{meCam.hidden=false;meCam.dataset.step=k;meCam.querySelector('.why').innerHTML=help;if(k==='guide')meSay('')};
 const ME_BUILD={'Худощавое':{fat:-.6,arms:-.5,shoulders:-.35,belly:0,legs:-.3},'Обычное':{fat:0,arms:0,shoulders:0,belly:0,legs:0},'Спортивное':{fat:-.15,arms:.7,shoulders:.6,belly:0,legs:.35},'Крепкое':{fat:.35,arms:.55,shoulders:.6,belly:.2,legs:.4},'Полное':{fat:.85,arms:.2,shoulders:.2,belly:.7,legs:.5}};
-const ME_TABS={'Лицо':[['sex'],['cam'],['like','Точность формы',0],['fw','Ширина лица'],['jaw','Подбородок'],['cheek','Щёки'],['nose','Нос'],['skin','Тон кожи']],
+const ME_TABS={'Лицо':[['sex'],['cam'],['like','Точность формы',0],['fw','Ширина лица'],['jaw','Подбородок'],['cheek','Щёки'],['nose','Нос'],['line','Высота лба'],['skin','Тон кожи']],
  'Волосы':[['pick','wig',ME_WIG,'Длина и причёска'],['pick','base',ME_HAIR,'Короткая стрижка'],['color','hair','Цвет волос',['','#17130f','#3a2618','#6b4526','#a5743c','#d9b46a','#8f3a1c','#8d8d8d','#e9e6df','#3f62b8','#b0447c']]],
  'Тело':[['build'],['tall','Рост'],['fat','Полнота'],['arms','Мышцы'],['shoulders','Плечи'],['belly','Живот',0],['legs','Ноги'],['head','Размер головы']],
  'Одежда':[['pick','top',ME_TOP,'Верх'],['pick','pat',ME_PAT,'Рисунок'],['color','topA','Цвет верха',['#23406b','#8f1f2b','#1c1f24','#e9e4d6','#3f6a45','#c98a2b','#6b4a86','#5f7f94','#d86a4a']],['color','topB','Второй цвет',['#e9e4d6','#1c1f24','#8f1f2b','#c98a2b','#23406b','#3f6a45','#8d9296']],['color','pants','Брюки',['#2a2f38','#3f5675','#1a1b1e','#6d6247','#8a8d90','#4a3428']],['color','shoes','Обувь',['#e9e7e2','#6a6d72','#c2473a','#5d7fb0','#8c6a48']]],
@@ -2747,7 +2779,7 @@ function mePage(){
   if(r[0]==='sex')return chips('',['Парень','Девушка'],t=>(t==='Девушка')===!!meDraft.sex,t=>{const w=t==='Девушка'?1:0;if(w===meDraft.sex)return;meDraft.sex=w;meDraft.wig=w?1:0;meDraft.base=4;meDraft.tall=w?-.35:0;if(w&&!meDraft.hair)meDraft.hair='#3a2618'});
   if(r[0]==='build')return chips('Телосложение',Object.keys(ME_BUILD),t=>Object.entries(ME_BUILD[t]).every(([k,v])=>Math.abs(meDraft[k]-v)<.04),t=>Object.assign(meDraft,ME_BUILD[t]));
   if(r[0]==='cam'){box.className='item cam';const b=document.createElement('button');b.className='main';b.textContent=meDraft.face?'Другое лицо':'Добавить моё лицо';b.onclick=()=>meSheet('guide');box.append(b);
-   if(meDraft.face){const x=document.createElement('button');x.textContent='Убрать лицо';x.onclick=()=>{meDraft.face=meDraft.pts=null;meTouch();mePage()};box.append(x);const s=document.createElement('label');s.className='check';s.innerHTML='<input type="checkbox"> Друзья в сетевой игре видят моё лицо';s.firstChild.checked=meDraft.share===true;s.firstChild.onchange=e=>meDraft.share=e.target.checked;box.append(s)}
+   if(meDraft.face){const x=document.createElement('button');x.textContent='Убрать лицо';x.onclick=()=>{meDraft.face=meDraft.pts=meDraft.ptz=null;meTouch();mePage()};box.append(x);const s=document.createElement('label');s.className='check';s.innerHTML='<input type="checkbox"> Друзья в сетевой игре видят моё лицо';s.firstChild.checked=meDraft.share===true;s.firstChild.onchange=e=>meDraft.share=e.target.checked;box.append(s)}
    const p=document.createElement('small');p.textContent='Фото обрабатывается на твоём устройстве и хранится только здесь.';box.append(p);return box}
   if(r[0]==='pick'){label(r[3]);const row=document.createElement('div');row.className='chips';r[2].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.className=meDraft[r[1]]===i?'on':'';b.onclick=()=>{meDraft[r[1]]=i;meTouch();mePage()};row.append(b)});box.append(row);return box}
   if(r[0]==='sup'){label('Суперприём в бою');const row=document.createElement('div');row.className='chips';for(const k in movesSuperName){const b=document.createElement('button');b.textContent=movesSuperName[k];b.className=meDraft.sup===k?'on':'';b.onclick=()=>{meDraft.sup=k;mePage()};row.append(b)}box.append(row);return box}
@@ -2780,10 +2812,10 @@ function meLook(P,w,h){   // is the face straight and large enough?
  return{tall:tall/h,roll:Math.atan2(ry-ly,rx-lx),turn,up:(P[1].y*h-(ly+ry)/2)/tall,cx:(ax+bx)/2,cy:(ty+cy)/2,px:tall};
 }
 function meTake(src,w,h,P){   // an upright piece of the photo around the face, and the points inside it
- const q=meLook(P,w,h),H=q.px*1.75,W=H*.8,c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#8a7466';g.fillRect(0,0,512,640);g.translate(256,320);g.scale(512/W,640/H);g.rotate(-q.roll);g.translate(-q.cx,-q.cy);g.imageSmoothingQuality='high';g.drawImage(src,0,0,w,h);
- const co=Math.cos(-q.roll),s=Math.sin(-q.roll),pts=new Uint16Array(936);for(let i=0;i<468;i++){const x=P[i].x*w-q.cx,y=P[i].y*h-q.cy;pts[i*2]=Math.max(0,Math.min(65535,((x*co-y*s)/W+.5)*65535));pts[i*2+1]=Math.max(0,Math.min(65535,((x*s+y*co)/H+.5)*65535))}
- let url='';for(const k of [.88,.8,.7,.55]){url=c.toDataURL('image/jpeg',k);if(url.length<90000)break}
- meDraft.face=url;meDraft.pts=meTo64(pts);{const d=c.getContext('2d').getImageData(0,0,512,640).data,U=Float32Array.from(pts,v=>v/65535);meDraft.hair=meHairTone(d,512,640,U,meTone(d,512,640,U))||meDraft.hair}if(meDraft.like===0)meDraft.like=.8;meStop();meTab='Лицо';mePage();meTouch();haptic('good');
+ const q=meLook(P,w,h),H=q.px*1.75,W=H*.8,c=document.createElement('canvas');c.width=640;c.height=800;const g=c.getContext('2d');g.fillStyle='#8a7466';g.fillRect(0,0,640,800);g.translate(320,400);g.scale(640/W,800/H);g.rotate(-q.roll);g.translate(-q.cx,-q.cy);g.imageSmoothingQuality='high';g.drawImage(src,0,0,w,h);
+ const co=Math.cos(-q.roll),s=Math.sin(-q.roll),pts=new Uint16Array(936),ptz=new Uint16Array(468);for(let i=0;i<468;i++){ptz[i]=Math.max(0,Math.min(65535,(P[i].z*w/W+.5)*65535));const x=P[i].x*w-q.cx,y=P[i].y*h-q.cy;pts[i*2]=Math.max(0,Math.min(65535,((x*co-y*s)/W+.5)*65535));pts[i*2+1]=Math.max(0,Math.min(65535,((x*s+y*co)/H+.5)*65535))}
+ let url='';for(const k of [.9,.84,.76,.66,.5]){url=c.toDataURL('image/jpeg',k);if(url.length<125000)break}
+ meDraft.face=url;meDraft.pts=meTo64(pts);meDraft.ptz=P.some(p=>p.z)?meTo64(ptz):null;{const d=c.getContext('2d').getImageData(0,0,640,800).data,U=Float32Array.from(pts,v=>v/65535);meDraft.hair=meHairTone(d,640,800,U,meTone(d,640,800,U))||meDraft.hair;meDraft.line=Math.max(0,Math.min(1,(meHairTone.line-.04)/.17));}meDraft.like=1;meStop();meTab='Лицо';mePage();meTouch();haptic('good');
 }
 // The finder looks for a face that fills a good part of the picture, so a small one is searched for piece by piece.
 async function meSeek(c,find){
@@ -2848,7 +2880,7 @@ function meStop(){meLoop++;meStream?.getTracks().forEach(t=>t.stop());meStream=n
 /* ---- friends see it ---- */
 const mePeers=new Map();let meFree=100;
 function netMe(only){   // my record goes to everybody; the face only if I agreed
- if(!NET.on||!ME.cfg)return;const {face,pts,share,...c}=ME.cfg,parts=share===true&&face?(face+'|'+pts).match(/[\s\S]{1,3000}/g):[],v=ME.stamp=(ME.stamp||Date.now())+1;
+ if(!NET.on||!ME.cfg)return;const {face,pts,ptz,share,...c}=ME.cfg,parts=share===true&&face?(face+'|'+pts+'|'+(ptz||'')).match(/[\s\S]{1,3000}/g):[],v=ME.stamp=(ME.stamp||Date.now())+1;
  for(const id of only?[only]:NET.players.keys()){NET.bus.send(id,{k:'me',c,n:parts.length,v});
   parts.forEach((d,i)=>setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'mf',i,n:parts.length,d,v})},150+i*70))}   // little by little: moves must not wait
 }
@@ -2857,7 +2889,7 @@ function netMeGot(p,m){   // pieces may come in any order
  const n=Math.max(0,Math.min(60,m.n|0));if(!Number.isFinite(m.v))return;
  if(m.k==='me'){if(m.v<(p.mv||0))return;if(p.mv!==m.v){p.mv=m.v;p.mp=[]}p.mc=m.c;p.mk=true;if(!n){netMeBuild(p);return}}
  else{if(typeof m.d!=='string'||m.d.length>3000||!(m.i>=0&&m.i<n)||m.v<(p.mv||0))return;if(p.mv!==m.v){p.mv=m.v;p.mp=[];p.mk=false}p.mp[m.i|0]=m.d}
- if(p.mk&&n&&p.mp.filter(Boolean).length===n){const [face,pts]=p.mp.join('').split('|');p.mc={...p.mc,face,pts};p.mp=[];netMeBuild(p)}
+ if(p.mk&&n&&p.mp.filter(Boolean).length===n){const [face,pts,ptz]=p.mp.join('').split('|');p.mc={...p.mc,face,pts,ptz};p.mp=[];netMeBuild(p)}
 }
 function netMeBuild(p){const id=p.own??=meFree++;names[id]=p.who?.h||p.name;skills[id]='Свой герой';p.ready=false;meMake(id,meClean(p.mc)).then(ok=>{if(ok){p.ready=true;if(p.hero===ME_ID||p.hero>=100){p.hero=id;netUndress(p)}}}).catch(()=>{})}
 const netHero=(p,h)=>h===ME_ID?(p?.ready?p.own:0):h;   // the number under which this player's hero is known here
@@ -3312,7 +3344,7 @@ if(!PHONE){
 {const alone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches,own=new URLSearchParams(location.search).has('app')||/BratvaApp/.test(navigator.userAgent),guest=document.referrer.startsWith('android-app://')||alone&&!own&&!document.fullscreenElement;
  if(guest&&/Android/.test(navigator.userAgent)&&!own){const a=document.createElement('a');a.id='outBtn';a.textContent='Открыть в Chrome';a.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';$('netBtn').after(a)}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=31;
+const UI_VERSION=31.5;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
