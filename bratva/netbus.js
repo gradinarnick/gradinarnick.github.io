@@ -89,3 +89,6 @@ async function netOpen(room,info,on){
   info(patch){Object.assign(info,patch);mine.p.update(patch).catch(()=>{})},
   close(){if(closed)return;closed=true;offs.forEach(f=>f());for(const p of peers.values())p.pc?.close();peers.clear();for(const k of ['p','s','m','f']){mine[k].onDisconnect().cancel();mine[k].remove().catch(()=>{})}}};
 }
+
+// While somebody types in the chat, the game must not see the keys. This file loads before the game, so it is asked first.
+for(const n of ['keydown','keyup','keypress'])addEventListener(n,e=>{if(e.target?.id==='sayText'){e.stopImmediatePropagation();if(n==='keydown')window.sayKey?.(e)}},true);

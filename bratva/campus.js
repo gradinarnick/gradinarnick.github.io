@@ -256,12 +256,6 @@ const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z
  const e=face(82.5,-84,0);for(let i=-3;i<=3;i++){for(const y of [1.2,4.5,7.8])e.rectWin(i*3,y,1.4,2);e.dormer(i*3,11,-.1,1.5,.9);}
 }
 
-/* ---------- Red hall with a white roof across Rudneva street ---------- */
-{const x0=-34,x1=14,z0=76,z1=102,h=6.4;block(x0,x1,z0,z1,h,brickRed);roofOn(x0,x1,z0,z1,h,2.6,'x',mat('#dfe2e3',{roughness:.6}));
- const f=face(-10,z0,Math.PI);f.gable(0,h,16,5,.12,brickRed);for(const x of [-3,0,3]){f.archWin(x,3.4,1.6,x?3.6:4.6,.12);}f.box(door,0,1.3,.15,2.4,2.6,.14);
- for(const x of [-21,-17,-13,-9,9,13,17,21])f.archWin(x,1.4,1.5,3);
-}
-
 /* ---------- Ground: streets, plaza, garden paths ---------- */
 const strip=(m,x0,x1,z0,z1,y)=>box(m,(x0+x1)/2,y-.03,(z0+z1)/2,x1-x0,.06,z1-z0);
 // map data: [x1,z1,x2,z2,width]
@@ -320,7 +314,6 @@ for(let i=0;i<5;i++)linden(33.4,22-i*5.6,4.4+rand()*.5);
 for(const [x,z] of [[-13,-21.5],[9,-41.5],[-16,-43]])linden(x,z,3.5+rand()*.6,3.1,false);
 for(const [x,z] of [[-14,-24],[14,-24],[-14,-40],[-33,-60]])shrub(x,z,1.3+rand()*.5);
 for(let i=0;i<4;i++)tree(-71-rand()*4,30-i*42,8+rand()*3,2,false);
-for(let i=0;i<30;i++)tree(-150+i*10.4,124+rand()*24,9+rand()*7,i%5?2:1,false);
 
 put(blob,concrete,-15.5,.75,11.8,2.1,1.9,1.7,.5,.2,.1);solid(-16.4,-14.6,11,12.6);
 
@@ -342,17 +335,6 @@ const FX=0,FY=-32,fountain=(()=>{
  drops.frustumCulled=false;drops.userData.noCast=true;scene.add(drops);const tiers=[[.02,3.15,.34,2.9],[.4,2.88,.62,2.36],[.76,2.36,1.05,1.58],[1.22,1.56,1.62,.5]];
  let on=true;return(t,x,z)=>{const show=Math.hypot(x-FX,z-FY)<70;drops.visible=show;if(!show)return;for(let i=0;i<n;i++){const [k,a0,o,v]=seeds[i],[r0,y0,r1,y1]=tiers[k],a=k?Math.round(a0/6.2832*(k*8+4))/(k*8+4)*6.2832:a0,u=(t*(k?1.5:1.1)*v+o)%1,up=k?.1:.55,y=y0+4*up*u*(1-u)+(y1-y0)*u*u,r=r0+(r1-r0)*u;m4.makeScale(1,1.9,1);m4.setPosition(FX+Math.cos(a)*r,y+.05,FY+Math.sin(a)*r);drops.setMatrixAt(i,m4);}drops.instanceMatrix.needsUpdate=true;};
 })();
-
-/* ---------- Village houses around the campus ---------- */
-const houseM=[boards('#7d5339'),boards('#8f8570'),boards('#64767c'),masonry('#8c5a44','#c4b6a270',.45),boards('#a08f6c'),masonry('#77392f','#bfa89360',.4)],roofM=['#6f7a84','#713530','#365642','#8b9296'].map(sheet),frameM=mat('#cfc9ba'),stoneM=concrete;
-function house(x,z){const w=5+rand()*5,d=4.5+rand()*3,h=2.6+rand()*2,along=rand()<.5?'x':'z',hm=houseM[rand()*houseM.length|0],hi=1.8+rand();box(hm,x,h/2,z,w,h,d);box(stoneM,x,.2,z,w+.1,.4,d+.1);
- const roof=roofM[rand()*roofM.length|0];put(prism,roof,x,h,z,(along==='x'?w:d)+.5,hi,(along==='x'?d:w)+.6,along==='x'?0:Math.PI/2);
- for(const k of [-.25,.25])for(const s of [-1,1]){box(frameM,x+k*w,h*.55,z+s*(d/2+.015),1.1,1.2,.05);box(glass,x+k*w,h*.55,z+s*(d/2+.035),.86,.96,.05);box(frameM,x+k*w,h*.55,z+s*(d/2+.065),.05,.96,.02);}
- for(const s of [-1,1]){box(frameM,x+s*(w/2+.015),h*.55,z,.05,1.2,1.1);box(glass,x+s*(w/2+.035),h*.55,z,.05,.96,.86);}
- box(door,x,1,z+d/2+.04,.8,2,.06);box(brickRed,x+w*.22,h+hi*.6,z+d*.12,.45,1.4,.45);}
-for(let x=-126;x<=132;x+=16)for(let z=-126;z<=116;z+=17){
- const inCampus=z<76,hall=x>-44&&x<24&&z>62&&z<110;if(inCampus||hall)continue;
- const px=x+(rand()-.5)*6,pz=z+(rand()-.5)*6;house(px,pz);if(rand()<.55)shrub(px+6,pz+4,2.5+rand()*2);}
 
 /* ---------- Streets to the north, pond "Маяк" (north.js) ---------- */
 const north=northBuild({T,scene,renderer,mat,tex,paving,unit,rand,grassMap:grass,onGrass:t=>env.onGrass?.(t),geo:{prism,plane,disc,cyl,cone4,blob,barrel,spruceGeo,octa,bushGeo},mats:{asphalt,concrete,pave,rose,curb,glass,needles,trunk,vegetation,ao,bush,hosta,bushCore,boards,sheet,masonry,gritty,surfaced}});
@@ -395,7 +377,7 @@ const pins=metas.map(o=>{const r=mesh(new T.TorusGeometry(.46,.036,8,34),new T.M
 
 const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}
 const blocked=(x,z)=>north.blocked(x,z)||z>-140&&Math.abs(x)<80&&collide.some(([a,b,c,d])=>x>=a-.3&&x<=b+.3&&z>=c-.3&&z<=d+.3);
-function frame(t,camera,overview,everything){const near=camera.position.z>-400;for(const o of own)o.visible=near;fountain(t,camera.position.x,camera.position.z);north.frameStep(t,camera,overview,everything);}
+function frame(t,camera,overview,everything){const near=Math.hypot(camera.position.x,camera.position.z+30)<400;for(const o of own)o.visible=near;fountain(t,camera.position.x,camera.position.z);north.frameStep(t,camera,overview,everything);}
 return {roads,collide,metas,pins,blocked,trees,readyTrees,north,frame,noShadow:ao};
 }
 

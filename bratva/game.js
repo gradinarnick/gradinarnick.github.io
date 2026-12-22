@@ -54,7 +54,7 @@ const reflected=tex(192,320,(g,w,h)=>{
  for(let i=0;i<8;i++){g.fillStyle='#fff4d010';g.fillRect(i*26,0,1+rand()*5,h)}
 });
 dark.map=reflected;dark.color.set('#d3e0e6');dark.metalness=.08;
-const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(1200,1200),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*3,u.getY(i)*3);return g})(),mat('#afae98',{map:grass}),0,0,-300);grassMesh.rotation.x=-Math.PI/2;
+const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(5200,5200),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*13,u.getY(i)*13);return g})(),mat('#afae98',{map:grass}),-450,0,-200);grassMesh.rotation.x=-Math.PI/2;
 
 // Campus world lives in campus.js; the ground plane above stays here.
 const iron=mat('#28332e');
@@ -528,21 +528,21 @@ const trimFabric={};
 // Heroes: one anatomical MakeHuman (CC0) body, a photo-fitted head per hero. Built by tools/build_all.py.
 const heroAssets=[];let heroShared=null;
 const outfit=[null,[0x26272b,0x4d596b],[0x31493c,0x2c3d58],[0x1f2c45,0x3a3a40],[0x57232b,0x202024],[0x8b8d90,0x33353b],[0x191c22,0x2a2d35]];
-function markData(id){
- if(heroAssets[id])return heroAssets[id];
- const meta=MARK3D.meta,hero=meta.heroes[id];
+function markData(id,own,atlas,headUv){   // own: record of a player's own hero, see me.js
+ if(!own&&heroAssets[id])return heroAssets[id];if(!own&&id>6)return markData(0);
+ const meta=MARK3D.meta,source=meta.heroes[own?own.base:id],long=own?own.top===1:id===6,hero=own?{...source,head:{...source.head,tone:atlas.tone,arm:atlas.arm}}:source;
  heroShared??={raw:Uint8Array.from(atob(MARK3D.data),c=>c.charCodeAt(0)).buffer,shirt:null};
  const raw=heroShared.raw;
  const load=src=>{const t=new T.TextureLoader().load(src);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
  heroShared.shirt??=load(MARK3D.shirt);
  const std=o=>new T.MeshStandardMaterial({side:T.DoubleSide,metalness:0,...o});
  const bump=(kind,k)=>({...microSurface(kind),normalScale:new T.Vector2(k,k)});
- const plain=outfit[id];
+ const plain=own?[own.topA,own.pants]:outfit[id];
  const materials={
-  shirt:headsCloth(plain?std({color:plain[0],roughness:1,...bump('fabric',.45)}):std({map:heroShared.shirt,roughness:1,...bump('fabric',.35)}),0),
+  shirt:(own?m=>meCloth(m,own):m=>m)(headsCloth(plain?std({color:plain[0],roughness:1,...bump('fabric',.45)}):std({map:heroShared.shirt,roughness:1,...bump('fabric',.35)}),0)),
   pants:headsCloth(std({vertexColors:!plain,color:plain?plain[1]:0xffffff,roughness:1,...bump('fabric',.5)}),plain?1:2),
-  shoes:std({vertexColors:true,roughness:.72}),
-  head:headsMaterial(load(hero.atlas),hero.head)
+  shoes:std({vertexColors:true,color:own?own.shoes:0xffffff,roughness:.72}),
+  head:headsMaterial(own?atlas.t:load(hero.atlas),hero.head)
  };
  const P=[],UV=[],C=[],SI=[],SW=[],I=[],groups=[],sole=[],lin=new T.Color();
  for(const p of meta.body){
@@ -559,7 +559,7 @@ function markData(id){
   groups.push([begin,p.ni,materials[p.name]]);
  }
  // Head, neck, glasses, loose hair and hands: one group painted from the photos (heads.js).
- if(id===6)hero.head.sleeve=[.0098,.0096,.0098,KLAUS_CUFF];
+ if(own)hero.head.sleeve=long?[...meLinear(own.topA),KLAUS_CUFF]:[0,0,0,0];else if(id===6)hero.head.sleeve=[.0098,.0096,.0098,KLAUS_CUFF];
  const h=headsUnpack(raw,meta.hands,hero.head),bodyN=P.length/3,total=bodyN+h.n;
  for(const v of h.pos)P.push(v);for(const v of h.kind)UV.push(v);for(let i=0;i<h.n;i++)C.push(1,1,1);
  for(const v of h.si)SI.push(v);for(const v of h.sw)SW.push(v);
@@ -572,17 +572,19 @@ function markData(id){
  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(SW,4));geo.setIndex(I);geo.computeVertexNormals();
  geo.setAttribute('headDir',extra(h.nrm,4));geo.setAttribute('headKey',headsClothKeys(raw,meta.body,extra(h.key,4)));
  geo.setAttribute('photoA',extra(h.uvA,4));geo.setAttribute('photoB',extra(h.uvB,4));
+ if(own?.base===3){const q=geo.attributes.uv,p=geo.attributes.position;for(let i=bodyN;i<q.count;i++)if(q.getX(i)>4.5&&q.getX(i)<5.5)p.setXYZ(i,0,1.72,0)}   // no spectacles
+ const bones=own?meShape(geo,bodyN,own,headUv,own.base):null;if(own)geo.computeVertexNormals();P.length=0;for(const v of geo.attributes.position.array)P.push(v);
  const n=geo.attributes.normal,weld=new Map();
  for(let i=0;i<n.count;i++){const k=P[i*3].toFixed(4)+' '+P[i*3+1].toFixed(4)+' '+P[i*3+2].toFixed(4);const a=weld.get(k)||[0,0,0,[]];a[0]+=n.getX(i);a[1]+=n.getY(i);a[2]+=n.getZ(i);a[3].push(i);weld.set(k,a)}
  for(const [x,y,z,list] of weld.values()){const l=Math.hypot(x,y,z)||1;for(const i of list)n.setXYZ(i,x/l,y/l,z/l)}
- if(id===6)klausSleeves(geo,bodyN);
+ if(long)klausSleeves(geo,bodyN);
  const list=[];groups.forEach(([a,c,m],i)=>{geo.addGroup(a,c,i);list.push(m)});
- return heroAssets[id]={geo,materials:list,sole,solid:headStart+h.solid};
+ const done={geo,materials:list,sole,solid:headStart+h.solid,bones,collar:long,tall:own?1+own.tall*.075:1,shirt:own?.topA};return own?done:heroAssets[id]=done;
 }
 function bindMark(group,list,id){
  list.forEach((_,i)=>group.children[i].visible=false);
  const data=markData(id||0),bones=[],joints={};
- for(const [name,[x,y,z]] of Object.entries(MARK3D.meta.bones)){
+ for(const [name,[x,y,z]] of Object.entries(data.bones||MARK3D.meta.bones)){
   const node=new T.Bone();node.name=name;node.rest=new T.Vector3(x,y,z);node.position.copy(node.rest);
   const side=name.match(/-?1$/)?.[0]??'',base=name.slice(0,name.length-side.length);
   const parent={spine:'hips',chest:'spine',neck:'chest',head:'neck',clav:'chest',arm:'clav'+side,elbow:'arm'+side,palm:'elbow'+side,leg:'hips',knee:'leg'+side,foot:'knee'+side}[base];
@@ -593,7 +595,7 @@ function bindMark(group,list,id){
  const model=new T.SkinnedMesh(geo,data.materials);model.frustumCulled=false;model.add(joints.hips);
  model.bind(new T.Skeleton(bones));group.add(model);headsBlink(model);
  const shade=new T.SkinnedMesh(headsShadow(geo,data.solid),actorShade);shade.frustumCulled=false;shade.bind(model.skeleton,model.bindMatrix);shade.renderOrder=1;group.add(shade);
- if(id===6)klausCollar(joints,geo);
+ if(data.collar)klausCollar(joints,geo,data.shirt);if(group!==body)group.scale.setScalar(data.tall||1);
  actors.set(group,{model,joints,sole:data.sole,shade,solid:data.solid});
 }
 function animateActor(group,time,air,swing,fighter){
@@ -711,7 +713,7 @@ host.addEventListener('wheel',e=>{if(portraitMode){faceZoom=T.MathUtils.clamp(fa
 document.querySelector('.char').onclick=()=>{overview=false;faceYaw=faceHeight=0;portraitMode=!portraitMode};
 let floorY=0;
 // shadows and the visible part of the map follow the hero
-function stage(x,z,t){const away=z<-125||Math.abs(x)>95,sx=away?x:0,sz=away?z-14:-16,move=sun.castShadow&&Math.hypot(sx-sun.target.position.x,sz-sun.target.position.z)>(away?42:1);
+function stage(x,z,t){const away=z<-125||z>70||Math.abs(x)>95,sx=away?x:0,sz=away?z-14:-16,move=sun.castShadow&&Math.hypot(sx-sun.target.position.x,sz-sun.target.position.z)>(away?42:1);
  if(move){sun.target.position.set(sx,0,sz);sun.position.set(sx-84,66,sz+82);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
  campus.frame(t,camera,overview,move);}
 const reset=()=>{portraitMode=false;player.set(NET.on?(Math.random()-.5)*4.4:0,0,NET.on?22.6+Math.random()*3:24);vel.set(0,0,0);mark.rotation.y=Math.PI;yaw=0;pitch=.072;jump=vert=0;overview=false;camPos.set(0,3.1,29);mech.reset();};
@@ -742,8 +744,8 @@ for(const n of ['pointerup','pointercancel','lostpointercapture'])host.addEventL
 addEventListener('blur',()=>touches.clear());
 host.addEventListener('contextmenu',e=>e.preventDefault());
 function blocked(x,z){return campus.blocked(x,z)||!!mechApi?.blocks(x,z);}
-function minimap(){ctx.fillStyle='#617654';ctx.fillRect(0,0,294,244);mapAt[0]=player.x-T.MathUtils.clamp(player.x,-60,60);mapAt[1]=-18+player.z-T.MathUtils.clamp(player.z,-90,60);if(player.z<-90)mapAt[0]=player.x*Math.min(1,(-90-player.z)/60)+mapAt[0]*(1-Math.min(1,(-90-player.z)/60));if(mapAt[1]<-150){ctx.fillStyle='#5d95a6';ctx.beginPath();campus.north.pond.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.fill()}ctx.strokeStyle='#d3c4a4';ctx.lineWidth=3;ctx.lineCap='round';for(const [a,b,c,d] of roads){ctx.beginPath();ctx.moveTo(mapX(a),mapZ(b));ctx.lineTo(mapX(c),mapZ(d));ctx.stroke();}
- ctx.fillStyle='#9a6a55';for(const [x,z,ry,w,d] of campus.north.houses){const X=mapX(x),Z=mapZ(z);if(X<-12||X>306||Z<-12||Z>256)continue;ctx.save();ctx.translate(X,Z);ctx.rotate(-ry);ctx.fillRect(-w*.72,-d*.72,w*1.44,d*1.44);ctx.restore()}
+function minimap(){ctx.fillStyle='#617654';ctx.fillRect(0,0,294,244);mapAt[0]=player.x-T.MathUtils.clamp(player.x,-60,60);mapAt[1]=-18+player.z-T.MathUtils.clamp(player.z,-90,60);if(player.z<-90)mapAt[0]=player.x*Math.min(1,(-90-player.z)/60)+mapAt[0]*(1-Math.min(1,(-90-player.z)/60));if(mapAt[1]<-150){ctx.fillStyle='#5d95a6';ctx.beginPath();campus.north.pond.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.fill()}ctx.strokeStyle='#d3c4a4';ctx.lineWidth=3;ctx.lineCap='round';for(const [a,b,c,d] of roads){if(Math.min(Math.abs(a-player.x),Math.abs(c-player.x))>260||Math.min(Math.abs(b-player.z),Math.abs(d-player.z))>260)continue;ctx.beginPath();ctx.moveTo(mapX(a),mapZ(b));ctx.lineTo(mapX(c),mapZ(d));ctx.stroke();}
+ ctx.strokeStyle='#3d4043';ctx.lineWidth=2;for(const l of campus.north.rails){if(!l.some(([x,z])=>Math.abs(x-player.x)<400&&Math.abs(z-player.z)<400))continue;ctx.beginPath();l.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.stroke()}ctx.fillStyle='#9a6a55';for(const [x,z,ry,w,d] of campus.north.houses){const X=mapX(x),Z=mapZ(z);if(X<-12||X>306||Z<-12||Z>256)continue;ctx.save();ctx.translate(X,Z);ctx.rotate(-ry);ctx.fillRect(-w*.72,-d*.72,w*1.44,d*1.44);ctx.restore()}
  ctx.fillStyle='#ad5e4c';for(const [x1,x2,z1,z2] of collide)ctx.fillRect(mapX(x1),mapZ(z1),mapX(x2)-mapX(x1),mapZ(z2)-mapZ(z1));
  for(const p of metas){ctx.beginPath();ctx.arc(mapX(p.x),mapZ(p.z),seen.has(p.id)?4:5,0,Math.PI*2);ctx.fillStyle=seen.has(p.id)?'#bce0a2':'#eac175';ctx.fill();}
  mechApi?.minimap(ctx,mapX,mapZ);ctx.save();ctx.translate(mapX(player.x),mapZ(player.z));ctx.rotate(-yaw);ctx.fillStyle='#fffbe7';ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();ctx.fillStyle='#f8efcf';ctx.font='bold 16px system-ui';ctx.fillText('С',277,18);}
@@ -867,7 +869,7 @@ function wear(group,parts,id,fresh){
  parts.forEach((_,i)=>group.children[i].visible=false);
  const old=actors.get(group);if(old){group.remove(old.model,old.shade);if(!old.kit){old.model.geometry.dispose();old.model.skeleton.dispose()}}
  if(fresh||group!==body)bindMark(group,[],id);else{const k=kitOf(id);group.add(k.model,k.shade);k.model.visible=true;actors.set(group,k)}
- group.scale.set(1,1,1);
+ group.scale.setScalar(markData(id).tall||1);
 }
 // Bodies are made ready one by one while the first screen is shown: built, then drawn once out of sight.
 const warmer=new T.Group();warmer.position.set(0,-60,0);scene.add(warmer);let warmList=null;
@@ -881,7 +883,7 @@ function warmNext(){
  const ready=()=>photo.every(p=>!p.image||p.image.complete!==false);
  const show=()=>{if(!ready()){setTimeout(show,120);return}const k=kitOf(id);k.warm=true;if(!body.children.includes(k.model)){warmer.add(k.model);for(const j of [k.joints.hips])j.updateMatrixWorld(true)}setTimeout(warmNext,started?700:160)};setTimeout(show,60);
 }
-function warmAround(id){if(!PHONE)return;warmList=[(id+1)%names.length,(id+names.length-1)%names.length].filter(i=>!kits[i]?.warm);if(warmList.length)setTimeout(warmNext,500)}
+function warmAround(id){if(!PHONE)return;warmList=[(id+1)%heroN(),(id+heroN()-1)%heroN()].filter(i=>!kits[i]?.warm);if(warmList.length)setTimeout(warmNext,500)}
 function dress(group,parts,id,fresh=false){
  if(renderer.isWebGLRenderer&&typeof MARK3D!=='undefined')return wear(group,parts,id,fresh);
  const hero=id;if(id>5)id=1; // the canvas fallback has no seventh outfit
@@ -966,7 +968,7 @@ function choose(i,id){
  if(picks[1-i]===id)picks[1-i]=picks[i];picks[i]=id;
  for(let n=0;n<2;n++){
  const area=$('select'+n);area.replaceChildren();
- names.forEach((name,j)=>{
+ names.slice(0,heroN()).forEach((name,j)=>{
  const b=document.createElement('button');b.className=picks[n]===j?'chosen':'';
  const img=document.createElement('canvas');img.width=img.height=144;img.getContext('2d').drawImage(portraits[j],0,0);b.append(img,name);b.onclick=()=>choose(n,j);area.append(b)
  });
@@ -980,7 +982,7 @@ function selection(two,tournament=false){
  $('difficulty').hidden=two;$('begin').textContent=tournament?'Начать турнир':'Начать бой';
  pendingMode=two;$('vs').textContent=tournament?'Кубок Заокского':two?'Вдвоём':'Против компьютера';$('choose').hidden=false;choose(0,picks[0])}
 $('cancel').onclick=()=>{cup=null;$('choose').hidden=true};$('cup').onclick=()=>selection(false,true);
-$('begin').onclick=()=>{$('choose').hidden=true;if(cup){cup.hero=picks[0];cup.order=names.map((_,i)=>i).filter(i=>i!==cup.hero);startStage()}else enterDuel(pendingMode)};
+$('begin').onclick=()=>{$('choose').hidden=true;if(cup){cup.hero=picks[0];cup.order=names.slice(0,7).map((_,i)=>i).filter(i=>i!==cup.hero);startStage()}else enterDuel(pendingMode)};
 $('menuBack').onclick=()=>{if(!NET.busy)netStop();reset();started=false;keys.clear();drag=null;near=null;$('journal').hidden=true;$('note').hidden=true;noticeUntil=0;$('intro').hidden=false};
 
 let duel=null,echo,echoBody,echoSkins,echoShadow,sound;
@@ -1019,14 +1021,14 @@ function leaveDuel(){
  cup=null;$('progressCup').hidden=$('champ').hidden=true;$('again').textContent='Реванш';
  netLeft();movesReset();$('moveHelp').hidden=true;dress(body,skins,selected);duel=null;keys.clear();heldFight.clear();echo.visible=echoShadow.visible=false;
  $('ring').hidden=true;document.body.classList.remove('fighting');
- mark.rotation.z=0;mark.rotation.y=Math.PI;shadow.position.y=.104+floorY;camera.fov=53;camera.updateProjectionMatrix();reset();if(netPlace!==null){player.x=netPlace;netPlace=null}
+ mark.rotation.z=0;mark.rotation.y=Math.PI;shadow.position.y=.104+floorY;camera.fov=53;camera.updateProjectionMatrix();reset();if(netPlace!==null){player.x=netPlace;netPlace=null}netBack()
 }
 $('helpBtn').onclick=$('helpClose').onclick=()=>{$('moveHelp').hidden=!$('moveHelp').hidden};
 $('duel').onclick=()=>selection(false);$('double').onclick=()=>selection(true);
-$('exitRing').onclick=leaveDuel;$('again').onclick=()=>{if(!duel?.done)return;if(duel.net){if(duel.net.side)NET.bus.send(duel.net.peer,{k:'again'});else netBegin(duel.net.peer,duel.net.mid+1);return}if(cup){if(duel.winner===0)cup.stage++;startStage()}else enterDuel(duel.two)};
+$('exitRing').onclick=()=>{if(duel?.net?.watch&&NET.show){NET.show.mute=true;NET.show.want=false}leaveDuel()};$('again').onclick=()=>{if(!duel?.done)return;if(duel.net){if(duel.net.side)NET.bus.send(duel.net.peer,{k:'again'});else netBegin(duel.net.peer,duel.net.mid+1);return}if(cup){if(duel.winner===0)cup.stage++;startStage()}else enterDuel(duel.two)};
 for(const event of ['keydown','keyup'])addEventListener(event,e=>{
  if(!duel)return;
- e.stopImmediatePropagation();if(event==='keydown'){if(e.code==='Escape'){leaveDuel();return}if(!e.repeat)movesTap(e.code);heldFight.add(movesCode(e.code))}else heldFight.delete(movesCode(e.code));
+ e.stopImmediatePropagation();if(event==='keydown'){if(e.code==='Escape'){$('exitRing').click();return}if(!e.repeat)movesTap(e.code);heldFight.add(movesCode(e.code))}else heldFight.delete(movesCode(e.code));
  if(e.code!=='Tab')e.preventDefault()
 },true);
 addEventListener('blur',()=>heldFight.clear());
@@ -2367,8 +2369,8 @@ function klausSleeves(geo,from){
   p.setXYZ(i,p.getX(i)+n.getX(i)*out,y+n.getY(i)*out*.3,p.getZ(i)+n.getZ(i)*out);
  }
 }
-function klausCollar(joints,geo){
- const cloth=klausCollar.cloth??=new T.MeshStandardMaterial({color:0x1d1f24,roughness:.95,side:T.DoubleSide}),pearl=klausCollar.pearl??=new T.MeshStandardMaterial({color:0x4a4d55,roughness:.4});
+function klausCollar(joints,geo,tint){
+ const cloth=tint?new T.MeshStandardMaterial({color:tint,roughness:.95,side:T.DoubleSide}):klausCollar.cloth??=new T.MeshStandardMaterial({color:0x1d1f24,roughness:.95,side:T.DoubleSide}),pearl=klausCollar.pearl??=new T.MeshStandardMaterial({color:0x4a4d55,roughness:.4});
  const at=joints.chest.rest,p=geo.attributes.position,g=new T.Group();g.position.set(-at.x,-at.y,-at.z);joints.chest.add(g);
  const depth=y=>{let z=0;for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-y)<.012&&Math.abs(p.getX(i))<.03)z=Math.max(z,p.getZ(i));return z};
  // stand of the collar, open at the front
@@ -2504,18 +2506,260 @@ movesScripts.hack={length:7.2,impact:3.75,
   c.done.add('cam');if(t>=2.1)c.done.add('over');if(t>=3.08)c.done.add('wide');
  }
 };
+/* ---------- own hero: a face from a selfie, a body and clothes to taste ---------- */
+// Everything is worked out on the player's own device. The hero is a small record (ME.cfg) kept in localStorage;
+// the head texture and the shape are built again from it every time.
+var ME={cfg:null,atlas:new Map(),build:0};
+const ME_ID=7,HEROES=8,heroN=()=>ME.cfg?8:7;
+const meB64=(s,A=Uint16Array)=>new A(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),meTo64=a=>{const b=new Uint8Array(a.buffer);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
+const ME_TRI=meB64(ME_BASE.tri),ME_PTS=ME_BASE.pts.map(s=>Float32Array.from(meB64(s),v=>v/65535));
+const ME_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109],ME_SKIN=[50,280,101,330,205,425,151,9,108,337,118,347,36,266,6,197];
+const ME_HAIR=['Короткие','С бородой','Кудри','Зачёс','Объёмные','Завитки','Ёжик, борода'],ME_TOP=['Футболка','Рубашка'],ME_PAT=['Гладкий','Полоска','Клетка','Низ другой'];
+const ME_NUM={tall:0,fat:0,arms:0,shoulders:0,belly:0,legs:0,head:0,fw:0,jaw:0,cheek:0,nose:0,skin:0,like:.8},ME_STR={topA:'#23406b',topB:'#e9e4d6',pants:'#2a2f38',shoes:'#e9e7e2',hair:''};
+function meClean(o){   // the record may come from another player: only known fields, only sane values
+ const c={v:1};if(!o||typeof o!=='object')o={};for(const k in ME_NUM){const v=+o[k];c[k]=Number.isFinite(v)?Math.max(-1,Math.min(1,v)):ME_NUM[k]}
+ for(const k in ME_STR)c[k]=/^#[0-9a-f]{6}$/i.test(o[k])?o[k]:ME_STR[k];c.base=o.base>=0&&o.base<=6?o.base|0:4;c.top=o.top===1?1:0;c.pat=o.pat>=0&&o.pat<=3?o.pat|0:0;
+ c.sup=Object.hasOwn(movesSuperName,o.sup)?o.sup:'rebar';c.face=typeof o.face==='string'&&o.face.length<140000&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.face)?o.face:null;
+ c.pts=typeof o.pts==='string'&&o.pts.length>2400&&o.pts.length<2600&&/^[A-Za-z0-9+/=]+$/.test(o.pts)?o.pts:null;if(!c.pts)c.face=null;c.share=o.share===true||o.share===false?o.share:undefined;return c;
+}
+function meSave(){try{localStorage.setItem('bratva-me',JSON.stringify(ME.cfg));navigator.storage?.persist?.().catch(()=>{});return true}catch{return false}}
+try{const s=localStorage.getItem('bratva-me');if(s)ME.cfg=meClean(JSON.parse(s))}catch{}
+
+/* ---- shape ---- */
+function meGrid(cfg,base){   // how far the features of this face sit from those of the base head, in parts of the photo square
+ const N=24,out=new Float32Array(N*N*3),B=ME_PTS[base],U=cfg.pts?Float32Array.from(meB64(cfg.pts),v=>v/65535):null,D=new Float32Array(936);
+ if(U){let mx=0,my=0,bx=0,by=0,n=468;const asp=1.25;for(let i=0;i<n;i++){mx+=U[i*2];my+=U[i*2+1]*asp;bx+=B[i*2];by+=B[i*2+1]}mx/=n;my/=n;bx/=n;by/=n;let a=0,b=0,q=0;
+  for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my,X=B[i*2]-bx,Y=B[i*2+1]-by;a+=x*X+y*Y;b+=x*Y-y*X;q+=x*x+y*y}a/=q;b/=q;
+  const k=Math.max(0,cfg.like);for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my;D[i*2]=(a*x-b*y+bx-B[i*2])*k;D[i*2+1]=(b*x+a*y+by-B[i*2+1])*k}
+  for(let i=0;i<936;i++)D[i]=Math.max(-.05,Math.min(.05,D[i]))}
+ const at=i=>[B[i*2],B[i*2+1]],[cx]=at(1),chin=at(152),nose=at(1),brow=at(9),l=at(50),r=at(280),bump=(u,v,p,s)=>Math.exp(-((u-p[0])**2+(v-p[1])**2)/(2*s*s));
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/(N-1),v=j/(N-1);let sx=0,sy=0,w=.35;for(let k=0;k<468;k+=2){const q=((u-B[k*2])**2+(v-B[k*2+1])**2)/.0032;if(q>12)continue;const e=Math.exp(-q);w+=e;sx+=e*D[k*2];sy+=e*D[k*2+1]}
+  let dx=sx/w,dy=sy/w,dz=0;const low=T.MathUtils.smoothstep(v,nose[1],chin[1]),face=T.MathUtils.smoothstep(v,brow[1]-.12,brow[1])*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1));
+  dx+=(u-cx)*(cfg.fw*.13*face+cfg.jaw*.2*low*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1)));dy+=cfg.jaw*.012*low;
+  const ch=bump(u,v,[l[0],l[1]+.03],.05)-bump(u,v,[r[0],r[1]+.03],.05);dx-=ch*cfg.cheek*.022;dz+=(Math.abs(ch))*cfg.cheek*.008;
+  const nb=bump(u,v,[nose[0],nose[1]],.04);dx+=(u-cx)*nb*cfg.nose*.35;dz+=nb*cfg.nose*.011;
+  out.set([dx,dy,dz],(j*N+i)*3)}
+ return (u,v)=>{const x=Math.max(0,Math.min(N-1.001,u*(N-1))),y=Math.max(0,Math.min(N-1.001,v*(N-1))),i=x|0,j=y|0,f=x-i,g=y-j,o=[0,0,0];for(let k=0;k<3;k++){const A=(j*N+i)*3+k;o[k]=(out[A]*(1-f)+out[A+3]*f)*(1-g)+(out[A+N*3]*(1-f)+out[A+N*3+3]*f)*g}return o};
+}
+const meStep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+function meBody(cfg){   // moves any point of the resting body; arm says how much the point belongs to an arm
+ const {fat:f,belly,shoulders:sh,arms:m,legs:l}=cfg,g=y=>.42+.58*Math.exp(-(((y-1.08)/.17)**2)),F=f<0?f*.62:f,
+  kx=y=>1+F*.2*g(y)+m*.035*Math.exp(-(((y-1.38)/.09)**2)),wide=y=>sh*.032*meStep(1.2,1.42,y);
+ const armX=.19*(kx(1.3)-1)+sh*.032+Math.max(0,F)*.012;
+ const path=[[.2216,1.4994,.0229],[.267,1.232,.0175],[.2864,.9555,.0562]],leg=[[.117,1.002,-.004],[.1627,.5475,.0328],[.2095,.0836,.0202]];
+ const axis=(P,y)=>{const [a,b]=y>P[1][1]?[P[0],P[1]]:[P[1],P[2]],t=Math.max(-.3,Math.min(1.2,(y-a[1])/(b[1]-a[1])));return[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]};
+ return (x,y,z,arm)=>{
+  const s=x<0?-1:1,top=1-meStep(1.5,1.56,y);let X=x*(1+(kx(y)-1)*top)+s*wide(y)*meStep(.05,.2,Math.abs(x))*top,Z=-.005+(z+.005)*(1+F*.25*g(y)*top)+m*.012*Math.exp(-(((y-1.37)/.07)**2))*meStep(0,.08,z);
+  Z+=(belly*.1+Math.max(0,F)*.045)*Math.exp(-(((y-1.07)/.125)**2))*meStep(-.02,.07,z)*Math.max(0,1-(x/.2)**2);
+  const nk=1+(F*.09+m*.05)*meStep(1.44,1.52,y)*(1-meStep(1.6,1.7,y));X*=nk;Z=.01+(Z-.01)*nk;
+  if(y<.95){const [ax,az]=axis(leg,y),k=1+(l*.13+F*.2)*meStep(.1,.3,y),q=1-meStep(.72,.95,y),u=(x*s-ax),inner=u<0?.25+.75*(1-meStep(.45,.75,y)):1,hip=.1*(kx(.95)-1);
+   const LX=s*(ax+hip+u*(1+(k-1)*inner)),LZ=az+(z-az)*k;X=X+(LX-X)*q;Z=Z+(LZ-Z)*q;}
+  if(arm>0){const [ax,az]=axis(path,y),k=1+(m*.17+F*.12)*meStep(.96,1.04,y),AX=s*(ax+armX+(x*s-ax)*k),AZ=az+(z-az)*k;X+=(AX-X)*arm;Z+=(AZ-Z)*arm}
+  return [X,y,Z]};
+}
+function meShape(geo,bodyN,cfg,headUv,base){   // changes geo in place and returns new resting places of the joints
+ const p=geo.attributes.position,uv=geo.attributes.uv,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=meBody(cfg),n=p.count;
+ // photo square -> metres, from the front of the head itself
+ let c=0,su=0,sx=0,suu=0,sux=0,sv=0,sy=0,svv=0,svy=0;const {a:ua,z:nz}=headUv;
+ for(let i=bodyN;i<n;i++){if(uv.getX(i)!==0||nz[(i-bodyN)*4+2]<70)continue;const u=ua[(i-bodyN)*4]/65535,v=ua[(i-bodyN)*4+1]/65535,x=p.getX(i),y=p.getY(i);c++;su+=u;sx+=x;suu+=u*u;sux+=u*x;sv+=v;sy+=y;svv+=v*v;svy+=v*y}
+ const mx=(c*sux-su*sx)/(c*suu-su*su),bx=(sx-mx*su)/c,my=(c*svy-sv*sy)/(c*svv-sv*sv),by=(sy-my*sv)/c,field=meGrid(cfg,base),size=1+cfg.head*.07;
+ for(let i=0;i<n;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i),arm=0;for(let k=0;k<4;k++)arm+=sw.array[i*4+k]*isArm[si.array[i*4+k]];
+  if(i>=bodyN&&uv.getX(i)<5.5){const u=(x-bx)/mx,v=(y-by)/my,neck=meStep(1.585,1.66,y);
+   if(neck>0&&u>-.2&&u<1.2){const [dx,dy,dz]=field(u,v),front=.35+.65*meStep(-.06,.06,z);x+=dx*mx*front*neck;y+=dy*my*front*neck*meStep(-.09,.03,z);z+=dz*meStep(.02,.09,z)}
+   const big=1+(size-1)*meStep(1.56,1.66,y);x*=big;z=.02+(z-.02)*big;y=1.6+(y-1.6)*(y>1.6?1+(size-1)*meStep(1.6,1.68,y):1);}
+  const q=move(x,y,z,arm);p.setXYZ(i,q[0],q[1],q[2]);}
+ const bones={};for(const k in MARK3D.meta.bones){const [x,y,z]=MARK3D.meta.bones[k],a=isArm[names.indexOf(k)]===1?1:0;bones[k]=/^(neck|head|hips|spine|chest)$/.test(k)?[x,y,z]:move(x,y,z,a)}
+ return bones;
+}
+
+/* ---- the face ---- */
+const mePhotos=new Map();
+function meImage(src){let p=mePhotos.get(src);if(!p){if(mePhotos.size>10)mePhotos.delete(mePhotos.keys().next().value);mePhotos.set(src,p=(async()=>{const im=new Image();im.src=src;await im.decode();return im})())}return p}
+function mePixels(im,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);return{c,g,d:g.getImageData(0,0,w,h)}}
+const meLum=(r,g,b)=>.299*r+.587*g+.114*b;
+function meTone(d,w,h,P,box=3){   // skin colour under the known points: the middle values, so a beard or a mole does no harm
+ const R=[];for(const i of ME_SKIN){const x=P[i*2]*w|0,y=P[i*2+1]*h|0;let r=0,g=0,b=0,n=0;for(let v=-box;v<=box;v++)for(let u=-box;u<=box;u++){const k=(Math.max(0,Math.min(h-1,y+v))*w+Math.max(0,Math.min(w-1,x+u)))*4;r+=d[k];g+=d[k+1];b+=d[k+2];n++}R.push([r/n,g/n,b/n,P[i*2],P[i*2+1]])}
+ R.sort((a,b)=>meLum(...a)-meLum(...b));const M=R.slice(5,14),t=[0,1,2].map(k=>M.reduce((s,q)=>s+q[k],0)/M.length);
+ // light that falls from one side: slope of brightness across the face
+ let sx=0,sy=0,xx=0,xy=0;const S=R.slice(2);for(const q of S){sx+=q[3];sy+=Math.log(meLum(...q)+1)}sx/=S.length;sy/=S.length;for(const q of S){xx+=(q[3]-sx)**2;xy+=(q[3]-sx)*(Math.log(meLum(...q)+1)-sy)}
+ return{t,slope:xx?xy/xx:0,mid:sx};
+}
+function meWarp(out,W,ox,size,dst,src,sw,sh,sp,alpha,paint){   // draws triangle by triangle
+ const S=src.data,O=out.data;
+ for(let t=0;t<ME_TRI.length;t+=3){const a=ME_TRI[t],b=ME_TRI[t+1],c=ME_TRI[t+2];if(alpha[a]+alpha[b]+alpha[c]<=0)continue;
+  const ax=dst[a*2]*size,ay=dst[a*2+1]*size,bx=dst[b*2]*size,by=dst[b*2+1]*size,cx=dst[c*2]*size,cy=dst[c*2+1]*size,den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<.3)continue;
+  const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(size-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(size-1,Math.ceil(Math.max(ay,by,cy)));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,w=1-u-v;if(u<-.002||v<-.002||w<-.002)continue;
+   let k=u*alpha[a]+v*alpha[b]+w*alpha[c];if(k<=.004)continue;k=k*k*(3-2*k);const X=Math.max(0,Math.min(sw-1.01,(u*sp[a*2]+v*sp[b*2]+w*sp[c*2])*sw)),Y=Math.max(0,Math.min(sh-1.01,(u*sp[a*2+1]+v*sp[b*2+1]+w*sp[c*2+1])*sh)),i=X|0,j=Y|0,f=X-i,g=Y-j,q=(j*sw+i)*4,o=(y*W+ox+x)*4;
+   const lit=paint.lit(X/sw);for(let n=0;n<3;n++){const s=(S[q+n]*(1-f)+S[q+4+n]*f)*(1-g)+(S[q+sw*4+n]*(1-f)+S[q+sw*4+4+n]*f)*g;O[o+n]+=(Math.min(250,s*paint.gain[n]*lit)-O[o+n])*k}}}
+}
+async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, repainted with this player's skin, hair and face
+ const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair]);const old=ME.atlas.get(key);if(old)return old;
+ const im=await meImage(hero.atlas),W=im.naturalWidth,H=im.naturalHeight,size=W/3|0,px=mePixels(im,W,H),d=px.d.data,B=ME_PTS[cfg.base];
+ const front={c:0};{const c=document.createElement('canvas');}
+ const cell=new Uint8ClampedArray(size*size*4);for(let y=0;y<size;y++)cell.set(d.subarray(y*W*4,(y*W+size)*4),y*size*4);
+ const bt=meTone(cell,size,size,B),light=1+cfg.skin*(cfg.skin<0?.5:.22);let goal=bt.t.slice(),face=null;
+ if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.45+lb*.55)),k=aim/Math.max(8,lu),bk=aim/lb;
+  goal=ut.t.map((v,i)=>v*k*.72+bt.t[i]*bk*.28);face={fw,fh,fp,U,ut}}
+ goal=goal.map(v=>Math.min(238,v*light));
+ const ratio=goal.map((v,i)=>v/bt.t[i]),lb=meLum(...bt.t),hair=cfg.hair?[1,3,5].map(i=>parseInt(cfg.hair.substr(i,2),16)):null;
+ // base head: skin takes the new tone, hair may take a new colour
+ const rg=Math.log(bt.t[0]/bt.t[1]),gb=Math.log(bt.t[1]/bt.t[2]);let hl=0,hn=0;
+ const top=size;for(let y=0;y<top;y++)for(let x=0;x<W;x++){const o=(y*W+x)*4,r=d[o]+1,g=d[o+1]+1,b=d[o+2]+1,l=meLum(r,g,b)/lb;
+  const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;let s=meStep(.3,.62,l)*Math.max(0,1-e*.45);if(hair&&y<size*.86){const h=1-s,m=l*lb/92;const q=.22+.85*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
+  if(s>0)for(let k=0;k<3;k++){const v=d[o+k];d[o+k]=v+((v*ratio[k]*.45+goal[k]*l*.55)-v)*s}}
+ if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468).fill(1);for(const i of ME_OVAL)al[i]=0;
+  meWarp(px.d,W,0,size,B,fp.d,fw,fh,U,al,paint);
+  // profile: every face point is looked up on the head, there the side photo has its own place for it
+  const {a,z,kind}=headUv,n=a.length/4,side=new Float32Array(936),sa=new Float32Array(468),best=new Float32Array(468).fill(9),half=(()=>{let L=0,R=0;for(const i of ME_OVAL){const q=U[i*2]-U[2];q<0?L-=q:R+=q}return L>R?-1:1})();
+  for(let i=0;i<n;i++){if(kind[i*2]!==0||z[i*4+2]<8)continue;const u=a[i*4]/65535,v=a[i*4+1]/65535;for(let k=0;k<468;k++){const q=(u-B[k*2])**2+(v-B[k*2+1])**2;if(q<best[k]){best[k]=q;side[k*2]=a[i*4+2]/65535;side[k*2+1]=a[i*4+3]/65535}}}
+  // the head is uneven there (locks, ears), so depth comes from the face points and is only fitted to the head
+  {const Z=meB64(ME_BASE.z[cfg.base]),fit=(get,axis)=>{let L=[];for(let k=0;k<468;k++)if(best[k]<2e-4)L.push([get(k),side[k*2+axis]]);let a=0,b=0;for(let it=0;it<6;it++){let n=0,x=0,y=0,xx=0,xy=0;for(const [p,q] of L){n++;x+=p;y+=q;xx+=p*p;xy+=p*q}a=(n*xy-x*y)/(n*xx-x*x);b=(y-a*x)/n;const e=L.map(([p,q])=>Math.abs(a*p+b-q)).sort((p,q)=>p-q)[L.length*.72|0];L=L.filter(([p,q])=>Math.abs(a*p+b-q)<=e)}return[a,b]},[a1,b1]=fit(k=>Z[k]/65535,0),[a2,b2]=fit(k=>B[k*2+1],1);
+   const nose=side[2];for(let k=0;k<468;k++){side[k*2]=a1*Z[k]/65535+b1;side[k*2+1]=a2*B[k*2+1]+b2}}
+  const cx=B[2];let uEar=0,uNose=side[2];for(const k of [234,454])uEar+=side[k*2]/2;for(let k=0;k<468;k++){const s=(B[k*2]-cx)*half;sa[k]=s<-.004?0:meStep(uEar+(uNose-uEar)*.16,uEar+(uNose-uEar)*.52,side[k*2])}
+  for(const i of ME_OVAL)sa[i]*=.25;sa[10]=sa[152]=.4;
+  const keep=ME_TRI,ok=new Float32Array(468);for(let k=0;k<468;k++)ok[k]=(B[k*2]-cx)*half>-.012?sa[k]:0;
+  meWarp(px.d,W,size,size,side,fp.d,fw,fh,U,ok,paint)}
+ px.g.putImageData(px.d,0,0);const t=new T.CanvasTexture(px.c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
+ const res={t,tone:hero.head.tone.map((v,i)=>Math.min(.95,v*ratio[i])),arm:hero.head.arm.map((v,i)=>Math.min(.95,(v*ratio[i]+goal[i]/255*1.02)/2))};if(ME.atlas.size>5){const k=ME.atlas.keys().next().value;ME.atlas.get(k).t.dispose();ME.atlas.delete(k)}ME.atlas.set(key,res);return res;
+}
+function meCloth(m,cfg){   // a pattern on the shirt, drawn in the space of the resting body
+ if(!cfg.pat)return m;const was=m.onBeforeCompile,B=new T.Color(cfg.topB);
+ m.onBeforeCompile=(s,r)=>{was(s,r);s.uniforms.second={value:B};s.fragmentShader=s.fragmentShader.replace('#include <common>','uniform vec3 second;\n#include <common>').replace('#include <normal_fragment_maps>',`{vec3 q=vFold;float k=${['0.','step(.5,fract(q.y*17.))','.5*(step(.5,fract(q.y*13.))+step(.5,fract((q.x+q.z*.6)*13.)))','step(q.y,1.25)'][cfg.pat]};diffuseColor.rgb=mix(diffuseColor.rgb,second,k);}\n#include <normal_fragment_maps>`)};
+ m.customProgramCacheKey=()=>'meCloth'+cfg.pat;return m;
+}
+const meLinear=h=>{const c=new T.Color(h);return[c.r,c.g,c.b]};
+
+/* ---- putting it together ---- */
+async function meMake(id,cfg){   // -> true when the hero with this number is ready
+ const n=(ME['n'+id]||0)+1;ME['n'+id]=n;const hero=MARK3D.meta.heroes[cfg.base],raw=(markData(0),heroShared.raw),h=hero.head;
+ const headUv={a:new Uint16Array(raw,h.uv[0],h.n*4),z:new Int8Array(raw,h.nrm,h.n*4),kind:new Uint8Array(raw,h.kind,h.n*2)};
+ const atlas=await meAtlas(cfg,hero,headUv);if(ME['n'+id]!==n)return false;
+ const data=markData(id,cfg,atlas,headUv),old=heroAssets[id];heroAssets[id]=data;movesByHero[id]=cfg.sup;meSwap(id);if(old)old.geo.dispose();return true;
+}
+function meSwap(id){   // whoever wears this hero now gets the new body
+ const k=kits[id];delete kits[id];
+ if(actors.get(body)&&(choosing?candidate:selected)===id&&!duel){const a=actors.get(body);wear(body,skins,id,false);if(a&&a!==k&&!a.kit){a.model.geometry.dispose()}}
+ if(k){k.model.geometry.dispose();k.model.skeleton.dispose()}
+ if(NET.on)for(const p of NET.players.values())if(p.hero===id)netUndress(p);
+}
+function meNames(){let nick='';try{nick=(localStorage.getItem('bratva-name')||'').slice(0,14)}catch{}names[ME_ID]=ME.cfg?nick||'Я':'Свой герой';skills[ME_ID]='Свой герой';movesByHero[ME_ID]=ME.cfg?.sup||'rebar'}
+function mePortrait(){
+ const c=portraits[ME_ID]??=document.createElement('canvas');c.width=c.height=144;const g=c.getContext('2d');g.fillStyle='#2b4a55';g.fillRect(0,0,144,144);
+ const show=()=>{const url=c.toDataURL();portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard()};
+ if(ME.cfg?.face)meImage(ME.cfg.face).then(im=>{const s=im.naturalWidth;g.drawImage(im,0,im.naturalHeight*.06,s,s,0,0,144,144);show()});
+ else{g.strokeStyle='#ffc275';g.fillStyle='#ffc275';if(ME.cfg){g.beginPath();g.arc(72,56,26,0,7);g.fill();g.beginPath();g.ellipse(72,134,48,44,0,Math.PI,0);g.fill()}else{g.lineWidth=12;g.lineCap='round';g.beginPath();g.moveTo(72,38);g.lineTo(72,106);g.moveTo(38,72);g.lineTo(106,72);g.stroke()}show()}
+}
+names[ME_ID]='Свой герой';skills[ME_ID]='Свой герой';meNames();
+readyFaces.then(()=>{mePortrait();if(ME.cfg&&renderer.isWebGLRenderer&&typeof MARK3D!=='undefined')meMake(ME_ID,ME.cfg).then(()=>{if(selected===0&&!started&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}})});
+
+/* ---- the editor ---- */
+const meBox=document.createElement('section');meBox.id='me';meBox.hidden=true;meBox.innerHTML=`<div class="sheet"><header><b>Свой герой</b><nav></nav></header><div class="page"></div><footer><button data-m="cancel">Отмена</button><button data-m="save" class="main">Сохранить</button></footer></div>`;document.body.append(meBox);
+const meCam=document.createElement('section');meCam.id='meCam';meCam.hidden=true;meCam.innerHTML='<video playsinline muted autoplay></video><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><path fill="#071218b8" fill-rule="evenodd" d="M-100-100h300v300h-300zM50 14c15 0 25 13 25 32 0 21-12 38-25 38s-25-17-25-38c0-19 10-32 25-32z"/><path class="ring" fill="none" stroke="#ffc275" stroke-width="1" d="M50 14c15 0 25 13 25 32 0 21-12 38-25 38s-25-17-25-38c0-19 10-32 25-32z"/></svg><p></p><div class="row"><button data-c="close">Закрыть</button><button data-c="shot" class="main">Снять</button><button data-c="file">Фото из галереи</button></div><input type="file" accept="image/*" hidden>';document.body.append(meCam);
+const ME_TABS={'Лицо':[['cam'],['like','Точность формы',0],['fw','Ширина лица'],['jaw','Подбородок'],['cheek','Щёки'],['nose','Нос'],['skin','Тон кожи']],
+ 'Волосы':[['pick','base',ME_HAIR,'Причёска'],['color','hair','Цвет волос',['','#17130f','#3a2618','#6b4526','#a5743c','#d9b46a','#8f3a1c','#8d8d8d','#e9e6df','#3f62b8','#b0447c']]],
+ 'Тело':[['tall','Рост'],['fat','Полнота'],['arms','Мышцы'],['shoulders','Плечи'],['belly','Живот',0],['legs','Ноги'],['head','Размер головы']],
+ 'Одежда':[['pick','top',ME_TOP,'Верх'],['pick','pat',ME_PAT,'Рисунок'],['color','topA','Цвет верха',['#23406b','#8f1f2b','#1c1f24','#e9e4d6','#3f6a45','#c98a2b','#6b4a86','#5f7f94','#d86a4a']],['color','topB','Второй цвет',['#e9e4d6','#1c1f24','#8f1f2b','#c98a2b','#23406b','#3f6a45','#8d9296']],['color','pants','Брюки',['#2a2f38','#3f5675','#1a1b1e','#6d6247','#8a8d90','#4a3428']],['color','shoes','Обувь',['#e9e7e2','#6a6d72','#c2473a','#5d7fb0','#8c6a48']]],
+ 'Приём':[['sup']]};
+let meDraft=null,meWas=null,meTab='Лицо',meTimer=0,meBusy=false,meMore=false;
+async function meRefresh(){if(meBusy){meMore=true;return}meBusy=true;do{meMore=false;await meMake(ME_ID,meClean(meDraft)).catch(e=>console.warn(e))}while(meMore&&meDraft);meBusy=false}
+const meTouch=()=>{clearTimeout(meTimer);meTimer=setTimeout(meRefresh,PHONE?90:40)};
+function mePage(){
+ const nav=meBox.querySelector('nav'),page=meBox.querySelector('.page');nav.replaceChildren(...Object.keys(ME_TABS).map(k=>{const b=document.createElement('button');b.textContent=k;b.className=k===meTab?'on':'';b.onclick=()=>{meTab=k;closeView=k==='Лицо'||k==='Волосы';$('detail').textContent=closeView?'В полный рост':'Крупный план';haptic?.('tap');mePage()};return b}));
+ page.replaceChildren(...ME_TABS[meTab].filter(r=>!(r[0]==='like'&&!meDraft.face)&&!(r[1]==='topB'&&!meDraft.pat)).map(r=>{const box=document.createElement('div');box.className='item';
+  const label=t=>{const l=document.createElement('label');l.textContent=t;box.append(l)};
+  if(r[0]==='cam'){box.className='item cam';const b=document.createElement('button');b.className='main';b.textContent=meDraft.face?'📷 Переснять селфи':'📷 Сделать селфи';b.onclick=()=>meCamera();const f=document.createElement('button');f.textContent='Фото из галереи';f.onclick=()=>meCam.querySelector('input').click();box.append(b,f);
+   if(meDraft.face){const x=document.createElement('button');x.textContent='Убрать лицо';x.onclick=()=>{meDraft.face=meDraft.pts=null;meTouch();mePage()};box.append(x);const s=document.createElement('label');s.className='check';s.innerHTML='<input type="checkbox"> Друзья в сетевой игре видят моё лицо';s.firstChild.checked=meDraft.share===true;s.firstChild.onchange=e=>meDraft.share=e.target.checked;box.append(s)}
+   const p=document.createElement('small');p.textContent='Фото обрабатывается на твоём устройстве и хранится только здесь.';box.append(p);return box}
+  if(r[0]==='pick'){label(r[3]);const row=document.createElement('div');row.className='chips';r[2].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.className=meDraft[r[1]]===i?'on':'';b.onclick=()=>{meDraft[r[1]]=i;meTouch();mePage()};row.append(b)});box.append(row);return box}
+  if(r[0]==='sup'){label('Суперприём в бою');const row=document.createElement('div');row.className='chips';for(const k in movesSuperName){const b=document.createElement('button');b.textContent=movesSuperName[k];b.className=meDraft.sup===k?'on':'';b.onclick=()=>{meDraft.sup=k;mePage()};row.append(b)}box.append(row);return box}
+  if(r[0]==='color'){label(r[2]);const row=document.createElement('div');row.className='dots';for(const c of r[3]){const b=document.createElement('button');b.style.background=c||'linear-gradient(135deg,#6b4526 50%,#17130f 50%)';b.title=c?'':'Как есть';b.className=meDraft[r[1]]===c?'on':'';b.onclick=()=>{meDraft[r[1]]=c;meTouch();mePage()};row.append(b)}
+   const own=document.createElement('input');own.type='color';own.value=meDraft[r[1]]||'#6b4526';own.oninput=()=>{meDraft[r[1]]=own.value;meTouch()};row.append(own);box.append(row);return box}
+  label(r[1]);const i=document.createElement('input');i.type='range';i.min=r[2]??-1;i.max=1;i.step=.02;i.value=meDraft[r[0]];i.oninput=()=>{const v=+i.value;meDraft[r[0]]=Math.abs(v)<.05&&(r[2]??-1)<0?0:v;meTouch()};i.ondblclick=()=>{i.value=ME_NUM[r[0]];i.oninput()};box.append(i);return box}));
+}
+function meOpen(){
+ if(!renderer.isWebGLRenderer||typeof MARK3D==='undefined'){notify('Нужен WebGL');return}
+ if(!choosing)openPick();if(!choosing)return;meWas=ME.cfg?{...ME.cfg}:null;meDraft=meClean(ME.cfg||{});meTab='Лицо';closeView=true;$('detail').textContent='В полный рост';meBox.hidden=false;document.body.classList.add('making');mePage();
+ candidate=ME_ID;spin=0;meRefresh().then(()=>{if(!meBox.hidden){dress(body,skins,ME_ID)}});
+}
+function meClose(save){
+ clearTimeout(meTimer);meBox.hidden=true;document.body.classList.remove('making');closeView=false;$('detail').textContent='Крупный план';
+ if(save){ME.cfg=meClean(meDraft);if(!meSave())notify('Не хватило места для сохранения');meNames();mePortrait();meDraft=null;meMore=false;meMake(ME_ID,ME.cfg).then(()=>{showCandidate(ME_ID);netMe?.()});haptic('good')}
+ else{meDraft=null;ME.cfg=meWas;if(meWas)meMake(ME_ID,meWas).then(()=>showCandidate(ME_ID));else showCandidate(selected===ME_ID?0:selected)}
+}
+meBox.addEventListener('click',e=>{const m=e.target.dataset?.m;if(m)meClose(m==='save')});for(const n of ['keydown','keyup'])meBox.addEventListener(n,e=>e.stopPropagation());
+
+/* ---- camera and face points ---- */
+let meMesh=null,meStream=null,meLoop=0;
+function meFinder(){return meMesh??=(async()=>{const at=window.ME_LIB||window.NET_LIB||'',simd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])),joined={'face_mesh_solution_simd_wasm_bin.data':URL.createObjectURL(new Blob([]))};
+  // the large files lie on the site in halves
+  await Promise.all([netScript(at+'face_mesh.js'),...['face_mesh_solution_packed_assets.data',`face_mesh_solution_${simd?'simd_':''}wasm_bin.wasm`].map(async f=>{const b=await Promise.all([1,2].map(i=>fetch(at+f+'.'+i+'.bin').then(r=>{if(!r.ok)throw Error(f);return r.arrayBuffer()})));joined[f]=URL.createObjectURL(new Blob(b,{type:f.endsWith('wasm')?'application/wasm':'application/octet-stream'}))})]);
+  const m=new FaceMesh({locateFile:f=>joined[f]||at+f});m.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:.5,minTrackingConfidence:.5,selfieMode:false});let done=null,line=Promise.resolve();m.onResults(r=>done?.(r.multiFaceLandmarks?.[0]||null));await m.initialize();
+  return src=>line=line.catch(()=>{}).then(()=>new Promise((ok,no)=>{done=ok;m.send({image:src}).catch(no)}))})().catch(e=>{meMesh=null;throw e})}
+const meSay=t=>meCam.querySelector('p').textContent=t;
+function meLook(P,w,h){   // is the face straight and large enough?
+ const p=i=>[P[i].x*w,P[i].y*h],[lx,ly]=p(33),[rx,ry]=p(263),[tx,ty]=p(10),[cx,cy]=p(152),[nx]=p(1),[ax]=p(234),[bx]=p(454),tall=Math.hypot(tx-cx,ty-cy),turn=(nx-ax)/(bx-ax);
+ return{tall:tall/h,roll:Math.atan2(ry-ly,rx-lx),turn,up:(P[1].y*h-(ly+ry)/2)/tall,cx:(ax+bx)/2,cy:(ty+cy)/2,px:tall};
+}
+function meTake(src,w,h,P){   // an upright piece of the photo around the face, and the points inside it
+ const q=meLook(P,w,h),H=q.px*1.75,W=H*.8,c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#8a7466';g.fillRect(0,0,512,640);g.translate(256,320);g.scale(512/W,640/H);g.rotate(-q.roll);g.translate(-q.cx,-q.cy);g.imageSmoothingQuality='high';g.drawImage(src,0,0,w,h);
+ const co=Math.cos(-q.roll),s=Math.sin(-q.roll),pts=new Uint16Array(936);for(let i=0;i<468;i++){const x=P[i].x*w-q.cx,y=P[i].y*h-q.cy;pts[i*2]=Math.max(0,Math.min(65535,((x*co-y*s)/W+.5)*65535));pts[i*2+1]=Math.max(0,Math.min(65535,((x*s+y*co)/H+.5)*65535))}
+ let url='';for(const k of [.88,.8,.7,.55]){url=c.toDataURL('image/jpeg',k);if(url.length<90000)break}
+ meDraft.face=url;meDraft.pts=meTo64(pts);if(meDraft.like===0)meDraft.like=.8;meStop();meTab='Лицо';mePage();meTouch();haptic('good');
+}
+async function meFile(file){
+ if(!file)return;meCam.hidden=false;meSay('Ищу лицо…');
+ try{const im=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k|0;c.height=im.height*k|0;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const find=await meFinder();let P=null;for(let i=0;i<3&&!P;i++)P=await find(c);if(!P){meSay('Лица не видно. Выбери фото, где лицо крупно и прямо');return}meTake(c,c.width,c.height,P)}
+ catch(e){meSay('Не получилось открыть фото')}
+}
+async function meCamera(){
+ meCam.hidden=false;meSay('Включаю камеру…');const v=meCam.querySelector('video'),mine=++meLoop;
+ const ready=meFinder().catch(()=>null);
+ try{meStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}},audio:false})}
+ catch(e){meSay('Камера недоступна. Нажми «Фото из галереи»: на телефоне там тоже можно снять');return}
+ if(mine!==meLoop||meCam.hidden){meStop();return}v.srcObject=meStream;await v.play().catch(()=>{});meSay('Готовлю распознавание…');const find=await ready;if(!find){meSay('Не загрузилось распознавание. Проверь интернет');return}
+ let calm=0,last=null;const c=document.createElement('canvas');meCam.shoot=false;
+ while(mine===meLoop&&!meCam.hidden){const w=v.videoWidth,h=v.videoHeight;if(!w){await new Promise(r=>setTimeout(r,120));continue}c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0);const P=await find(c).catch(()=>null);if(mine!==meLoop)return;
+  if(!P){calm=0;meSay('Покажи лицо в овале')}else{const q=meLook(P,w,h),still=last&&Math.hypot(q.cx-last.cx,q.cy-last.cy)<q.px*.03;last=q;
+   const hint=q.tall<.32?'Ближе':q.tall>.86?'Чуть дальше':Math.abs(q.turn-.5)>.1?'Смотри прямо в камеру':q.up<.2?'Опусти подбородок':q.up>.42?'Подними подбородок':!still?'Замри':'';
+   if(meCam.shoot||!hint&&++calm>=(PHONE?5:7)){meTake(c,w,h,P);return}if(hint)calm=Math.max(0,calm-2);meSay(hint||'Отлично, снимаю…')}
+  meCam.classList.toggle('good',calm>0);await new Promise(r=>setTimeout(r,90))}
+}
+function meStop(){meLoop++;meStream?.getTracks().forEach(t=>t.stop());meStream=null;meCam.querySelector('video').srcObject=null;meCam.hidden=true;meCam.classList.remove('good')}
+meCam.addEventListener('click',e=>{const c=e.target.dataset?.c;if(c==='close')meStop();if(c==='shot')meCam.shoot=true;if(c==='file')meCam.querySelector('input').click()});
+meCam.querySelector('input').onchange=e=>{const f=e.target.files[0];e.target.value='';meLoop++;meStream?.getTracks().forEach(t=>t.stop());meFile(f)};
+
+/* ---- friends see it ---- */
+const mePeers=new Map();let meFree=100;
+function netMe(only){   // my record goes to everybody; the face only if I agreed
+ if(!NET.on||!ME.cfg)return;const {face,pts,share,...c}=ME.cfg,parts=share===true&&face?(face+'|'+pts).match(/[\s\S]{1,3000}/g):[],v=ME.stamp=(ME.stamp||Date.now())+1;
+ for(const id of only?[only]:NET.players.keys()){NET.bus.send(id,{k:'me',c,n:parts.length,v});
+  parts.forEach((d,i)=>setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'mf',i,n:parts.length,d,v})},150+i*70))}   // little by little: moves must not wait
+}
+function netMeAsk(){if(!NET.on||selected!==ME_ID||!ME.cfg?.face||ME.cfg.share!==undefined||ME.asked)return;ME.asked=true;const b=document.createElement('div');b.id='meAsk';b.innerHTML='<b>Показать друзьям твоё лицо?</b><p>Фото лица увидят игроки в этой комнате.</p><button class="main">Да</button><button>Нет</button>';const [y,n]=b.querySelectorAll('button');const set=v=>{ME.cfg.share=v;meSave();b.remove();if(v)netMe()};y.onclick=()=>set(true);n.onclick=()=>set(false);document.body.append(b)}
+function netMeGot(p,m){   // pieces may come in any order
+ const n=Math.max(0,Math.min(60,m.n|0));if(!Number.isFinite(m.v))return;
+ if(m.k==='me'){if(m.v<(p.mv||0))return;if(p.mv!==m.v){p.mv=m.v;p.mp=[]}p.mc=m.c;p.mk=true;if(!n){netMeBuild(p);return}}
+ else{if(typeof m.d!=='string'||m.d.length>3000||!(m.i>=0&&m.i<n)||m.v<(p.mv||0))return;if(p.mv!==m.v){p.mv=m.v;p.mp=[];p.mk=false}p.mp[m.i|0]=m.d}
+ if(p.mk&&n&&p.mp.filter(Boolean).length===n){const [face,pts]=p.mp.join('').split('|');p.mc={...p.mc,face,pts};p.mp=[];netMeBuild(p)}
+}
+function netMeBuild(p){const id=p.own??=meFree++;names[id]=p.name;skills[id]='Свой герой';p.ready=false;meMake(id,meClean(p.mc)).then(ok=>{if(ok){p.ready=true;if(p.hero===ME_ID||p.hero>=100){p.hero=id;netUndress(p)}}}).catch(()=>{})}
+const netHero=(p,h)=>h===ME_ID?(p?.ready?p.own:0):h;   // the number under which this player's hero is known here
+function netMeGone(p){if(p.own===undefined)return;const d=heroAssets[p.own];if(d){d.geo.dispose();delete heroAssets[p.own]}}
 /* ---------- online: friends on the campus and duels between phones ---------- */
 // The one who invites is side 0 and counts the fight ("host"); the other sends buttons and shows the host's picture,
 // moving his own hero at once so that the delay is not felt.
 const NET={on:false,bus:null,players:new Map(),name:'',room:'',ask:null,asked:null,lastSent:0,online:true};window.NET=NET;
 const netEl={};
 {const box=document.createElement('div');box.id='net';box.innerHTML=`
-<button id="netCount" hidden></button><button id="netFight" hidden></button>
+<button id="netCount" hidden></button><button id="netFight" hidden></button><button id="netEye" hidden></button>
 <div id="netAsk" hidden><b></b><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
 <div id="netPanel" hidden><div class="box"><header><b>Играем вместе</b><button data-n="close" class="main">Закрыть</button></header>
 <p id="netState"></p><div id="netList"></div>
 <div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
- document.body.append(box);for(const id of ['netCount','netFight','netAsk','netPanel','netState','netList'])netEl[id]=$(id)}
+ document.body.append(box);for(const id of ['netCount','netFight','netEye','netAsk','netPanel','netState','netList'])netEl[id]=$(id)}
 const netTidy=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g,'').trim().slice(0,n);
 const netRoomName=s=>netTidy(s,24).toLowerCase().replace(/[^a-zа-яё0-9-]/g,'');
 const netNum=(v,a,b,d=0)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
@@ -2529,7 +2773,7 @@ async function netStart(){
  if($('start').disabled||NET.busy)return;
  if(!renderer.isWebGLRenderer){$('netBtn').textContent='Нужен WebGL';return}
  if(NET.on){openPick();return}
- if(!NET.name){const n=window.prompt?.('Как тебя зовут? Это имя увидят друзья',names[selected]);if(n===null)return;NET.name=netTidy(n,14)||names[selected];try{localStorage.setItem('bratva-name',NET.name)}catch{}}
+ if(!NET.name){const n=window.prompt?.('Как тебя зовут? Это имя увидят друзья',selected===ME_ID?'':names[selected]);if(n===null)return;NET.name=netTidy(n,14)||names[selected];try{localStorage.setItem('bratva-name',NET.name)}catch{}meNames();}
  NET.busy=true;$('netBtn').textContent='Подключаюсь…';
  try{
   NET.bus=await netOpen(NET.room,{n:NET.name,h:selected},{join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
@@ -2538,17 +2782,17 @@ async function netStart(){
  NET.busy=false;netPanel();
 }
 function netStop(){
- if(!NET.on)return;if(duel?.net)leaveDuel();NET.on=false;NET.bus?.close();NET.bus=null;
+ if(!NET.on)return;if(duel?.net)leaveDuel();NET.on=false;NET.show=null;NET.fans.clear();netEl.netEye.hidden=true;netEl.say.hidden=true;netEl.sayLog.replaceChildren();NET.bus?.close();NET.bus=null;
  for(const id of [...NET.players.keys()])netGone(id);NET.ask=NET.asked=null;netEl.netAsk.hidden=netEl.netPanel.hidden=netEl.netFight.hidden=true;
  document.body.classList.remove('online','netpanel');mech.free();netPanel();
 }
 function netJoin(id,info){
- const p={id,name:netTidy(info.n,14)||'Игрок',hero:netNum(info.h|0,0,names.length-1),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});netPanel();
+ const p={id,name:netTidy(info.n,14)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});netMe(id);netPanel();
 }
-function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=netTidy(info.n,14)||p.name;const h=netNum(info.h|0,0,names.length-1);if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
+function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=netTidy(info.n,14)||p.name;if(p.own)names[p.own]=p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
- const p=NET.players.get(id);if(!p)return;NET.players.delete(id);netUndress(p);if(p.root){scene.remove(p.root);p.tag?.material.map?.dispose();p.tag?.material.dispose()}
+ const p=NET.players.get(id);if(!p)return;NET.players.delete(id);NET.fans.delete(id);if(NET.show?.id===id)NET.show=null;netUndress(p);netMeGone(p);sayClear(p);if(p.root){scene.remove(p.root);p.tag?.material.map?.dispose();p.tag?.material.dispose()}
  mech.release(id);if(NET.on)notify(p.name+' вышел');
  if(NET.asked?.id===id)NET.asked=null;if(NET.ask?.id===id){NET.ask=null;netEl.netAsk.hidden=true}
  if(duel?.net?.peer===id)netOver(p.name+' вышел из игры');netPanel();
@@ -2557,10 +2801,11 @@ function netGone(id){
 /* ---- my state for the others: [time,x,z,turn,height,hero,busy,car,x,z,turn,wheel,speed] ---- */
 const netRound=(v,k=100)=>Math.round(v*k)/k;
 function netMine(){
- const s=[Math.round(performance.now()),netRound(player.x),netRound(player.z),netRound(mark.rotation.y),netRound(jump),selected,duel?.net?(duel.net.side?3:2):duel?1:choosing||!started?1:0];
+ const s=[Math.round(performance.now()),netRound(player.x),netRound(player.z),netRound(mark.rotation.y),netRound(jump),selected,duel?.net?(duel.net.watch?5:duel.net.side?3:2):duel?1:choosing||!started?1:0];
  if(mech.atWheel){const o=mech.car;s.push(o.name,netRound(o.x),netRound(o.z),netRound(o.h),netRound(o.steer),netRound(o.u),netRound(o.slide>2?o.slide:mech.braking?-3:0))}
  else if(mech.riding)s.push('@'+mech.riding.seat,mech.riding.id);
- if(duel?.net){const f=duel.f[duel.net.side];s[1]=netRound(f.x);s[2]=movesZ;s[3]=netRound(movesDir(duel.net.side)*1.38);s[4]=netRound(f.y);s.push(f.kd?'down':f.attack||(f.guard?'guard':''),0)}
+ if(duel?.net?.watch){s[1]=netRound(NET.back?.[0]??player.x);s[2]=netRound(NET.back?.[1]??player.z);s[4]=0}
+ else if(duel?.net){const f=duel.f[duel.net.side];s[1]=netRound(f.x);s[2]=movesZ;s[3]=netRound(movesDir(duel.net.side)*1.38);s[4]=netRound(f.y);s.push(f.kd?'down':f.attack||(f.guard?'guard':''),0)}
  return s;
 }
 function netState(id,s){
@@ -2568,8 +2813,8 @@ function netState(id,s){
  const now=performance.now();p.seen=now;p.busy=s[6];
  const lag=now-s[0];p.off=p.off===null||lag<p.off?lag:p.off+(lag-p.off)*.02;
  if(p.buf.length&&s[0]<=p.buf.at(-1)[0]){if(p.buf.at(-1)[0]-s[0]>5000)p.buf.length=0;else return}
- const h=netNum(s[5]|0,0,names.length-1);if(h!==p.hero){p.hero=h;netUndress(p);netPanel()}
- s[1]=netNum(s[1],-700,700);s[2]=netNum(s[2],-700,700);s[4]=netNum(s[4],0,4);
+ const h=netHero(p,netNum(s[5]|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p);netPanel()}
+ s[1]=netNum(s[1],-2500,2500);s[2]=netNum(s[2],-2500,2500);s[4]=netNum(s[4],0,4);
  if(typeof s[7]==='string'&&s[7][0]==='@'){if(!/^@[1-3]$/.test(s[7])||typeof s[8]!=='string')s.length=7;else s.length=9}
  else if(typeof s[7]==='string'&&s.length>=13&&!s.slice(8,13).every(Number.isFinite))s.length=7;
  p.buf.push(s);if(p.buf.length>24)p.buf.shift();
@@ -2601,18 +2846,18 @@ function netPeople(dt){
   // draw a little in the past, between two known positions
   const at=now-p.off-(NET.bus.isDirect(p.id)?130:320);while(p.buf.length>2&&p.buf[1][0]<=at)p.buf.shift();
   const a=p.buf[0],b=p.buf[1]||a,k=b===a?1:Math.min(1.15,Math.max(0,(at-a[0])/(b[0]-a[0]))),far=Math.hypot(b[1]-a[1],b[2]-a[2])>6;
-  const x=far?b[1]:mix(a[1],b[1],k),z=far?b[2]:mix(a[2],b[2],k),turn=netTurn(a[3],b[3],k),up=Math.max(0,mix(a[4],b[4],k)),floor=campus.north.ground(x,z),ride=netSeat(p),driving=typeof b[7]==='string'&&b.length>=13||!!ride,fight=b[6]>=2;
+  const x=far?b[1]:mix(a[1],b[1],k),z=far?b[2]:mix(a[2],b[2],k),turn=netTurn(a[3],b[3],k),up=Math.max(0,mix(a[4],b[4],k)),floor=campus.north.ground(x,z),ride=netSeat(p),driving=typeof b[7]==='string'&&b.length>=13||!!ride,fight=b[6]===2||b[6]===3;
   p.away=now-p.seen>15000;const show=!p.away&&n<(PHONE?5:9)&&p.far<120&&b[6]!==1&&!(duel&&Math.abs(x)<4.6&&Math.abs(z-movesZ)<4.5);
   if(!show){if(p.root)p.root.visible=false;if(driving&&!ride&&!p.away)netCar(p,a,b,k,dt);else mech.release(p.id);return}
   if(!p.rig){if(now-netDressed<350)return;netDressed=now}   // one new body at a time
-  netBody(p);p.root.visible=true;p.tag.visible=!duel;
+  netBody(p);p.root.visible=true;p.tag.visible=!duel;if(p.bubble){p.bubble.visible=!duel;if(now>p.bubble.until)sayClear(p)}
   const speed=p.x===undefined||far?0:Math.hypot(x-p.x,z-p.z)/Math.max(dt,.001);p.speed=mix(p.speed||0,Math.min(9,speed),1-Math.exp(-9*dt));p.x=x;p.z=z;
   const joints=actors.get(p.rig).joints;p.root.rotation.set(0,turn,0);p.root.position.set(x,up+floor,z);p.rig.rotation.set(0,0,0);
   p.shadow.visible=!driving;p.shadow.position.y=.104-up;
   const was=[stride,gait,runBlend,mechAnim];stride=p.stride;gait=p.gait;runBlend=p.run;
   const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};
   const act=typeof b[7]==='string'&&!ride?b[7]:'';
-  pose(dt,real>.45,real>5.6,up,t+p.hero*1.7,fight?{act:0,duration:1,move:0,guard:false,stun:0,shape:netShape(p,act,dt)}:null,[],p.rig);
+  pose(dt,real>.45,real>5.6,up,t+p.hero%9*1.7,fight?{act:0,duration:1,move:0,guard:false,stun:0,shape:netShape(p,act,dt)}:null,[],p.rig);
   p.stride=stride;p.gait=gait;p.run=runBlend;[stride,gait,runBlend,mechAnim]=was;
   if(fight&&act==='down')p.root.rotation.x=-1.35;
   if(driving&&!ride)netCar(p,a,b,k,dt,joints);else mech.release(p.id);
@@ -2656,36 +2901,44 @@ function netMessage(id,m){
  }else if(m.k==='yes'){if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
  else if(m.k==='no'){if(NET.asked?.id===id){NET.asked=null;notify(m.busy?p.name+' занят':p.name+' отказался')}}
  else if(m.k==='go'){
-  const h=[netNum(m.h?.[0]|0,0,names.length-1),netNum(m.h?.[1]|0,0,names.length-1)];
+  const h=[netHero(p,netNum(m.h?.[0]|0,0,HEROES-1)),netNum(m.h?.[1]|0,0,HEROES-1)];   // [the other one, me]
   if(duel?.net?.peer===id||!duel&&!choosing&&started&&(NET.yes===id||NET.asked?.id===id))netEnter(id,1,h,m.m|0);else NET.bus.send(id,{k:'bye'})}
  else if(m.k==='again'){const n=duel?.net;if(n?.peer===id&&!n.side&&duel.done)netBegin(id,n.mid+1)}
  else if(m.k==='bye'){if(duel?.net?.peer===id)netOver(p.name+' вышел из боя')}
+ else if(m.k==='watch'){if(!duel?.net||duel.net.side||duel.net.watch){return}if(m.on===1&&NET.fans.size<8){NET.fans.add(id);netShow(id)}else NET.fans.delete(id)}
+ else if(m.k==='show')netShown(id,m);
+ else if(m.k==='end'){if(NET.show?.id===id)NET.show=null;if(duel?.net?.watch&&duel.net.peer===id){notify('Бой закончился');duel.net.closed=true;leaveDuel()}}
+ else if(m.k==='say')sayGot(p,m.t);
+ else if(m.k==='me'||m.k==='mf')netMeGot(p,m);
  else if(m.k==='park')mech.parked(m.v);
  else if(m.k==='cars'&&Array.isArray(m.v))for(const v of m.v.slice(0,8))mech.parked(v);
 }
 netEl.netAsk.onclick=e=>{const a=e.target.dataset?.a;if(!a||!NET.ask)return;const id=NET.ask.id;NET.ask=null;netEl.netAsk.hidden=true;NET.yes=a==='yes'?id:null;NET.bus.send(id,{k:a})};
 
 /* ---- a fight ---- */
-function netBegin(id,mid){const p=NET.players.get(id);if(!p)return;const h=[selected,p.hero];NET.bus.send(id,{k:'go',m:mid,h});netEnter(id,0,h,mid)}
+function netBegin(id,mid){const p=NET.players.get(id);if(!p)return;const h=[selected,p.hero];NET.bus.send(id,{k:'go',m:mid,h:h.map(v=>v>=100?ME_ID:v)});netEnter(id,0,h,mid)}
 function netEnter(id,side,h,mid){
  const p=NET.players.get(id);NET.ask=NET.asked=null;NET.yes=null;netEl.netAsk.hidden=netEl.netPanel.hidden=netEl.netFight.hidden=true;document.body.classList.remove('netpanel');$('padPanel')?.querySelector('[data-do=close]')?.click();
  if(mech.driving)mech.toggleOut();
  cup=null;picks=[h[0],h[1]];enterDuel(true);window.bratvaSide=side;
  duel.net={side,peer:id,mid,held:new Set(),taps:new Set(),queue:[],got:0,mySeq:0,mine:[],seq:0,last:0,snap:null,heard:performance.now(),events:[],eventId:0,eventGot:0,sent:0};
  const who=[NET.name,p.name];$('label'+side).textContent=names[h[side]].toUpperCase()+' · '+NET.name;$('label'+(1-side)).textContent=names[h[1-side]].toUpperCase()+' · '+p.name;
+ NET.show=null;netEl.netEye.hidden=true;if(!side)for(const w of NET.fans)netShow(w);
  $('opponent').textContent=side?'ТЫ':'СОПЕРНИК';$('ring').classList.add('netduel');$('meters').querySelector('article small').textContent=side?'СОПЕРНИК':'ТЫ';
 }
 function netOver(text){if(duel?.net){duel.net.closed=true;leaveDuel()}notify(text)}
 function netLeft(){  // called by leaveDuel
  const n=duel?.net;window.bratvaSide=0;$('ring').classList.remove('netduel');$('meters').querySelector('article small').textContent='ИГРОК 1';
+ document.body.classList.remove('watching');if(n?.watch)return;
+ if(n&&!n.side){for(const w of NET.fans)NET.bus?.send(w,{k:'end'});NET.fans.clear()}
  if(n&&!n.closed)NET.bus?.send(n.peer,{k:'bye'});
  if(n)netPlace=n.side?1.3:-1.3;
 }
 let netPlace=null;
 const netSideOf={};movesKeys.forEach((k,i)=>Object.entries(k).forEach(([name,code])=>netSideOf[code]=[i,name]));
 // Is a button down? In an online fight the codes of player 1 and 2 mean "side 0" and "side 1", whoever sits here.
-function movesDown(code){const n=duel?.net,s=n&&netSideOf[code];if(!s)return heldFight.has(code);return s[0]===n.side?heldFight.has(movesKeys[0][s[1]]):n.held.has(s[1])}
-function movesTapped(code){const n=duel?.net,s=n&&netSideOf[code];if(!s)return movesTaps.has(code);return s[0]===n.side?movesTaps.has(movesKeys[0][s[1]]):n.taps.has(s[1])}
+function movesDown(code){const n=duel?.net,s=n&&netSideOf[code];if(n?.watch)return false;if(!s)return heldFight.has(code);return s[0]===n.side?heldFight.has(movesKeys[0][s[1]]):n.held.has(s[1])}
+function movesTapped(code){const n=duel?.net,s=n&&netSideOf[code];if(n?.watch)return false;if(!s)return movesTaps.has(code);return s[0]===n.side?movesTaps.has(movesKeys[0][s[1]]):n.taps.has(s[1])}
 function movesTapsClear(){movesTaps.clear();duel?.net?.taps.clear()}
 const netButtons=Object.keys(movesKeys[0]),netFields=['x','y','v','vx','hp','meter','stun','kd','kdLen','dash','dashDir','act','duration','move'],netFlags=['hit','guard','crouch','kick','airUsed'];
 const netPack=f=>[netFields.map(k=>netRound(f[k]||0,1000)),netFlags.reduce((s,k,i)=>s|(f[k]?1<<i:0),0),f.attack||0,f.queued||0,f.hurt||0];
@@ -2698,6 +2951,7 @@ let netMute=false;
 function netFx(kind,args){const n=duel?.net;if(!n)return false;if(n.side)return netMute;if(!duel.cine&&n.live){n.events.push([++n.eventId,kind,...Array.from(args,v=>typeof v==='number'?netRound(v,1000):v)]);if(n.events.length>40)n.events.shift()}return false}
 for(const k of Object.keys(movesSfx)){const f=movesSfx[k];movesSfx[k]=function(...a){if(netFx('s'+k,a))return;return f.apply(movesSfx,a)}}
 function netFast(id,m){
+ if(!duel&&NET.show?.id===id&&m&&Array.isArray(m.f)){netPeek(m);return}
  const n=duel?.net;if(!n||n.peer!==id||!m||m.m!==n.mid)return;n.heard=performance.now();
  if(!n.side){                                   // buttons of the guest
   if(!(m.q>n.last))return;n.last=m.q;n.held=new Set((m.h||[]).map(i=>netButtons[i]).filter(Boolean));
@@ -2711,15 +2965,18 @@ function netStep(dt){
  if(!n.side){
   for(const b of n.queue.splice(0))n.taps.add(b);
   n.live=true;movesTick(dt);n.live=false;if(!duel?.net)return;
-  const d=duel;if(now-n.sent>=31){n.sent=now;NET.bus.fast(n.peer,{m:n.mid,q:++n.seq,a:n.got,r:d.round,w:d.wins,c:netRound(d.clock),wt:netRound(d.wait),e:netRound(d.end),dn:d.done?1:0,wn:d.winner??-1,b:$('banner').textContent,p:netRound(d.pause,1000),s:netRound(d.shake),
-   k:d.cine?[d.cine.i,netRound(d.cine.t),netRound(d.cine.from[0]),netRound(d.cine.from[1])]:0,h:netButtons.filter(b=>heldFight.has(movesKeys[0][b])).map(b=>netButtons.indexOf(b)),f:d.f.map(netPack),ev:n.events.slice(-14)})}
+  const d=duel;if(now-n.sent>=31){n.sent=now;const snap={m:n.mid,q:++n.seq,a:n.got,r:d.round,w:d.wins,c:netRound(d.clock),wt:netRound(d.wait),e:netRound(d.end),dn:d.done?1:0,wn:d.winner??-1,b:$('banner').textContent,p:netRound(d.pause,1000),s:netRound(d.shake),
+   k:d.cine?[d.cine.i,netRound(d.cine.t),netRound(d.cine.from[0]),netRound(d.cine.from[1])]:0,h:netButtons.filter(b=>heldFight.has(movesKeys[0][b])).map(b=>netButtons.indexOf(b)),f:d.f.map(netPack),ev:n.events.slice(-14)};NET.bus.fast(n.peer,snap);for(const w of NET.fans)NET.bus.fast(w,snap)}
+ }else if(n.watch){
+  netGuest(dt);if(!duel?.net)return;$('again').hidden=true;
+  if(n.auto){if(duel.cine)n.seen=true;else if((n.after=(n.after||0)+dt)>(n.seen?1.7:2.5)){leaveDuel();return}else if(!n.seen)n.wait=1;if(duel.cine)n.after=0}
  }else{
   for(const b of netButtons)if(movesTaps.has(movesKeys[0][b])){n.mine.push([++n.mySeq,netButtons.indexOf(b)]);n.hurry=true}
   const held=netButtons.filter(b=>heldFight.has(movesKeys[0][b])).map(b=>netButtons.indexOf(b)),line=held.join();if(line!==n.line){n.line=line;n.hurry=true}
   if(n.hurry||now-n.sent>=45){n.hurry=false;n.sent=now;NET.bus.fast(n.peer,{m:n.mid,q:++n.seq,h:held,t:n.mine.slice(-6),e:n.eventGot})}
   netGuest(dt);
  }
- const d=duel;if(d&&now-n.heard>2500&&!d.cine)$('banner').textContent='Жду соперника…';
+ const d=duel;if(d&&now-n.heard>2500&&!d.cine)$('banner').textContent=n.watch?'Жду картинку…':'Жду соперника…';
 }
 function netGuest(dt){
  const d=duel,n=d.net,s=n.snap;d.time+=dt;movesStepFx(dt);
@@ -2734,7 +2991,7 @@ function netGuest(dt){
   else if(!s.k&&d.cine&&d.cine.t>1&&(n.lone=(n.lone||0)+1)>45){movesAbort();n.lone=0;n.superNo=(n.superNo||0)+1;n.cineAt=null}
   if(!d.cine&&!s.k){
    n.lone=0;d.clock=netNum(s.c,0,99);d.wait=s.wt;d.end=s.e;d.done=!!s.dn;d.winner=s.wn;d.pause=s.p;d.shake=Math.max(d.shake,netNum(s.s,0,1));
-   s.f.forEach((v,i)=>{const p=d.f[i],own=i===1,waiting=own&&n.mine.length&&!v[0][7];   // my own fresh blow is not taken back while the host has not seen it
+   s.f.forEach((v,i)=>{const p=d.f[i],own=i===1&&!n.watch,waiting=own&&n.mine.length&&!v[0][7];   // my own fresh blow is not taken back while the host has not seen it
     netUnpack(p,v,waiting?['act','duration','move','dash','dashDir','y','v']:null);
     const e=v[0][0]-p.x;p.x+=Math.abs(e)>.7?e:e*(own?.22:.4)});
    if($('banner').textContent!==s.b)$('banner').textContent=netTidy(s.b,60);
@@ -2745,7 +3002,7 @@ function netGuest(dt){
  }
  if(d.cine){movesCineStep(dt)}
  else if(!(d.pause>0&&(d.pause-=dt)>0)){                // both heroes go on by themselves until the next word from the host
-  const held=i=>{const h={},t={};for(const b of netButtons){h[b]=i?heldFight.has(movesKeys[0][b]):!!s?.h?.includes(netButtons.indexOf(b));t[b]=i?movesTaps.has(movesKeys[0][b]):false}t.super=false;return {held:h,tap:t}};
+  const held=i=>{const h={},t={};if(n.watch)return {held:h,tap:t};for(const b of netButtons){h[b]=i?heldFight.has(movesKeys[0][b]):!!s?.h?.includes(netButtons.indexOf(b));t[b]=i?movesTaps.has(movesKeys[0][b]):false}t.super=false;return {held:h,tap:t}};
   netMute=true;try{d.f.forEach((p,i)=>movesControl(p,i,d.wait>0||d.end?{held:{},tap:{}}:held(i),dt))}finally{netMute=false}
   const [a,b]=d.f;if(b.x-a.x<.62){const mid=T.MathUtils.clamp((a.x+b.x)/2,-2.24,2.24);a.x=mid-.31;b.x=mid+.31}
  }
@@ -2757,12 +3014,72 @@ function netReplay([,kind,...a]){
  else if(['sswing','shit','sblock','sthud'].includes(kind))movesSfx[kind.slice(1)](...a.map(v=>netNum(v,0,3)));
 }
 
+/* ---- looking at somebody else's fight ---- */
+// A fight is counted by its host. Whoever stands near the ring silently asks him for the picture; when a super begins,
+// the view switches to it and comes back afterwards. The button shows the whole fight.
+NET.fans=new Set();NET.show=null;NET.back=null;
+function netShow(id){const n=duel?.net,p=NET.players.get(n?.peer);if(!n||!p)return;NET.bus.send(id,{k:'show',m:n.mid,h:[selected,p.hero>=100?ME_ID:p.hero],g:n.peer})}
+function netShown(id,m){
+ const a=NET.players.get(id),b=NET.players.get(m.g);if(!a||!Array.isArray(m.h))return;
+ const h=[netHero(a,netNum(m.h[0]|0,0,HEROES-1)),b?netHero(b,netNum(m.h[1]|0,0,HEROES-1)):0],info={mid:m.m|0,h,who:[a.name,b?.name||'Игрок']};
+ if(duel?.net?.watch&&duel.net.peer===id){NET.show={id,info};netWatch(false);return}   // another round of the same pair
+ if(NET.show?.id!==id)return;NET.show.info=info;if(NET.show.want&&!duel&&!choosing)netWatch(false);
+}
+const netHere=()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden;
+function netPeek(m){const s=NET.show;s.snap=m;if(!m.k){s.on=false;return}
+ if(!s.on&&s.near&&!s.mute&&s.info&&m.m===s.info.mid&&m.k[1]<1.1&&netHere()&&!mech.driving&&!mech.riding){s.on=true;netWatch(true)}}
+function netWatch(auto){
+ const s=NET.show;if(!s?.info)return;if(mech.driving)mech.toggleOut();NET.back??=[player.x,player.z,yaw,mark.rotation.y];sayShow(false);
+ cup=null;picks=s.info.h.slice();enterDuel(true);window.bratvaSide=0;document.body.classList.add('watching');
+ duel.net={side:1,watch:true,auto,peer:s.id,mid:s.info.mid,held:new Set(),taps:new Set(),queue:[],got:0,mySeq:0,mine:[],seq:0,last:0,snap:s.snap?.m===s.info.mid?s.snap:null,fresh:s.snap?.m===s.info.mid,heard:performance.now(),events:[],eventId:0,eventGot:Math.max(0,...(s.snap?.ev||[]).map(v=>v[0])),sent:0};
+ s.info.h.forEach((h,i)=>$('label'+i).textContent=names[h].toUpperCase()+' · '+s.info.who[i]);$('opponent').textContent='';$('meters').querySelector('article small').textContent='';$('ring').classList.add('netduel');
+}
+function netBack(){const b=NET.back;if(!b)return;NET.back=null;player.x=b[0];player.z=b[1];yaw=b[2];mark.rotation.y=b[3]}
+function netEyes(now,roam){
+ let host=null;if(roam)for(const p of NET.players.values())if(p.busy===2&&!p.away){host=p;break}
+ const s=NET.show;if(!host){if(s&&roam)NET.show=null;if(!netEl.netEye.hidden)netEl.netEye.hidden=true;return}
+ const q=Math.hypot(player.x,player.z-movesZ),near=q<(s?.near?24:18);
+ if(s&&s.id!==host.id)NET.show=null;if(NET.show)NET.show.near=near;
+ if(near&&!NET.show)NET.show={id:host.id,near,at:-1e9};
+ const w=NET.show;if(w&&!w.info&&(near||w.want)&&now-w.at>2500){w.at=now;NET.bus.send(host.id,{k:'watch',on:1})}
+ if(w&&!near&&!w.want){if(w.info)NET.bus.send(host.id,{k:'watch',on:0});NET.show=null}
+ if(netEl.netEye.hidden||netEl.netEye.dataset.id!==host.id){netEl.netEye.dataset.id=host.id;netEl.netEye.textContent='👁 Смотреть бой: '+host.name;netEl.netEye.hidden=false}
+}
+netEl.netEye.onclick=()=>{const id=netEl.netEye.dataset.id;if(!NET.players.has(id)||!netHere())return;NET.show=NET.show?.id===id?NET.show:{id,at:-1e9};NET.show.want=true;if(NET.show.info)netWatch(false);else notify('Подключаюсь к бою…')};
+
+/* ---- chat: everybody in the room sees it ---- */
+{const box=document.createElement('div');box.id='say';box.hidden=true;box.innerHTML='<div id="sayLog" aria-live="polite"></div><form id="sayForm" hidden><input id="sayText" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Сообщение всем"><button class="main" aria-label="Отправить">➤</button></form><button id="sayOpen" aria-label="Чат">💬</button>';document.body.append(box);for(const id of ['say','sayLog','sayForm','sayText','sayOpen'])netEl[id]=$(id)}
+const SAY_KEEP=40;let sayLast=0,sayHide=0;
+const sayTidy=t=>netTidy(String(t??'').replace(/\s+/g,' '),140);
+function sayLine(name,text,mine){
+ const p=document.createElement('p'),b=document.createElement('b');b.textContent=name+': ';p.append(b,text);if(mine)p.className='mine';netEl.sayLog.append(p);while(netEl.sayLog.children.length>SAY_KEEP)netEl.sayLog.firstChild.remove();
+ netEl.sayLog.scrollTop=1e6;netEl.say.classList.add('fresh');clearTimeout(sayHide);sayHide=setTimeout(()=>netEl.say.classList.remove('fresh'),9000);
+}
+function sayClear(p){const o=p.bubble;if(!o)return;o.parent?.remove(o);o.material.map.dispose();o.material.dispose();p.bubble=null}
+function sayBubble(p,text){   // a cloud above the head
+ sayClear(p);if(!p.root)return;const words=text.split(' '),lines=[''];for(const w of words){const l=lines.at(-1);if((l+' '+w).length>24&&l)lines.push(w);else lines[lines.length-1]=l?l+' '+w:w}if(lines.length>4){lines.length=4;lines[3]=lines[3].slice(0,22)+'…'}
+ const H=lines.length*50+44,map=tex(640,H,(g,w,h)=>{g.font='600 38px system-ui,sans-serif';const m=Math.min(w-8,Math.max(...lines.map(l=>g.measureText(l).width))+56),x=(w-m)/2;g.fillStyle='#fffdf6';g.beginPath();g.roundRect(x,4,m,h-24,26);g.moveTo(w/2-14,h-21);g.lineTo(w/2,h-3);g.lineTo(w/2+14,h-21);g.fill();g.fillStyle='#14202b';g.textAlign='center';g.textBaseline='middle';lines.forEach((l,i)=>g.fillText(l,w/2,34+i*50,w-40))});
+ const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}));s.scale.set(1.9,1.9*H/640,1);s.position.y=2.34+.95*H/640;s.until=performance.now()+4500+text.length*70;p.root.add(s);p.bubble=s;
+}
+function sayGot(p,t){t=sayTidy(t);if(!t)return;const now=performance.now();if(p.sayBase===undefined||now-p.sayBase>10000){p.sayBase=now;p.sayN=0}if(++p.sayN>12)return;   // no flood
+ sayLine(p.name,t);sayBubble(p,t);haptic('tap')}
+function sayShow(on){if(on&&!NET.on)return;netEl.sayForm.hidden=!on;netEl.say.classList.toggle('typing',on);if(on){keys.clear();netEl.sayText.focus()}else{netEl.sayText.blur();if(!PHONE)renderer.domElement.focus()}}
+function saySend(){
+ const t=sayTidy(netEl.sayText.value),now=performance.now();if(!t){sayShow(false);return}if(now-sayLast<700)return;sayLast=now;
+ netEl.sayText.value='';sayLine(NET.name||'Я',t,true);if(!NET.players.size)sayLine('Игра','Пока в комнате только ты. Отправь друзьям ссылку');for(const id of NET.players.keys())NET.bus.send(id,{k:'say',t});if(!PHONE)sayShow(false);
+}
+window.sayKey=e=>{if(e.key==='Escape'){e.preventDefault();sayShow(false)}};
+netEl.sayForm.onsubmit=e=>{e.preventDefault();saySend()};netEl.sayOpen.onclick=()=>sayShow(netEl.sayForm.hidden);
+addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&NET.on&&!choosing&&started&&!/INPUT/.test(e.target.tagName)){e.preventDefault();sayShow(true)}});
+
 /* ---- every frame, and the buttons ---- */
 function netFrame(dt){
  if(!NET.on)return;const now=performance.now();
  const s=netMine(),still=NET.sentLine===s.slice(1).join();
  if(now-NET.lastSent>(still?1000:duel?110:75)){NET.lastSent=now;NET.sentLine=s.slice(1).join();NET.bus.state(s)}
+ if(selected===ME_ID&&started)netMeAsk();
  if(NET.heroSent!==selected){NET.heroSent=selected;NET.bus.info({h:selected})}
+ {const show=started&&!choosing&&$('intro').hidden&&$('choose').hidden;if(netEl.say.hidden===show)netEl.say.hidden=!show}
  if(!choosing)netPeople(dt);
  if(NET.ask&&now>NET.ask.until){NET.bus.send(NET.ask.id,{k:'no'});NET.ask=null;netEl.netAsk.hidden=true}
  if(NET.asked&&now>NET.asked.until){NET.asked=null;notify('Нет ответа')}
@@ -2770,7 +3087,7 @@ function netFrame(dt){
  let close=null,best=3.4;if(roam&&!mech.driving&&!NET.ask)for(const p of NET.players.values())if(!p.busy&&!p.away&&p.buf.length&&p.buf.at(-1).length<9){const q=Math.hypot(p.buf.at(-1)[1]-player.x,p.buf.at(-1)[2]-player.z);if(q<best){best=q;close=p}}
  NET.close=close?.id;const label=close?(NET.asked?.id===close.id?'Жду ответа…':'⚔ Вызвать: '+close.name+(PHONE?'':' · G')):'';
  if(netEl.netFight.hidden===!!close)netEl.netFight.hidden=!close;if(close&&netEl.netFight.textContent!==label)netEl.netFight.textContent=label;
- if(netEl.netCount.hidden===roam)netEl.netCount.hidden=!roam;
+ netEyes(now,roam);if(netEl.netCount.hidden===roam)netEl.netCount.hidden=!roam;
 }
 netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
@@ -2788,6 +3105,8 @@ netEl.netPanel.onclick=async e=>{const k=e.target.dataset?.n;if(!k)return;const 
  if(k==='room'){const r=netRoomName(window.prompt('Название комнаты. Друзья должны ввести такое же или открыть твою ссылку',NET.room));if(r&&r!==NET.room){close();netStop();$('menuBack').click();NET.room=r;netStart()}}
  if(k==='leave'){close();netStop();notify('Дальше играешь один')}};
 $('netBtn').onclick=netStart;
+$('netJoin').onclick=async()=>{if(NET.on||NET.busy||duel)return;notify('Подключаюсь…');await netStart();if(!NET.on)notify($('netBtn').textContent)};
+NET.spin=v=>{spin=v};NET.draft=o=>{Object.assign(meDraft,o);mePage();meTouch()};   // used by the tests
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
 const studio=new T.Scene(),eye=new T.PerspectiveCamera(33,1,.04,25);
@@ -2801,13 +3120,13 @@ for(const [x,y,z,c,v] of [[4,5,4,0xffecd5,1.62],[-3,3,-4,0xc2dfff,1.8],[-4,1,4,0
 }
 const floorShade=shadow.clone();floorShade.scale.set(1.29,1.15,1);floorShade.position.set(0,.069,0);studio.add(floorShade);
 function showCandidate(id){
- candidate=(id+names.length)%names.length;spin=0;dress(body,skins,candidate);
- $('who').textContent=names[candidate];$('slot').textContent='0'+(candidate+1)+' / 0'+names.length;
+ candidate=(id+HEROES)%HEROES;if(candidate===ME_ID&&!ME.cfg){candidate=selected;meOpen();return}spin=0;$('makeMe').textContent=ME.cfg?'✎ Свой герой':'+ Свой герой';dress(body,skins,candidate);
+ $('who').textContent=names[candidate];$('slot').textContent='0'+(candidate+1)+' / 0'+HEROES;
  $('disc').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===candidate));
 }
 function loadRoster(){
- portraits.forEach((p,i)=>{
- const b=document.createElement('button'),a=i*Math.PI*2/portraits.length;
+ portraits.slice(0,HEROES).forEach((p,i)=>{
+ const b=document.createElement('button'),a=i*Math.PI*2/HEROES;
  b.style.left=50+35.5*Math.sin(a)+'%';b.style.top=50-35.5*Math.cos(a)+'%';
  const img=document.createElement('img');img.src=i===0?DETAIL:p.toDataURL();img.alt=names[i];
  const label=document.createElement('b');label.textContent=names[i];b.append(img,label);b.onclick=()=>showCandidate(i);$('disc').append(b);
@@ -2833,7 +3152,7 @@ function closePick(commit){
  if(!freeze.walk){started=true;reset();$('intro').hidden=true}
  overview=portraitMode=false;$('journal').hidden=true;
  mechCard();
- notify(names[selected]+' · 1–7 — сменить героя')
+ notify(names[selected]+' · 1–8 — сменить героя')
  }
  renderer.domElement.focus();
 }
@@ -2844,7 +3163,7 @@ function mechCard(){
  card.querySelector('.face').style.backgroundSize='cover';
 }
 function mechHero(id){  // change hero where he stands, without the selection wheel
- id=(id+names.length)%names.length;if(id===selected||$('start').disabled)return;
+ id=(id+heroN())%heroN();if(id===selected||$('start').disabled)return;
  originals??=body.children.map(o=>o.material);originalBases??=skins.map(o=>o.base);
  selected=id;dress(body,skins,id);mechCard();notify(names[id]);warmAround(id);
 }
@@ -2865,13 +3184,13 @@ $('turn').onpointermove=e=>{if(turnX!==null){spin+=(e.clientX-turnX)*.013;turnX=
 $('turn').onlostpointercapture=()=>turnX=null;
 $('detail').onclick=()=>{closeView=!closeView;$('detail').textContent=closeView?'В полный рост':'Крупный план'};
 $('go').onclick=()=>closePick(true);$('cancelPick').onclick=()=>closePick(false);
-$('start').onclick=()=>{netStop();openPick()};document.querySelector('.char').onclick=openPick;
+$('makeMe').onclick=meOpen;$('start').onclick=()=>{netStop();openPick()};document.querySelector('.char').onclick=openPick;
 addEventListener('keydown',e=>{
- if(duel||!$('choose').hidden)return;
+ if(duel||!$('choose').hidden||!meBox.hidden||!meCam.hidden)return;
  if(!choosing&&!(started&&e.code==='Tab'))return;
  e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
  if(!choosing){openPick();return}
- if(/^Digit[1-7]$/.test(e.code))showCandidate(+e.code.at(-1)-1);
+ if(/^Digit[1-8]$/.test(e.code))showCandidate(+e.code.at(-1)-1);
  if(e.code==='ArrowRight')showCandidate(candidate+1);
  if(e.code==='ArrowLeft')showCandidate(candidate-1);
  if(e.code==='KeyR')spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
@@ -2900,13 +3219,13 @@ function loop(now){requestAnimationFrame(loop);phoneFrame(now);if(phonePaused&&!
  else{mech.update(dt);const step=mech.walk(dt,delta,held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94);moving=step.moving;sprint=step.sprint;}
  const nearest=metas.reduce((a,b)=>Math.hypot(player.x-b.x,player.z-b.z)<Math.hypot(player.x-a.x,player.z-a.z)?b:a);
  near=Math.hypot(player.x-nearest.x,player.z-nearest.z)<3.25?nearest:null;if($('inspect').hidden===!!near)$('inspect').hidden=!near;
- $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(player.z<-300?'Парк «Маяк»':player.z<-125||player.x>90||player.x<-80?'Заокский':'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6;$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
+ $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(campus.north.street(player.x,player.z)||'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6;$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
  if(pressed)overview=false;if(pressed||overview||mech.driving)portraitMode=false;
  if(portraitMode){mark.visible=true;tmp.set(player.x+Math.sin(mark.rotation.y+faceYaw)*faceZoom*3.35,1.82*body.scale.y+jump+faceHeight,player.z+Math.cos(mark.rotation.y+faceYaw)*faceZoom*3.35);camPos.lerp(tmp,Math.min(1,dt*8.5));aim.set(player.x,1.81*body.scale.y+jump,player.z);}
  else if(!overview)mech.follow(dt,camPos,aim);
  else if(!mech.driving)mark.visible=true;
  }else{camPos.set(-11+Math.sin(t*.14)*1.6,4.2,27.4);aim.set(-1,6,4);}
- const lift=campus.north.ground(player.x,player.z);floorY+=(lift-floorY)*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
+ {const q=campus.north.railway.touch(player.x,player.z,.32);if(q&&!mech.driving){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=campus.north.ground(player.x,player.z);floorY+=(lift-floorY)*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
  shadow.position.y=.104;shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=1-jump*.38;
  pins.forEach((p,i)=>{p.pin.position.y=.75+Math.sin(t*2.3+i)*.15;p.pin.rotation.y=t+i;p.pin.visible=!seen.has(metas[i].id);});
  if(overview){

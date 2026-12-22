@@ -4,7 +4,7 @@
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
  cars:{white:{x:-11.7,z:35,h:-Math.PI/2},dark:{x:11.7,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2}},
- bounds:[-335,262,-690,66],                         // xmin,xmax,zmin,zmax
+ bounds:[-1900,1000,-1500,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
  indoor:{x:4,z:6},                               // half sizes of the walkable hall around 0,0
@@ -772,7 +772,7 @@ const told={},round2=v=>Math.round(v*100)/100;
 function tell(o){told[o.name]=[o.name,round2(o.x),round2(o.z),round2(o.h)];c.onPark?.(told[o.name]);}
 const moved=()=>Object.values(told);
 const carNamed=n=>cars.find(o=>o.name===n);
-function parked(v){const o=Array.isArray(v)&&carNamed(v[0]);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-700,700),z:clamp(v[2],-700,700),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
+function parked(v){const o=Array.isArray(v)&&carNamed(v[0]);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-2500,2500),z:clamp(v[2],-2500,2500),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
 function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is driving
  const o=carNamed(name);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}
