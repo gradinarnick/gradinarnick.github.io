@@ -573,7 +573,7 @@ function markData(id,own,atlas,headUv){   // own: record of a player's own hero,
  geo.setAttribute('headDir',extra(h.nrm,4));geo.setAttribute('headKey',headsClothKeys(raw,meta.body,extra(h.key,4)));
  geo.setAttribute('photoA',extra(h.uvA,4));geo.setAttribute('photoB',extra(h.uvB,4));
  if(own?.base===3){const q=geo.attributes.uv,p=geo.attributes.position;for(let i=bodyN;i<q.count;i++)if(q.getX(i)>4.5&&q.getX(i)<5.5)p.setXYZ(i,0,1.72,0)}   // no spectacles
- const bones=own?meShape(geo,bodyN,own,headUv,own.base):null;if(own)geo.computeVertexNormals();P.length=0;for(const v of geo.attributes.position.array)P.push(v);
+ const bones=own?meShape(geo,bodyN,own,headUv,own.base,atlas.disp):null;if(own)geo.computeVertexNormals();P.length=0;for(const v of geo.attributes.position.array)P.push(v);
  const n=geo.attributes.normal,weld=new Map();
  for(let i=0;i<n.count;i++){const k=P[i*3].toFixed(4)+' '+P[i*3+1].toFixed(4)+' '+P[i*3+2].toFixed(4);const a=weld.get(k)||[0,0,0,[]];a[0]+=n.getX(i);a[1]+=n.getY(i);a[2]+=n.getZ(i);a[3].push(i);weld.set(k,a)}
  for(const [x,y,z,list] of weld.values()){const l=Math.hypot(x,y,z)||1;for(const i of list)n.setXYZ(i,x/l,y/l,z/l)}
@@ -601,7 +601,7 @@ function bindMark(group,list,id){
 }
 function animateActor(group,time,air,swing,fighter){
  const {model,joints:j,sole,shade}=actors.get(group),idle=1-gait,breath=Math.sin(time*2.36)*idle;
- shade.visible=!choosing&&!(Math.abs(group.parent.position.x)<4&&group.parent.position.z<6&&group.parent.position.z>-6);
+ shade.visible=!choosing&&!(mechAnim?.swim?.deep>.3)&&!(Math.abs(group.parent.position.x)<4&&group.parent.position.z<6&&group.parent.position.z>-6);
  j.hips.position.x=.018*Math.cos(stride)*gait;j.hips.rotation.y=-.083*swing;
  j.spine.rotation.set(.02+gait*(.04+.095*runBlend)+(fighter?.09-fighter.stun:0),.105*swing,-.014*idle);
  j.chest.rotation.set(-.013*breath,.103*swing+.015*idle*Math.sin(time),.018*swing);
@@ -623,11 +623,11 @@ function animateActor(group,time,air,swing,fighter){
  j['leg'+s].rotation.set(leg,0,-s*.085*gait);j['knee'+s].rotation.x=knee;
  j['foot'+s].rotation.x=fighter?0:-leg-knee+gait*(-.19*f+.24*recovery+.18*runBlend);
  }
- if(fighter?.shape)movesApplyPose(j,fighter.shape);
+ if(fighter?.shape)movesApplyPose(j,fighter.shape);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
  group.updateWorldMatrix(true,false);group.updateMatrixWorld(true);
  const v=new T.Vector3();let bottom=2;
  for(const i of sole){v.fromBufferAttribute(model.geometry.attributes.position,i);model.applyBoneTransform(i,v);bottom=Math.min(bottom,v.y)}
- group.position.y=.074-Math.min(.12,bottom)*group.scale.y*(1-air)+air*.02;
+ group.position.y=.074-Math.min(.12,bottom)*group.scale.y*(1-air)+air*.02;if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
 }
 
 let stride=0,gait=0,runBlend=0;
@@ -715,12 +715,12 @@ document.querySelector('.char').onclick=()=>{overview=false;faceYaw=faceHeight=0
 let floorY=0;
 // shadows and the visible part of the map follow the hero
 function stage(x,z,t){const away=z<-125||z>70||Math.abs(x)>95,sx=away?x:0,sz=away?z-14:-16,move=sun.castShadow&&Math.hypot(sx-sun.target.position.x,sz-sun.target.position.z)>(away?42:1);
- if(move){sun.target.position.set(sx,0,sz);sun.position.set(sx-84,66,sz+82);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
+ if(move||WORLD.sunMoved){const d=WORLD.dir;WORLD.sunMoved=false;sun.target.position.set(sx,0,sz);sun.position.set(sx+d[0],d[1],sz+d[2]);sun.target.updateMatrixWorld();if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true}
  campus.frame(t,camera,overview,move);}
 const reset=()=>{portraitMode=false;player.set(NET.on?(Math.random()-.5)*4.4:0,0,NET.on?22.6+Math.random()*3:24);vel.set(0,0,0);mark.rotation.y=Math.PI;yaw=0;pitch=.072;jump=vert=0;overview=false;camPos.set(0,3.1,29);mech.reset();};
 const journal=()=>{const box=document.createElement('div');box.className='box';box.innerHTML='<header><span>Куда отправимся?</span><button>Закрыть</button></header><div class="list"></div>';box.querySelector('header button').onclick=()=>{$('journal').hidden=true;renderer.domElement.focus()};
  for(const m of metas){const p=document.createElement('button'),n=document.createElement('small');p.textContent=(seen.has(m.id)?'✓ ':'')+m.title;n.textContent=m.hint;p.append(n);p.onclick=()=>{$('journal').hidden=true;if(mech.go(m.x,m.z+(mech.driving?6:1.5))){haptic('pick');notify(m.title)}renderer.domElement.focus()};box.lastChild.append(p)}$('journal').replaceChildren(box)};
-$('placesOpen').onclick=()=>{if(!started||duel)return;journal();$('journal').hidden=!$('journal').hidden};
+$('placesOpen').onclick=()=>{if(!started||duel)return;if(renderer.isWebGLRenderer){WORLD.open();return}journal();$('journal').hidden=!$('journal').hidden};
 $('mini').parentElement.onclick=()=>{if(overview)return;$('placesOpen').click()};
 $('musicBtn').onclick=()=>{const L=[0,.25,.45,.75],n=(L.findIndex(v=>v>=(phoneCfg.music??.45)-.01)+1)%4;phoneCfg.music=L[n];phoneSave();musicBox.start();musicBox.volume();$('musicBtn').textContent=['Выкл','Тихо','Средне','Громко'][n]+' · N';renderer.domElement.focus()};
 $('musicBtn').textContent=(phoneCfg.music>.6?'Громко':phoneCfg.music>.3?'Средне':phoneCfg.music>0?'Тихо':'Выкл')+' · N';
@@ -729,8 +729,8 @@ journal();$('score').textContent='Места • 0 / '+metas.length;
 function notify(msg){$('note').hidden=false;$('note').textContent=msg;noticeUntil=performance.now()+2550;}
 function inspect(){if(!started)return;if(Math.abs(player.x)<4&&Math.abs(player.z)<5.9){notify('Вестибюль · Выход через арку к площади');return}if(!near){notify('Подойди к золотому указателю');return;}if(!seen.has(near.id))seen.add(near.id);journal();$('score').textContent='Места • '+seen.size+' / '+metas.length;notify(seen.size===metas.length?'Все места кампуса открыты!':near.hint);}
 const interactive=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','ShiftLeft','ShiftRight','KeyE','KeyM','KeyC'];
-addEventListener('keydown',e=>{if(!started)return;if(interactive.includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat){if(e.code==='Space'&&jump===0)vert=(Math.abs(player.x)<4&&player.z<8&&player.z>-6)?4.6:5.9;if(e.code==='KeyE')inspect();if(e.code==='KeyM')$('journal').hidden=!$('journal').hidden;if(e.code==='KeyR')spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
- if(e.code==='KeyV'){overview=false;faceYaw=faceHeight=0;portraitMode=!portraitMode};if(e.code==='KeyC')overview=!overview;}});
+addEventListener('keydown',e=>{if(!started)return;if(interactive.includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat){if(e.code==='Space'&&jump===0)vert=(Math.abs(player.x)<4&&player.z<8&&player.z>-6)?4.6:5.9;if(e.code==='KeyE')inspect();if(e.code==='KeyM')$('placesOpen').click();if(e.code==='KeyR')spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
+ if(e.code==='KeyC')overview=!overview;}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();drag=null;});
 $('start').onclick=()=>{started=true;reset();$('intro').hidden=true;renderer.domElement.focus();};
 $('reset').onclick=()=>{if(started)reset();};$('inspect').onclick=inspect;$('atlas').onclick=()=>{if(started)overview=!overview;};
@@ -744,8 +744,8 @@ host.addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);if(!p||
 for(const n of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(n,e=>{touches.delete(e.pointerId);pinch=0;if(!touches.size)drag=null});
 addEventListener('blur',()=>touches.clear());
 host.addEventListener('contextmenu',e=>e.preventDefault());
-function blocked(x,z){return campus.blocked(x,z)||!!mechApi?.blocks(x,z);}
-function minimap(){ctx.fillStyle='#617654';ctx.fillRect(0,0,294,244);mapAt[0]=player.x-T.MathUtils.clamp(player.x,-60,60);mapAt[1]=-18+player.z-T.MathUtils.clamp(player.z,-90,60);if(player.z<-90)mapAt[0]=player.x*Math.min(1,(-90-player.z)/60)+mapAt[0]*(1-Math.min(1,(-90-player.z)/60));if(mapAt[1]<-150){ctx.fillStyle='#5d95a6';ctx.beginPath();campus.north.pond.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.fill()}ctx.strokeStyle='#d3c4a4';ctx.lineWidth=3;ctx.lineCap='round';for(const [a,b,c,d] of roads){if(Math.min(Math.abs(a-player.x),Math.abs(c-player.x))>260||Math.min(Math.abs(b-player.z),Math.abs(d-player.z))>260)continue;ctx.beginPath();ctx.moveTo(mapX(a),mapZ(b));ctx.lineTo(mapX(c),mapZ(d));ctx.stroke();}
+function blocked(x,z){return (campus.blocked(x,z)&&!WORLD.wade?.(x,z))||!!WORLD.gate?.(x,z)||!!mechApi?.blocks(x,z);}
+function minimap(){if(WORLD.mini){WORLD.mini();return}ctx.fillStyle='#617654';ctx.fillRect(0,0,294,244);mapAt[0]=player.x-T.MathUtils.clamp(player.x,-60,60);mapAt[1]=-18+player.z-T.MathUtils.clamp(player.z,-90,60);if(player.z<-90)mapAt[0]=player.x*Math.min(1,(-90-player.z)/60)+mapAt[0]*(1-Math.min(1,(-90-player.z)/60));if(mapAt[1]<-150){ctx.fillStyle='#5d95a6';ctx.beginPath();campus.north.pond.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.fill()}ctx.strokeStyle='#d3c4a4';ctx.lineWidth=3;ctx.lineCap='round';for(const [a,b,c,d] of roads){if(Math.min(Math.abs(a-player.x),Math.abs(c-player.x))>260||Math.min(Math.abs(b-player.z),Math.abs(d-player.z))>260)continue;ctx.beginPath();ctx.moveTo(mapX(a),mapZ(b));ctx.lineTo(mapX(c),mapZ(d));ctx.stroke();}
  ctx.strokeStyle='#3d4043';ctx.lineWidth=2;for(const l of campus.north.rails){if(!l.some(([x,z])=>Math.abs(x-player.x)<400&&Math.abs(z-player.z)<400))continue;ctx.beginPath();l.forEach(([x,z],i)=>i?ctx.lineTo(mapX(x),mapZ(z)):ctx.moveTo(mapX(x),mapZ(z)));ctx.stroke()}ctx.fillStyle='#9a6a55';for(const [x,z,ry,w,d] of campus.north.houses){const X=mapX(x),Z=mapZ(z);if(X<-12||X>306||Z<-12||Z>256)continue;ctx.save();ctx.translate(X,Z);ctx.rotate(-ry);ctx.fillRect(-w*.72,-d*.72,w*1.44,d*1.44);ctx.restore()}
  ctx.fillStyle='#ad5e4c';for(const [x1,x2,z1,z2] of collide)ctx.fillRect(mapX(x1),mapZ(z1),mapX(x2)-mapX(x1),mapZ(z2)-mapZ(z1));
  for(const p of metas){ctx.beginPath();ctx.arc(mapX(p.x),mapZ(p.z),seen.has(p.id)?4:5,0,Math.PI*2);ctx.fillStyle=seen.has(p.id)?'#bce0a2':'#eac175';ctx.fill();}
@@ -2585,20 +2585,21 @@ function meMould(p,uv,bodyN,cfg,headUv,base){
  const T3=new Float64Array(468*3),D=new Float64Array(468*3);for(let k=0;k<468;k++)for(let a=0;a<3;a++){let q=0;for(let b=0;b<3;b++)q+=R[a*3+b]*(F[k*3+b]-tf[b]);T3[k*3+a]=q*S+th[a]}
  // both halves of the face get the same difference
  const cx=H[168*3]*.5+H[1*3]*.5,mate=new Int16Array(468);for(let k=0;k<468;k++){let q=9;for(let j=0;j<468;j++){const e=(H[j*3]-(2*cx-H[k*3]))**2+(H[j*3+1]-H[k*3+1])**2+(H[j*3+2]-H[k*3+2])**2;if(e<q){q=e;mate[k]=j}}}
- const g=Math.max(0,cfg.like);for(let k=0;k<468;k++){const m=mate[k];for(let a=0;a<3;a++){const s=a?1:-1,q=((T3[k*3+a]-H[k*3+a])+s*(T3[m*3+a]-H[m*3+a]))/2;D[k*3+a]=Math.max(-.03,Math.min(.03,q))*g*(a===2?.7:1)}}
+ const g=Math.max(0,cfg.like);for(let k=0;k<468;k++){const m=mate[k];for(let a=0;a<3;a++){const s=a?1:-1,q=((T3[k*3+a]-H[k*3+a])+s*(T3[m*3+a]-H[m*3+a]))/2;D[k*3+a]=Math.max(-.03,Math.min(.03,q))*g*(a===2?.85:1)}}
  const ok=[];for(let k=0;k<468;k++)if(best[k]<9e-4&&best[mate[k]]<9e-4)ok.push(k);
  const chin=H[152*3+1],zc=H[234*3+2]*.5+H[454*3+2]*.5;
- return(x,y,z)=>{const low=T.MathUtils.smoothstep(y,chin-.055,chin-.004),back=T.MathUtils.smoothstep(z,zc-.075,zc+.005),f=low*back;if(f<=0)return null;let w=1e-9,o=[0,0,0];for(const k of ok){const q=(x-H[k*3])**2+(y-H[k*3+1])**2+(z-H[k*3+2])**2,e=Math.exp(-q/3.2e-4)+.02*Math.exp(-q/5e-3);w+=e;o[0]+=e*D[k*3];o[1]+=e*D[k*3+1];o[2]+=e*D[k*3+2]}return[o[0]/w*f,o[1]/w*f,o[2]/w*f]};
+ const move=(x,y,z)=>{const low=T.MathUtils.smoothstep(y,chin-.055,chin-.004),back=T.MathUtils.smoothstep(z,zc-.075,zc+.005),f=low*back;if(f<=0)return null;let w=1e-9,o=[0,0,0];for(const k of ok){const q=(x-H[k*3])**2+(y-H[k*3+1])**2+(z-H[k*3+2])**2,e=Math.exp(-q/1.3e-4)+.12*Math.exp(-q/5e-4)+.004*Math.exp(-q/5e-3);w+=e;o[0]+=e*D[k*3];o[1]+=e*D[k*3+1];o[2]+=e*D[k*3+2]}return[o[0]/w*f,o[1]/w*f,o[2]/w*f]};
+ move.fit={R,S,tf,th,side,H,D,ok,chin,zc,cx};return move;
 }
-function meShape(geo,bodyN,cfg,headUv,base){   // changes geo in place and returns new resting places of the joints
+function meShape(geo,bodyN,cfg,headUv,base,disp){   // changes geo in place and returns new resting places of the joints
  const p=geo.attributes.position,uv=geo.attributes.uv,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=meBody(cfg),n=p.count;
  // photo square -> metres, from the front of the head itself
  let c=0,su=0,sx=0,suu=0,sux=0,sv=0,sy=0,svv=0,svy=0;const {a:ua,z:nz}=headUv;
  const first=bodyN+MARK3D.meta.hands.n;for(let i=first;i<n;i++){const j=(i-first)*4;if(uv.getX(i)!==0||nz[j+2]<70)continue;const u=ua[j]/65535,v=ua[j+1]/65535,x=p.getX(i),y=p.getY(i);c++;su+=u;sx+=x;suu+=u*u;sux+=u*x;sv+=v;sy+=y;svv+=v*v;svy+=v*y}
- const mx=(c*sux-su*sx)/(c*suu-su*su),bx=(sx-mx*su)/c,my=(c*svy-sv*sy)/(c*svv-sv*sv),by=(sy-my*sv)/c,field=meGrid(cfg,base),mould=meMould(p,uv,bodyN,cfg,headUv,base),size=1+cfg.head*.07;
+ const mx=(c*sux-su*sx)/(c*suu-su*su),bx=(sx-mx*su)/c,my=(c*svy-sv*sy)/(c*svv-sv*sv),by=(sy-my*sv)/c,field=meGrid(cfg,base),mould=disp?null:meMould(p,uv,bodyN,cfg,headUv,base),size=1+cfg.head*.07;
  for(let i=0;i<n;i++){
   let x=p.getX(i),y=p.getY(i),z=p.getZ(i),arm=0;for(let k=0;k<4;k++)arm+=sw.array[i*4+k]*isArm[si.array[i*4+k]];
-  if(i>=bodyN&&uv.getX(i)<5.5){const d=mould&&Math.abs(x)<.2&&y>1.5?mould(x,y,z):null;if(cfg.line&&Math.abs(x)<.2){const l=cfg.line*.027*meStep(-.02,.1,z);y+=y<1.838?l*meStep(1.795,1.838,y):l*(1-.6*meStep(1.838,1.915,y))}const u=(x-bx)/mx,v=(y-by)/my,neck=meStep(1.585,1.66,y);
+  if(i>=bodyN&&uv.getX(i)<5.5){const j=(i-first)*3,d=disp?j>=0?[disp[j],disp[j+1],disp[j+2]]:null:mould&&Math.abs(x)<.2&&y>1.5?mould(x,y,z):null;if(cfg.line&&Math.abs(x)<.2){const l=cfg.line*.027*meStep(-.02,.1,z);y+=y<1.838?l*meStep(1.795,1.838,y):l*(1-.6*meStep(1.838,1.915,y))}const u=(x-bx)/mx,v=(y-by)/my,neck=meStep(1.585,1.66,y);
    if(neck>0&&u>-.2&&u<1.2){const [dx,dy,dz]=field(u,v),front=.35+.65*meStep(-.06,.06,z);x+=dx*mx*front*neck;y+=dy*my*front*neck*meStep(-.09,.03,z);z+=dz*meStep(.02,.09,z)}
    if(d){x+=d[0];y+=d[1];z+=d[2]}
    const big=1+(size-1)*meStep(1.56,1.66,y);x*=big;z=.02+(z-.02)*big;y=1.6+(y-1.6)*(y>1.6?1+(size-1)*meStep(1.6,1.68,y):1);}
@@ -2657,14 +2658,69 @@ function meHairTone(d,w,h,U,ut){meHairTone.line=0;const R=[],tall=Math.hypot((U[
  // from the forehead upwards: skin first, then hair; what comes after the hair may be the background
  for(const [i,dx,dy] of [[10,0,-1],[338,.12,-1],[109,-.12,-1],[297,.3,-1],[67,-.3,-1],[332,.55,-.85],[103,-.55,-.85]]){let got=0,skip=0;for(let q=0;q<.34&&got<6;q+=.012){const x=U[i*2]*w+dx*q*tall|0,y=U[i*2+1]*h+dy*q*tall|0;if(x<2||y<2||x>=w-2||y>=h-2)break;const c=px(x,y),m=Math.max(...c),grey=(m-Math.min(...c))/m<.42*(ut.t[0]-Math.min(...ut.t))/ut.t[0]&&meLum(...c)<meLum(...ut.t)*1.15,s=meSkinLike(...c,ut.t);if(s>.4&&!grey)continue;if(skip++<1)continue;if(c[1]>c[0]+4||c[2]>c[0]+8+m*.05)break;R.push(c);if(!got++&&i===10)meHairTone.line=q}}
  if(R.length<8)return'';R.sort((a,b)=>meLum(...a)-meLum(...b));const m=R.slice(R.length*.2|0,Math.ceil(R.length*.7)),c=[0,1,2].map(k=>m.reduce((s,q)=>s+q[k],0)/m.length);if(meLum(...c)>225)return'';return'#'+c.map(v=>Math.round(Math.max(12,Math.min(225,v))).toString(16).padStart(2,'0')).join('')}
+// The bare head of a hero in rest: places, kinds and triangles.
+const meHeads=new Map();
+function meHead(h){let m=meHeads.get(h.pos);if(m)return m;const raw=heroShared.raw,q=new Uint16Array(raw,h.pos,h.n*3),pos=new Float32Array(h.n*3);for(let i=0;i<q.length;i++)pos[i]=h.lo[i%3]+q[i]/65535*h.sz[i%3];
+ m={n:h.n,pos,kind:new Uint8Array(raw,h.kind,h.n*2),idx:new (h.wide?Uint32Array:Uint16Array)(raw,h.idx,h.ni)};meHeads.set(h.pos,m);return m}
+// The photo is thrown on the shaped head like light from a projector. Every spot of the skin gets one colour, the same from
+// all sides; what the camera did not see is taken from the other half of the face or from the even skin around.
+function meProject(px,W,size,m,cfg,face,goal,bt,headUv,smooth){
+ const {n,pos,kind,idx}=m,{fw,fh,fp,U,ut}=face,O=px.d.data,src=fp.d.data,p={count:n,getX:i=>pos[i*3],getY:i=>pos[i*3+1],getZ:i=>pos[i*3+2]},mould=meMould(p,{getX:i=>kind[i*2]},-MARK3D.meta.hands.n,cfg,headUv,cfg.base),{R,S,tf,th,side,H,D,ok,chin,zc,cx}=mould.fit;
+ const V=new Float32Array(n*3),disp=new Float32Array(n*3),N=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],d=kind[i*2]<6&&y>1.5?mould(x,y,z):null;for(let a=0;a<3;a++){disp[i*3+a]=d?d[a]:0;V[i*3+a]=pos[i*3+a]+disp[i*3+a]}}
+ // normals over welded places
+ {const weld=new Map(),key=i=>Math.round(pos[i*3]*4e3)*73856093^Math.round(pos[i*3+1]*4e3)*19349663^Math.round(pos[i*3+2]*4e3)*83492791;const at=new Int32Array(n);for(let i=0;i<n;i++){const k=key(i);let j=weld.get(k);if(j===undefined)weld.set(k,j=i);at[i]=j}
+  for(let t=0;t<idx.length;t+=3){const [a,b,c]=[idx[t],idx[t+1],idx[t+2]];if(kind[a*2]!==0)continue;const u=[0,1,2].map(k=>V[b*3+k]-V[a*3+k]),v=[0,1,2].map(k=>V[c*3+k]-V[a*3+k]),q=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];for(const i of [a,b,c])for(let k=0;k<3;k++)N[at[i]*3+k]+=q[k]}
+  for(let i=0;i<n;i++){const j=at[i];if(j!==i)for(let k=0;k<3;k++)N[i*3+k]=N[j*3+k]}
+  for(let i=0;i<n;i++){const l=Math.hypot(N[i*3],N[i*3+1],N[i*3+2])||1;let s=1/l;const o=N[i*3]*(V[i*3]-cx)+N[i*3+2]*(V[i*3+2]-zc);if(o<0)s=-s;for(let k=0;k<3;k++)N[i*3+k]*=s}}
+ const throwAt=(x,y,z)=>{const q=[(x-th[0])/S,(y-th[1])/S,(z-th[2])/S],a=R[0]*q[0]+R[3]*q[1]+R[6]*q[2]+tf[0],b=R[1]*q[0]+R[4]*q[1]+R[7]*q[2]+tf[1];return[side*a+.5,.5-b/1.25]};
+ // what is left between the thrown points and the real ones
+ const E=new Float32Array(936),T1=new Float32Array(468*3);for(const k of ok){for(let a=0;a<3;a++)T1[k*3+a]=H[k*3+a]+D[k*3+a];const q=throwAt(T1[k*3],T1[k*3+1],T1[k*3+2]);E[k*2]=U[k*2]-q[0];E[k*2+1]=U[k*2+1]-q[1]}
+ const see=(x,y,z)=>{const q=throwAt(x,y,z);let w=1e-6,e=0,f=0;for(const k of ok){const d=(x-T1[k*3])**2+(y-T1[k*3+1])**2+(z-T1[k*3+2])**2;if(d>.0035)continue;const g=Math.exp(-d/9e-5)+.003*Math.exp(-d/9e-4);w+=g;e+=g*E[k*2];f+=g*E[k*2+1]}return[q[0]+e/w,q[1]+f/w]};
+ const cam=[R[2],R[5],R[8]],A=new Float32Array(n*7),brow=(H[105*3+1]+H[334*3+1])/2,front=H[4*3+2],mouthY=(H[13*3+1]+H[14*3+1])/2,beard=face.look.beard;
+ for(let i=0;i<n;i++){if(kind[i*2]!==0)continue;const x=V[i*3],y=V[i*3+1],z=V[i*3+2];if(y<chin-.06||z<zc-.05)continue;
+  const zone=meStep(chin-.03,chin+.004,y)*meStep(zc+.014,zc+.044,z);if(zone<=0)continue;
+  const nx=N[i*3],ny=N[i*3+1],nz=N[i*3+2],f1=nx*cam[0]+ny*cam[1]+nz*cam[2],f2=-nx*cam[0]+ny*cam[1]+nz*cam[2],a=see(x,y,z),b=see(2*cx-x,y,z);
+  const low=beard?1-meStep(mouthY+.01,mouthY+.03,y):0,e0=.3-.2*low,e1=.66-.26*low;A.set([a[0],a[1],meStep(e0,e1,f1),b[0],b[1],meStep(e0,e1,f2),zone],i*7)}
+ const lit=u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85))),gain=goal.map((v,i)=>v/ut.t[i]),lb=meLum(...bt.t),rg=Math.log(bt.t[0]/bt.t[1]),gb=Math.log(bt.t[1]/bt.t[2]);
+ // a mask over the photo: inside the outline of the face, so that neither hair nor background is taken
+ const mask=(u,v)=>{const x=(u-U[2])*fw,y=(v-U[3])*fh;let q=1e9,inn=false;for(let j=0,i=35;j<36;i=j++){const a=ME_OVAL[i],b=ME_OVAL[j],ax=(U[a*2]-U[2])*fw,ay=(U[a*2+1]-U[3])*fh,bx=(U[b*2]-U[2])*fw,by=(U[b*2+1]-U[3])*fh,ex=bx-ax,ey=by-ay,t=Math.max(0,Math.min(1,((x-ax)*ex+(y-ay)*ey)/(ex*ex+ey*ey||1)));q=Math.min(q,Math.hypot(x-ax-ex*t,y-ay-ey*t));if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inn=!inn}return inn?q:0};
+ const tall=Math.abs(U[305]-U[21])*fh,MW=80,MH=100,mk=new Float32Array(MW*MH);for(let j=0;j<MH;j++)for(let i=0;i<MW;i++){const v=(j+.5)/MH,u=(i+.5)/MW,edge=beard&&v>U[5]?.012:.1;mk[j*MW+i]=meStep(0,edge*tall,mask(u,v))}
+ const bil=(A,w,h,x,y)=>{x=Math.max(0,Math.min(w-1.01,x*w-.5));y=Math.max(0,Math.min(h-1.01,y*h-.5));const i=x|0,j=y|0,f=x-i,g=y-j,o=j*w+i;return(A[o]*(1-f)+A[o+1]*f)*(1-g)+(A[o+w]*(1-f)+A[o+w+1]*f)*g};
+ const take=(u,v,c)=>{const X=Math.max(0,Math.min(fw-1.01,u*fw-.5)),Y=Math.max(0,Math.min(fh-1.01,v*fh-.5)),i=X|0,j=Y|0,f=X-i,g=Y-j,q=(j*fw+i)*4,l=lit(u);for(let k=0;k<3;k++)c[k]=Math.min(250,((src[q+k]*(1-f)+src[q+4+k]*f)*(1-g)+(src[q+fw*4+k]*(1-f)+src[q+fw*4+4+k]*f)*g)*gain[k]*l)};
+ const was=new Uint8ClampedArray(O.length);was.set(O);const orig=face.base,hs=cam[0]>=0?1:-1,c1=[0,0,0],c2=[0,0,0];
+ for(const cell of [0,1]){const zb=new Float32Array(size*size).fill(-9),P1=new Float32Array(size*size*3),P2=new Float32Array(size*size),P3=new Float32Array(size*size),P4=new Float32Array(size*size),ou=cell*2,ox=cell*size;
+  for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];if(kind[a*2]!==0||kind[b*2]!==0||kind[c*2]!==0)continue;if(cell&&(V[a*3]-cx)*hs+(V[b*3]-cx)*hs+(V[c*3]-cx)*hs<-.004)continue;
+   const g=headUv.a,ax=g[a*4+ou]/65535*size,ay=g[a*4+ou+1]/65535*size,bx=g[b*4+ou]/65535*size,by=g[b*4+ou+1]/65535*size,qx=g[c*4+ou]/65535*size,qy=g[c*4+ou+1]/65535*size,den=(by-qy)*(ax-qx)+(qx-bx)*(ay-qy);if(Math.abs(den)<.02)continue;
+   const da=cell?Math.abs(V[a*3]-cx):V[a*3+2],db=cell?Math.abs(V[b*3]-cx):V[b*3+2],dc=cell?Math.abs(V[c*3]-cx):V[c*3+2],live=A[a*7+6]+A[b*7+6]+A[c*7+6]>0;
+   for(let y=Math.max(0,Math.floor(Math.min(ay,by,qy)));y<=Math.min(size-1,Math.ceil(Math.max(ay,by,qy)));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx,qx)));x<=Math.min(size-1,Math.ceil(Math.max(ax,bx,qx)));x++){
+    const u=((by-qy)*(x-qx)+(qx-bx)*(y-qy))/den,v=((qy-ay)*(x-qx)+(ax-qx)*(y-qy))/den,w=1-u-v;if(u<-.02||v<-.02||w<-.02)continue;const dp=u*da+v*db+w*dc,z=y*size+x;if(dp<zb[z])continue;zb[z]=dp;const o=(y*W+ox+x)*4;
+    P3[z]=0;if(!live)continue;const f=k=>u*A[a*7+k]+v*A[b*7+k]+w*A[c*7+k],zone=Math.max(0,Math.min(1,f(6)));if(zone<.004)continue;
+    const Y=u*V[a*3+1]+v*V[b*3+1]+w*V[c*3+1],Z=u*V[a*3+2]+v*V[b*3+2]+w*V[c*3+2];
+    // hair of the head itself is left alone above the brows and in front of the ears
+    let r0=1,g0=1,b0=1;for(let i=-6;i<=6;i+=4)for(let j=-6;j<=6;j+=4){const q=(Math.max(0,Math.min(size-1,y+i))*W+ox+Math.max(0,Math.min(size-1,x+j)))*4;r0+=orig[q]/16;g0+=orig[q+1]/16;b0+=orig[q+2]/16}const l=meLum(r0,g0,b0)/lb,e=((Math.log(r0/g0)-rg)/.32)**2+((Math.log(g0/b0)-gb)/.38)**2,skin=meStep(.66,.92,l)*Math.max(0,1-e*.4),high=meStep(brow+.012,brow+.03,Y),rim=1-meStep(zc+.03,zc+.052,Z),keep=Math.max(high,cfg.wig&&cfg.wig<5?0:rim*meStep(mouthY+.03,mouthY+.055,Y));
+    const base=zone*(1-keep*(1-skin));if(base<.004)continue;
+    const u1=f(0),v1=f(1),w1=f(2)*bil(mk,MW,MH,u1,v1),u2=f(3),v2=f(4),w2=f(5)*bil(mk,MW,MH,u2,v2)*(1-w1);if(w1>.003)take(u1,v1,c1);if(w2>.003)take(u2,v2,c2);
+    const w3=w1+w2;for(let k=0;k<3;k++)P1[z*3+k]=c1[k]*w1+c2[k]*w2;P2[z]=w3;P3[z]=base;P4[z]=(1-meStep(zc+.018,zc+.05+.5*Math.max(0,Y-brow),Z))*meStep(mouthY+.036,mouthY+.056,Y)*(1-meStep(brow+.06,brow+.085,Y));
+   }}
+ // the temples: the short hair comes down to the ear
+  const locks=!cfg.wig&&cell>=0?(()=>{let c=[0,0,0],n=0;for(let y=size*.08|0;y<size*.2;y+=4)for(let x=size*.4|0;x<size*.62;x+=4){const q=(y*W+x)*4;if(meLum(orig[q],orig[q+1],orig[q+2])<lb*.6){for(let k=0;k<3;k++)c[k]+=was[q+k];n++}}return n>20?c.map(v=>v/n*.97):null})():null;
+  // average colours of the thrown photo on a coarse grid, spread outwards
+  const G=8,gs=Math.ceil(size/G),A1=new Float32Array(gs*gs*4),B1=new Float32Array(gs*gs*3);for(let y=0;y<size;y+=2)for(let x=0;x<size;x+=2){const z=y*size+x,w=P2[z];if(w<.35)continue;const q=((y/G|0)*gs+(x/G|0))*4,c=[P1[z*3]/w,P1[z*3+1]/w,P1[z*3+2]/w],s=meSkinLike(...c,goal);if(s<.5)continue;for(let k=0;k<3;k++)A1[q+k]+=c[k]*w*s;A1[q+3]+=w*s}
+  for(let y=0;y<gs;y++)for(let x=0;x<gs;x++){const c=[0,0,0];let n=0;for(const [rad,st,sg,am] of [[6,1,9,1],[24,3,150,.03]])for(let v=-rad;v<=rad;v+=st)for(let u=-rad;u<=rad;u+=st){const X=x+u,Y=y+v;if(X<0||Y<0||X>=gs||Y>=gs)continue;const q=(Y*gs+X)*4;if(!A1[q+3])continue;const e=am*Math.exp(-(u*u+v*v)/sg);for(let k=0;k<3;k++)c[k]+=A1[q+k]*e;n+=A1[q+3]*e}
+   const f=n/(n+.25);for(let k=0;k<3;k++)B1[(y*gs+x)*3+k]=n?c[k]/n*f+goal[k]*(1-f):goal[k]}
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const z=y*size+x,base=P3[z];if(base<.004)continue;const o=(y*W+ox+x)*4,rest=Math.max(0,1-P2[z]),X=Math.max(0,Math.min(gs-1.01,x/G-.5)),Y=Math.max(0,Math.min(gs-1.01,y/G-.5)),i=X|0,j=Y|0,f=X-i,g=Y-j,noise=(((x*73856093^y*19349663)>>>4)%9-4)*.9;for(let k=0;k<3;k++){const q=(j*gs+i)*3+k,v=(B1[q]*(1-f)+B1[q+3]*f)*(1-g)+(B1[q+gs*3]*(1-f)+B1[q+gs*3+3]*f)*g;O[o+k]+=(P1[z*3+k]+(v+noise)*rest-O[o+k])*base}
+   if(locks&&P4[z]>.01){const h=(((x*7+(y>>3)*3)*2654435761>>>0)%97)/97,m=P4[z]*(.55+.3*h);for(let k=0;k<3;k++)O[o+k]+=(locks[k]*(.86+.28*h)-O[o+k])*m}}}
+ return disp;
+}
 async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, repainted with this player's skin, hair and face
- const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair,cfg.sex]);const old=ME.atlas.get(key);if(old)return old;
+ const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair,cfg.sex,cfg.ptz?.slice(0,40),cfg.like]);const old=ME.atlas.get(key);if(old)return old;
  const im=await meImage(hero.atlas),W=im.naturalWidth,H=im.naturalHeight,size=W/3|0,px=mePixels(im,W,H),d=px.d.data,B=meBase(cfg);
  const front={c:0};{const c=document.createElement('canvas');}
  const cell=new Uint8ClampedArray(size*size*4);for(let y=0;y<size;y++)cell.set(d.subarray(y*W*4,(y*W+size)*4),y*size*4);
- const bt=meTone(cell,size,size,B),light=1+cfg.skin*(cfg.skin<0?.5:.22);let goal=bt.t.slice(),face=null;
+ const bt=meTone(cell,size,size,B),light=1+cfg.skin*(cfg.skin<0?.5:.22);let goal=bt.t.slice(),face=null;const base0=cfg.face?d.slice():null;
  if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),look=meTidy(fp.d.data,fw,fh,U,ut),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.72+lb*.28)),k=aim/Math.max(8,lu),bk=aim/lb;
-  goal=ut.t.map((v,i)=>v*k*.9+bt.t[i]*bk*.1);face={fw,fh,fp,U,ut,look}}
+  goal=ut.t.map((v,i)=>v*k*.9+bt.t[i]*bk*.1);face={fw,fh,fp,U,ut,look,base:base0}}
  goal=goal.map(v=>Math.min(238,v*light));
  const ratio=goal.map((v,i)=>v/bt.t[i]),lb=meLum(...bt.t),hair=cfg.hair?[1,3,5].map(i=>parseInt(cfg.hair.substr(i,2),16)):null;
  // base head: skin takes the new tone, hair may take a new colour
@@ -2672,7 +2728,9 @@ async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, 
  const smooth=(cfg.sex||face&&!face.look.beard)&&cfg.base!==1&&cfg.base!==6,top=size;for(let y=0;y<top;y++)for(let x=0;x<W;x++){const o=(y*W+x)*4,r=d[o]+1,g=d[o+1]+1,b=d[o+2]+1,l=meLum(r,g,b)/lb;
   const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;const shave=x<size&&smooth&&y>size*.6?meStep(.6,.66,y/size)*(1-meStep(.3,.42,Math.abs(x/size-B[2]))):0;let s=Math.max(meStep(.3,.62,l),shave*meStep(.06,.16,l))*Math.max(0,1-e*.45*(1-shave));if(hair&&y<size*.86){const h=1-s,m=Math.min(2.6,l*lb/Lh);const q=.3+.62*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
   if(s>0)for(let k=0;k<3;k++){const v=d[o+k];const L=l+(.96-l)*.72*shave;d[o+k]=v+((v*ratio[k]*.45*(1-.7*shave)+goal[k]*L*(.55+.45*.7*shave))-v)*s}}
- if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468);for(let k=0;k<468;k++){let q=1;for(let j=0;j<36;j++){const a=ME_OVAL[j],b=ME_OVAL[(j+1)%36],ax=B[a*2],ay=B[a*2+1],u=B[b*2]-ax,v=B[b*2+1]-ay,t=Math.max(0,Math.min(1,((B[k*2]-ax)*u+(B[k*2+1]-ay)*v)/(u*u+v*v||1)));q=Math.min(q,Math.hypot(B[k*2]-ax-u*t,B[k*2+1]-ay-v*t))}al[k]=meStep(.002,face.look.beard&&B[k*2+1]>B[5]?.014:.04,q)}for(const i of ME_OVAL)al[i]=0;
+ let disp=null;
+ if(face&&cfg.ptz){const m=meHead(hero.head,headUv);disp=meProject(px,W,size,m,cfg,face,goal,bt,headUv,smooth)}
+ else if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468);for(let k=0;k<468;k++){let q=1;for(let j=0;j<36;j++){const a=ME_OVAL[j],b=ME_OVAL[(j+1)%36],ax=B[a*2],ay=B[a*2+1],u=B[b*2]-ax,v=B[b*2+1]-ay,t=Math.max(0,Math.min(1,((B[k*2]-ax)*u+(B[k*2+1]-ay)*v)/(u*u+v*v||1)));q=Math.min(q,Math.hypot(B[k*2]-ax-u*t,B[k*2+1]-ay-v*t))}al[k]=meStep(.002,face.look.beard&&B[k*2+1]>B[5]?.014:.04,q)}for(const i of ME_OVAL)al[i]=0;
   meWarp(px.d,W,0,size,B,fp.d,fw,fh,U,al,paint);
   // profile: every face point is looked up on the head, there the side photo has its own place for it
   const {a,z,kind}=headUv,n=a.length/4,side=new Float32Array(936),sa=new Float32Array(468),best=new Float32Array(468).fill(9),half=(()=>{let L=0,R=0;for(const i of ME_OVAL){const q=U[i*2]-U[2];q<0?L-=q:R+=q}return L>R?-1:1})();
@@ -2685,7 +2743,7 @@ async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, 
   const keep=ME_TRI,ok=new Float32Array(468);for(let k=0;k<468;k++)ok[k]=(B[k*2]-cx)*half>-.012?sa[k]:0;
   meWarp(px.d,W,size,size,side,fp.d,fw,fh,U,ok,paint)}
  px.g.putImageData(px.d,0,0);const t=new T.CanvasTexture(px.c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
- const res={t,tone:hero.head.tone.map((v,i)=>Math.min(.95,v*ratio[i])),arm:hero.head.arm.map((v,i)=>Math.min(.95,(v*ratio[i]+goal[i]/255*1.02)/2))};if(ME.atlas.size>5){const k=ME.atlas.keys().next().value;ME.atlas.get(k).t.dispose();ME.atlas.delete(k)}ME.atlas.set(key,res);return res;
+ const res={disp,t,tone:hero.head.tone.map((v,i)=>Math.min(.95,v*ratio[i])),arm:hero.head.arm.map((v,i)=>Math.min(.95,(v*ratio[i]+goal[i]/255*1.02)/2))};if(ME.atlas.size>5){const k=ME.atlas.keys().next().value;ME.atlas.get(k).t.dispose();ME.atlas.delete(k)}ME.atlas.set(key,res);return res;
 }
 /* ---- long hair: strands laid over the head from a parting and hanging down ---- */
 const ME_WIG=['Своя короткая','Длинные прямые','Волнистые','Каре','С чёлкой','Хвост'];
@@ -2702,22 +2760,27 @@ function meHair(geo,bodyN,cfg){
  {const X=[],Z=[];for(let i=bodyN;i<p.count;i++){const y=p.getY(i);if(y>top-.12&&y<top-.05&&Math.abs(p.getX(i))<.13){Z.push(p.getZ(i));if(y<top-.08)X.push(Math.abs(p.getX(i)))}}X.sort((a,b)=>a-b);Z.sort((a,b)=>a-b);rx=X[X.length*.9|0];z0=Z[Z.length*.001|0];z1=Z[Z.length*.975|0]}
  const drop=.012,ry=.128-drop,rz=(z1-z0)/2-.006;C[1]=top-.128;C[2]=(z0+z1)/2-.004;
  const R=(az,el)=>1/Math.hypot(Math.sin(az)*Math.cos(el)/rx,Math.sin(el)/ry,Math.cos(az)*Math.cos(el)/rz);
- for(let i=bodyN;i<p.count;i++){const x=p.getX(i)-C[0],y=p.getY(i)-C[1],z=p.getZ(i)-C[2];const rear=T.MathUtils.smoothstep(-z,-.01,.03)*T.MathUtils.smoothstep(y,-.1,-.04);if(cfg.wig!==5&&y<.12&&y>-.13&&Math.abs(x)>rx*.96)p.setX(i,C[0]+Math.sign(x)*rx*.96);if(y>.2||y<-.12)continue;const q=Math.hypot(x/rx,y/ry,z/rz),k=Math.max(rear,T.MathUtils.smoothstep(y,.03,.07));if(q>.965){const m=1+(.965/q-1)*k;p.setXYZ(i,C[0]+x*m,C[1]+y*m,C[2]+z*m)}}
+ for(let i=bodyN;i<p.count;i++){const x=p.getX(i)-C[0],y=p.getY(i)-C[1],z=p.getZ(i)-C[2];const rear=T.MathUtils.smoothstep(-z,-.01,.03)*T.MathUtils.smoothstep(y,-.1,-.04);if(cfg.wig!==5&&y<.12&&y>-.13&&Math.abs(x)>rx*.9)p.setX(i,C[0]+Math.sign(x)*rx*(.87+.02*Math.min(1,(Math.abs(x)/rx-.9)*3)));if(cfg.wig!==5&&y<.1&&y>-.05){const X=Math.abs(p.getX(i)-C[0]),g=(z/rz)**2;if(z>-.02&&X>rx*.62&&Math.hypot(X/rx,z/rz)>.92)p.setX(i,C[0]+Math.sign(x)*Math.max(rx*.6,rx*Math.sqrt(Math.max(.36,.846-g))))}if(y>.2||y<-.12)continue;const q=Math.hypot(x/rx,y/ry,z/rz),k=Math.max(rear,T.MathUtils.smoothstep(y,.03,.07));if(q>.965){const m=1+(.965/q-1)*k;p.setXYZ(i,C[0]+x*m,C[1]+y*m,C[2]+z*m)}}
+ if(cfg.wig<4)for(let i=bodyN;i<p.count;i++){const x=p.getX(i),y=p.getY(i)-C[1],z=p.getZ(i)-C[2],q=Math.hypot(x/rx,y/ry,z/rz);if(q<=.98||y<-.07)continue;
+  const el=Math.atan2(y,Math.hypot(x,z))*57.3,az=Math.abs(Math.atan2(x,z))*57.3,h=Math.pow(Math.max(0,Math.min(1,(50-el)/64)),1/1.15),edge=72*Math.pow(h,.62),k=T.MathUtils.smoothstep(az,edge-5,edge+5)*T.MathUtils.smoothstep(y,-.07,-.03);
+  if(k>0){const f=1+(.98/q-1)*k;p.setXYZ(i,x*f,C[1]+y*f,C[2]+z*f)}}
  const pos=[],uv=[],idx=[],wave=cfg.wig===2?1:.16,D=Math.PI/180,NU=PHONE?20:30,NV=PHONE?22:32,on=(az,el,k)=>{const r=R(az,el)*k+.004;return[C[0]+Math.sin(az)*Math.cos(el)*r,C[1]+Math.sin(el)*r,C[2]+Math.cos(az)*Math.cos(el)*r]};
  const sheet=(fn,nu,nv,u0=0)=>{const b=pos.length/3;for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){pos.push(...fn(i/nu,j/nv));uv.push(u0+i/nu*1.6,1-j/nv)}for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=b+i*(nv+1)+j;idx.push(a,a+1,a+nv+2,a,a+nv+2,a+nv+1)}};
  const end=cfg.wig===3?1.575:cfg.wig===2?1.33:1.3;
  if(cfg.wig!==5)for(const s of [-1,1])for(const [k,lift] of PHONE?[[1.09,0]]:[[1.09,0],[1.03,.5]])sheet((u,v)=>{
   // u: from the lock beside the face to the middle of the back; v: along the strand
-  const az1=(72+108*u)*D,part=Math.min(1,u*2.1),el0=(50+40*part)*D,hang=.42,q=Math.min(1,v/hang),az=az1*(part>=1?1:mixN(Math.pow(q,.62),1,part*part)),el=el0+(-14*D-el0)*Math.pow(q,1.15),side=s*az+(1-part)*.03;
+  const az1=(72+108*u)*D,part=Math.min(1,u*2.1),el0=(50+40*part)*D,hang=.42,q=Math.min(1,v/hang),az=az1*(part>=1?1:Math.pow(q,mixN(.62,.03,part*part))),el=el0+(-14*D-el0)*Math.pow(q,1.15),side=s*az+(1-part)*.03;
   let P=on(side,el,k+.012*Math.sin(u*41+lift*9)*q);
   if(v>hang){const f=(v-hang)/(1-hang),y=P[1]+(end+top-1.913+.03*Math.sin(u*23+lift*5)-P[1])*f,back=T.MathUtils.smoothstep(top-.29-y,0,.1),z=-.115-.02*Math.sin(u*Math.PI)-.012*lift,x=P[0]*(1-.18*back)+s*.012*back*(1-u);
    if(cfg.wig===3)P=[P[0]*(1+.05*Math.sin(f*2.4)-.16*f*f),y,P[2]*(1-.04*f)];else P=[x,y,P[2]+(Math.min(P[2],z)-P[2])*back]}
   const w=wave*Math.max(0,v-.2);P[0]+=w*.018*Math.sin(v*21+u*9+lift*3)*(1-u*.3);P[2]+=w*.016*Math.cos(v*19+u*13)-(wave>.5?w*.02*u:0);return P},NU,NV,lift);
+ // the parting: hair under the two halves instead of bare skin
+ if(cfg.wig!==5&&cfg.wig!==4)sheet((u,v)=>on((u*2-1)*80*D,(90-(38+4*Math.sin(u*37))*v)*D,1.05),14,8,.3);
  if(cfg.wig===4)sheet((u,v)=>{const az=(u*2-1)*58*D,el=(60-(38+7*Math.abs(u*2-1)**2)*v)*D;const P=on(az*(.35+.65*v),el,1.075+.02*Math.sin(v*3));P[2]+=.004*Math.sin(u*40)*v;return P},PHONE?16:26,10);
  if(cfg.wig===5){const kx=0,ky=C[1]+R(Math.PI,14*D)*Math.sin(14*D),kz=C[2]-R(Math.PI,14*D)*Math.cos(14*D);for(const s of [-1,1])sheet((u,v)=>{const a0=(4+104*u)*D,e0=(52-50*u*u)*D,q=v,az=a0+(Math.PI-a0)*Math.pow(q,1),el=e0+(14*D-e0)*q+Math.sin(q*Math.PI)*(1-u)*(26*D);return on(s*az,el,1.045+.006*Math.sin(u*50))},NU,16);
   sheet((u,v)=>{const a=u*Math.PI*2,r=(.018+.03*Math.sin(Math.min(1,v*1.15)*Math.PI)**.7)*(1-v*.35)*(1+.12*Math.sin(u*31)),drop=v*v*.12+v*.3;return[kx+Math.sin(a)*r+.008*Math.sin(v*7),ky-drop+Math.cos(a)*r*(1-Math.min(1,v*3)),kz+.03-.085*Math.sin(Math.min(1,v*2.2)*Math.PI/2)-.015*v+Math.cos(a)*r*Math.min(1,v*3)]},16,18)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- {const n=g.attributes.normal;for(let i=0;i<n.count;i++){const x=pos[i*3],y=pos[i*3+1]-1.7,z=pos[i*3+2]+.01;if(n.getX(i)*x+n.getY(i)*(y>0?y:0)+n.getZ(i)*z<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i))}}
+ {const n=g.attributes.normal;for(let i=0;i<n.count;i++){const x=pos[i*3],y=pos[i*3+1]-1.7,z=pos[i*3+2]+.01;if(cfg.wig!==5){const Y=pos[i*3+1]-C[1];if(Y>.03){const e=new T.Vector3(x/rx/rx,Y/ry/ry,(pos[i*3+2]-C[2])/rz/rz).normalize();n.setXYZ(i,e.x,e.y,e.z);continue}}if(n.getX(i)*x+n.getY(i)*(y>0?y:0)+n.getZ(i)*z<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i))}}
  const col=new T.Color(cfg.hair||'#3a2618');col.multiplyScalar(1.75);const m=new T.MeshStandardMaterial({map:meStrandMap(),color:col,roughness:.72,metalness:0,side:T.DoubleSide,alphaTest:.4});
  // both sides of a lock are lit as its outer side
  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;')};
@@ -2934,7 +2997,7 @@ function netStop(){
 }
 function netJoin(id,info){
  const p={id,name:netTidy(info.n,14)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});netMe(id);regSend(id);netPanel();
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
 }
 function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=netTidy(info.n,14)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
@@ -3001,11 +3064,11 @@ function netPeople(dt){
   const joints=actors.get(p.rig).joints;p.root.rotation.set(0,turn,0);p.root.position.set(x,up+floor,z);p.rig.rotation.set(0,0,0);
   p.shadow.visible=!driving;p.shadow.position.y=.104-up;
   const was=[stride,gait,runBlend,mechAnim];stride=p.stride;gait=p.gait;runBlend=p.run;
-  const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};
+  const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};const lie=driving||fight?null:WORLD.float(p,x,z,real,t+p.hero%9,dt);if(lie)mechAnim.swim=lie;
   const act=typeof b[7]==='string'&&!ride?b[7]:'';
   pose(dt,real>.45,real>5.6,up,t+p.hero%9*1.7,fight?{act:0,duration:1,move:0,guard:false,stun:0,shape:netShape(p,act,dt)}:null,[],p.rig);
   p.stride=stride;p.gait=gait;p.run=runBlend;[stride,gait,runBlend,mechAnim]=was;
-  if(fight&&act==='down')p.root.rotation.x=-1.35;
+  if(fight&&act==='down')p.root.rotation.x=-1.35;if(lie)WORLD.lay(p.root,lie,turn);
   if(driving&&!ride)netCar(p,a,b,k,dt,joints);else mech.release(p.id);
  });
 }
@@ -3044,7 +3107,8 @@ function netMessage(id,m){
   if(duel||choosing||!started||NET.ask||mech.driving){NET.bus.send(id,{k:'no',busy:1});return}
   if(NET.asked?.id===id){if(NET.bus.id<id)netBegin(id,0);return}   // both pressed at once
   NET.ask={id,until:performance.now()+30000};netEl.netAsk.firstElementChild.textContent=p.name+' вызывает тебя на бой';netEl.netAsk.hidden=false;haptic('call')
- }else if(m.k==='yes'){if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
+ }else if(m.k==='sea'){   // one season for the whole room: the last change wins, else that of whoever came first
+  if(['summer','autumn','winter'].includes(m.v)&&+m.r>(NET.seaRank??=-Date.now())){NET.seaRank=Math.min(+m.r,Date.now()+6e4);if(phoneCfg.season!==m.v){const was=NET.sea!==undefined;phoneCfg.season=NET.sea=m.v;WORLD.touch();if(was)notify({summer:'В комнате лето',autumn:'В комнате осень',winter:'В комнате зима'}[m.v])}}}else if(m.k==='yes'){if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
  else if(m.k==='no'){if(NET.asked?.id===id){NET.asked=null;notify(m.busy?p.name+' занят':p.name+' отказался')}}
  else if(m.k==='go'){
   const h=[netHero(p,netNum(m.h?.[0]|0,0,HEROES-1)),netNum(m.h?.[1]|0,0,HEROES-1)];   // [the other one, me]
@@ -3248,6 +3312,7 @@ function netFrame(dt){
  if(NET.heroSent!==selected){NET.heroSent=selected;NET.bus.info({h:selected})}
  {const show=started&&!choosing&&$('intro').hidden&&$('choose').hidden;if(netEl.say.hidden===show)netEl.say.hidden=!show}
  if(!choosing)netPeople(dt);
+ if(phoneCfg.season!==NET.sea){if(NET.sea!==undefined){NET.seaRank=Date.now();for(const id of NET.players.keys())NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank})}NET.sea=phoneCfg.season}
  if(NET.ask&&now>NET.ask.until){NET.bus.send(NET.ask.id,{k:'no'});NET.ask=null;netEl.netAsk.hidden=true}
  if(NET.asked&&now>NET.asked.until){NET.asked=null;notify('Нет ответа')}
  const roam=started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden;
@@ -3320,11 +3385,11 @@ if(!PHONE){
  const gear=document.createElement('button');gear.id='padGear';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
  const box=document.createElement('div');box.id='padPanel';box.hidden=true;document.body.append(box);let tab='game';
  const seg=(n,t,l)=>`<div class="row"><span>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
- const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
+ const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}</section>
- <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}</section>
+ <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
  const show=()=>{const real=duel?'duel':'walk';for(const i of box.querySelectorAll('input'))i.value=phoneCfg[i.name];for(const b of box.querySelectorAll('[data-in]'))b.hidden=b.dataset.in!==real||b.dataset.do==='netJoin'&&NET.on;
   for(const b of box.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===tab);for(const p of box.querySelectorAll('[data-page]'))p.hidden=p.dataset.page!==tab;
@@ -3334,7 +3399,7 @@ if(!PHONE){
  gear.onclick=()=>open(true);phoneLook=phoneCfg.look;
  box.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave()};
  box.onclick=async e=>{if(e.target===box){open(false);return}const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;show();return}
-  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
+  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
   const d=b.dataset.do;if(d==='full'){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await document.documentElement.requestFullscreen?.().catch(()=>{});show();return}
   open(false);if(d==='reg')regOpen();else if(d==='garage')NET.garage();else if(d!=='close')$(d).click()};
  addEventListener('keydown',e=>{if(e.repeat||/INPUT/.test(e.target.tagName)&&e.target.type!=='range')return;if(!box.hidden){if(e.code==='KeyO'||e.code==='Escape'){e.preventDefault();open(false)}e.stopImmediatePropagation();return}if(e.code==='KeyO'&&can()){e.preventDefault();open(true)}},true);
@@ -3344,7 +3409,7 @@ if(!PHONE){
 {const alone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches,own=new URLSearchParams(location.search).has('app')||/BratvaApp/.test(navigator.userAgent),guest=document.referrer.startsWith('android-app://')||alone&&!own&&!document.fullscreenElement;
  if(guest&&/Android/.test(navigator.userAgent)&&!own){const a=document.createElement('a');a.id='outBtn';a.textContent='Открыть в Chrome';a.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';$('netBtn').after(a)}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=31.5;
+const UI_VERSION=34;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
@@ -3354,17 +3419,42 @@ const UI_VERSION=31.5;
   map:L('M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z|M9 4v13M15 7v13'),door:L('M13 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5|M4 12h10M10.500 8.500L14 12l-3.500 3.500'),
   wheel:L('M4 11.500c5-2.600 11-2.600 16 0M10.500 14.500L8 19.500M13.500 14.500L16 19.500',"<circle cx='12' cy='12' r='8.700'/><circle cx='12' cy='13' r='1.8'/>"),
   drift:L('M5 20c0-6 3-6.500 6-9s3-5 3-7|M10 20c0-5 3-6 5.500-8.500S19 7 19 4'),eye:L('M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z',"<circle cx='12' cy='12' r='3'/>"),
+  view:L('M4.500 7.500h3L9 5h6l1.500 2.500h3a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500V9a1.500 1.500 0 0 1 1.500-1.500z',"<circle cx='12' cy='13' r='3.4'/>"),
   up:L('M12 19V6M6.500 11L12 5.500 17.500 11|M5 20.500h14'),send:L('M4 12L20 4l-5 16-3.500-6.500z|M11.500 13.500L20 4')};
  const css=(sel,k)=>`${sel}{--i:url("data:image/svg+xml,${encodeURIComponent(I[k]).replace(/'/g,'%27')}")}`,st=document.createElement('style');
- st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send']].map(a=>css(...a)).join('\n')+'\n#sayForm button::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
+ st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#viewBtn','view'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send']].map(a=>css(...a)).join('\n')+'\n#sayForm button::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
  const dock=document.createElement('nav');dock.id='dock';document.body.append(dock);const hero=document.createElement('button');hero.id='heroChip';hero.title='Сменить героя · Tab';hero.setAttribute('aria-label','Сменить героя');hero.onclick=()=>document.querySelector('.char').click();dock.append(hero);
- for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['sayOpen','Чат','T'],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
+ {const b=document.createElement('button');b.id='viewBtn';b.onclick=()=>{mechApi.view();PHONE||renderer.domElement.focus()};document.body.append(b)}
+ for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['sayOpen','Чат','T'],['viewBtn','Вид камеры','V'],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
  for(const [id,name,key] of [['mechCar','Сесть в машину или выйти','F'],['mechDrift','Дрифт','C'],['inspect','Осмотреть','E'],['atlas','Посмотреть с высоты','']]){const b=$(id);b.title=name;b.setAttribute('aria-label',name);if(key)b.dataset.key=key}
  document.querySelector('.mini').append($('place'));
  let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';hero.after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
  const v=document.createElement('div');v.id='version';v.textContent='Версия '+UI_VERSION;document.body.append(v);
  // an old copy from the browser's memory replaces itself with the new one, once and only before the game starts
  if(location.protocol.startsWith('http')&&!/BratvaApp/.test(navigator.userAgent))fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{let was=0;try{was=+sessionStorage.getItem('bratva-new')||0}catch{}if(!o||!(o.v>UI_VERSION)||started||was===o.v)return;try{sessionStorage.setItem('bratva-new',o.v)}catch{return}const q=new URLSearchParams(location.search);q.set('v',o.v);location.replace(location.pathname+'?'+q)}).catch(()=>{});
+}
+/* ---------- the instrument of a racing game: revs on the dial, speed in figures, gear, handbrake, drift points ---------- */
+{const P=(r,a)=>{const t=(a-90)*Math.PI/180;return (110+Math.cos(t)*r).toFixed(1)+' '+(110+Math.sin(t)*r).toFixed(1)},arc=(r,a,b)=>`M${P(r,a)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${P(r,b)}`,A0=-130,A1=100,span=A1-A0;
+ const el=document.createElement('div');el.id='dash';el.hidden=true;document.body.append(el);
+ el.innerHTML=`<svg viewBox="0 0 220 220" aria-hidden="true"><circle class="face" cx="110" cy="110" r="106"/><path class="rail" d="${arc(98,A0,A1)}"/><g class="marks"></g><path class="live" pathLength="100" d="${arc(98,A0,A1)}"/>
+ <g class="needle"><path d="M107.600 62L110 17L112.400 62Z"/></g><text class="speed" x="110" y="124">0</text><text class="unit" x="110" y="145">км/ч</text><g class="gearbox"><rect x="93" y="157" width="34" height="38" rx="7"/><text x="110" y="185">N</text></g></svg>
+ <button type="button" aria-label="Ручник"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="24" cy="24" r="12.500"/><path d="M24 17.500V25.500M9 11Q1 24 9 37M39 11Q47 24 39 37"/><circle cx="24" cy="30.500" r="2.200" fill="currentColor" stroke="none"/></svg></button><div class="drift" hidden><b>0</b><span>дрифт</span></div>`;
+ const q=s=>el.querySelector(s),needle=q('.needle'),live=q('.live'),speed=q('.speed'),gear=q('.gearbox text'),hand=q('button'),drift=q('.drift'),sum=q('.drift b');let red=0,top=7000,last={},angleNow=A0,time=0;
+ const put=(k,v,f)=>{if(last[k]!==v){last[k]=v;f(v)}};
+ // the scale belongs to the car: a bus ends at 3, a sports car at 8
+ function marks(r){red=r;top=Math.ceil(r/1000+.35)*1000;const n=top/1000;let s='';for(let i=0;i<=n*4;i++){const v=i/4,a=A0+span*v/n,big=i%4===0,hot=v*1000>=r-120;s+=`<path class="${big?'big':'small'}${hot?' hot':''}" d="M${P(big?80:87,a)}L${P(93,a)}"/>`;if(big)s+=`<text class="${hot?'hot':''}" x="${P(67,a).split(' ')[0]}" y="${+P(67,a).split(' ')[1]+5.5}">${v}</text>`}q('.marks').innerHTML=`<path class="zone" d="${arc(98,A0+span*r/top,A1)}"/>`+s}
+ mechDash=s=>{if(s===0||s===1){el.hidden=!s;document.body.classList.toggle('dashed',!!s);if(!s)press(false);if(s)place();return}
+  if(s.red!==red)marks(s.red);const now=performance.now(),a=A0+span*Math.min(1,s.rpm/top);angleNow+=(a-angleNow)*Math.min(1,(now-time)/45);time=now;
+  put('a',Math.round(angleNow*2)/2,v=>{needle.setAttribute('transform',`rotate(${v} 110 110)`);live.setAttribute('stroke-dasharray',((v-A0)/span*100).toFixed(1)+' 200')});
+  put('v',Math.round(s.speed),v=>speed.textContent=v);put('g',s.gear,v=>gear.textContent=v);put('hot',s.rpm>s.red*.93,v=>el.classList.toggle('hot',v));put('h',!!s.hand,v=>hand.classList.toggle('on',v));put('guest',!!s.guest,v=>hand.hidden=v);
+  put('p',s.points,v=>{drift.hidden=!v;if(v)sum.textContent=v});if(PHONE&&now-placed>400)place()};
+ // the handbrake works while it is held, like the space bar
+ const press=on=>{if(on){keys.add('Space');haptic('tap')}else if(last.held)keys.delete('Space');last.held=on};
+ hand.onpointerdown=e=>{e.preventDefault();e.stopPropagation();hand.setPointerCapture(e.pointerId);press(true)};for(const n of ['pointerup','pointercancel','lostpointercapture'])hand.addEventListener(n,()=>press(false));hand.oncontextmenu=e=>e.preventDefault();
+ // on a phone: the free place nearest to the right lower corner, away from every control
+ let placed=0;function place(){placed=performance.now();if(!PHONE)return;const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(118,Math.min(w,h)*.345))),list=Object.values(phoneInit.spots||{}),free=(x,y)=>list.every(s=>{const px=Math.max(x,Math.min(s.x,x+d)),py=Math.max(y,Math.min(s.y,y+d)),cx=x+d/2,cy=y+d/2;return Math.hypot(px-s.x,py-s.y)>s.r+3||Math.hypot(cx-s.x,cy-s.y)>s.r+d/2+3});
+  let x=w-d-10,y=h-d-8;const spots=[];for(let b=8;b<h*.6;b+=12)for(let r=10;r<=w*(w>h?.5:.4);r+=8)spots.push([r,b]);if(h>w)spots.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);for(const [r,b] of spots){const X=phoneCfg.left?r:w-r-d;if(free(X,h-b-d)){x=X;y=h-b-d;break}}
+  put('place',x+' '+y+' '+d,()=>{el.style.cssText=`left:${x}px;top:${y}px;width:${d}px;height:${d}px`})}
 }
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
@@ -3459,13 +3549,15 @@ addEventListener('keydown',e=>{
 },true);
 
 const vel=new T.Vector3();
-const mech=mechInit({T,scene,host,$,keys,player,vel,mark,shadow,collide,batch,notify,blocked,north:campus.north,rig:body,actor:()=>actors.get(body),hero:mechHero,driver:mechDriver,heroId:()=>selected,
+const mech=mechInit({T,scene,camera,host,$,keys,player,vel,mark,shadow,collide,batch,notify,blocked,north:campus.north,rig:body,actor:()=>actors.get(body),hero:mechHero,driver:mechDriver,heroId:()=>selected,
  get yaw(){return yaw},set yaw(v){yaw=v},get pitch(){return pitch},set pitch(v){pitch=v},get zoom(){return zoom},
  get jump(){return jump},set jump(v){jump=v},get vert(){return vert},set vert(v){vert=v},jumpReset(){jump=vert=0},
  get stride(){return stride},get dragging(){return !!drag},focus:()=>renderer.domElement.focus(),
  netId:()=>NET.on,myNet:()=>NET.bus?.id||'',onPark:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'park',v})},
  onDrop:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'rmcar',v})},solid:(x,z)=>campus.blocked(x,z),nameOf:id=>NET.players.get(id)?.name||'друг',riders:id=>netRiders(id),
  active:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden});
+worldInit({T,scene,renderer,sun,sky,camera,campus,player,mech,$,notify,grassMesh,glass:dark,free:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden,jump:()=>jump,yaw:()=>yaw,heading:()=>mark.rotation.y,skip:()=>[mark,...mech.cars.map(o=>o.root)],
+ halt:()=>{keys.clear();drag=null;touches.clear();phoneStick.x=phoneStick.y=phoneStick.wheel=0;phoneStick.on=false},back:()=>renderer.domElement.focus(),friends:()=>NET.on?[...NET.players.values()].filter(p=>p.buf.length&&!p.away).map(p=>{const b=p.buf.at(-1);return{x:b[1],z:b[2],h:b[3],name:p.name}}):[]});
 phoneInit.jump=()=>{if(jump===0)vert=5.9};phoneInit.air=()=>jump;
 phoneInit({renderer,resize,keys,driving:()=>mech.driving,riding:()=>!!mech.riding,drift:()=>mech.drift,tap:code=>movesTap(code),hold:(code,on)=>on?heldFight.add(code):heldFight.delete(code),redraw:()=>renderer.render(scene,camera)});
 function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){showcase(dt);return}if(duel){stepDuel(dt);return}
@@ -3482,17 +3574,17 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  if(pressed)overview=false;if(pressed||overview||mech.driving)portraitMode=false;
  if(portraitMode){mark.visible=true;tmp.set(player.x+Math.sin(mark.rotation.y+faceYaw)*faceZoom*3.35,1.82*body.scale.y+jump+faceHeight,player.z+Math.cos(mark.rotation.y+faceYaw)*faceZoom*3.35);camPos.lerp(tmp,Math.min(1,dt*8.5));aim.set(player.x,1.81*body.scale.y+jump,player.z);}
  else if(!overview)mech.follow(dt,camPos,aim);
- else if(!mech.driving)mark.visible=true;
+ else if(!mech.driving)mark.visible=!mech.firstPerson;
  }else{camPos.set(-11+Math.sin(t*.14)*1.6,4.2,27.4);aim.set(-1,6,4);}
- {const q=campus.north.railway.touch(player.x,player.z,.32);if(q&&!mech.driving){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=campus.north.ground(player.x,player.z);floorY+=(lift-floorY)*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
- shadow.position.y=.104;shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=1-jump*.38;
+ {const q=campus.north.railway.touch(player.x,player.z,.32);if(q&&!mech.driving){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=campus.north.ground(player.x,player.z);floorY+=(lift-floorY)*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
+ shadow.position.y=.104;shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=(WORLD.frozen?.55:1)*(1-jump*.38)*(1-(mechAnim?.swim?.deep||0));
  pins.forEach((p,i)=>{p.pin.position.y=.75+Math.sin(t*2.3+i)*.15;p.pin.rotation.y=t+i;p.pin.visible=!seen.has(metas[i].id);});
  if(overview){
  if(player.z>-130){camera.position.set(-128,112,66);camera.lookAt(4,0,-24)}else{camera.position.set(player.x+92,96,player.z+98);camera.lookAt(player.x,0,player.z)}
  }else{camera.position.copy(camPos);camera.position.y+=floorY;tmp.copy(aim);tmp.y+=floorY;camera.lookAt(tmp)}
- scene.fog.near=overview?250:phoneFar()*.255;scene.fog.far=overview?520:phoneFar();document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
+ scene.fog.near=overview?250:phoneFar()*.255;scene.fog.far=overview?520:phoneFar();document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():mech.firstPerson?68:53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
  if(window.__free){const f=window.__free;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}
- stage(player.x,player.z,t);
+ WORLD.frame(dt,t);stage(player.x,player.z,t);
  renderer.render(scene,camera);if(Math.floor(t*15)!==Math.floor((t-dt)*15))minimap();}
 window.__map={over(v){overview=v},info(){return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles}}};
 readyFaces.then(()=>{if(PHONE)warmList=[0,1,6];setTimeout(warmNext,400)});

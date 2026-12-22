@@ -45,7 +45,7 @@ const masonry=(base,joint,vary)=>surfaced(512,(g,w)=>{g.fillStyle=base;g.fillRec
  blotches(g,w,26,['#2a0e0c38','#d9a08a1c','#1a0b0a2a'],90);
  for(let i=0;i<70;i++){g.fillStyle=rand()<.5?'#1d0a0914':'#e8c4b40c';g.fillRect(rand()*w,rand()*w,2+rand()*7,40+rand()*150);}
  speckle(g,7000,w,['#00000022','#ffffff12']);},4);
-const red=masonry('#6d2b27','#3a151470',.34),redDeep=mat('#561c1b'),orange=masonry('#955b3e','#c9b8a080',.5),brickRed=masonry('#7a3427','#bfa89370',.45);
+const red=masonry('#6d2b27','#3a151470',.34),redDeep=mat('#561c1b'),orange=masonry('#c4764c','#c9b8a080',.5),brickRed=masonry('#7a3427','#bfa89370',.45);
 const boards=(base)=>surfaced(256,(g,w)=>{g.fillStyle=base;g.fillRect(0,0,w,w);for(let j=0;j<16;j++){g.fillStyle=`rgba(0,0,0,${rand()*.16})`;g.fillRect(0,j*16,w,16);g.fillStyle='#00000055';g.fillRect(0,j*16+14,w,2);g.fillStyle='#ffffff18';g.fillRect(0,j*16,w,1);}blotches(g,w,10,['#20180f30','#ffffff14'],60);speckle(g,2500,w,['#00000020','#ffffff12'],8,1);},2.4);
 const sheet=(base)=>surfaced(256,(g,w)=>{g.fillStyle=base;g.fillRect(0,0,w,w);for(let i=0;i<16;i++){g.fillStyle='#00000045';g.fillRect(i*16,0,3,w);g.fillStyle='#ffffff30';g.fillRect(i*16+3,0,2,w);}blotches(g,w,14,['#3a241430','#ffffff1c'],55);speckle(g,2200,w,['#00000024','#ffffff14'],1,9);},2.2,{metalness:.18,roughness:.62});
 const gritty=(base,tile,cols)=>surfaced(256,(g,w)=>{g.fillStyle=base;g.fillRect(0,0,w,w);blotches(g,w,18,['#1b181430','#d8cfbd18'],55);speckle(g,9000,w,cols);},tile);
@@ -209,14 +209,22 @@ block(-24.5,-22,-5,3,5.6);roofOn(-24.5,-22,-5,3,5.6,1.5);face(-23.25,3,0).archWi
   for(const x of [-7.75,7.75])f.box(white,x,h/2,.08,.24,h,.16);f.gable(0,h,4.4,3,.08);f.round(0,h+1.2,.4,.3);}
 }
 
-/* ---------- Orange brick building to the north-west ---------- */
-{const x0=-50,x1=-36,z0=-43,z1=-27,h=9.6;block(x0,x1,z0,z1,h,orange);roofOn(x0,x1,z0,z1,h,2.4,'z',seam);
- const f=face(x1,-35,Math.PI/2);f.gable(0,h,6,2.9,.1,orange);f.round(0,h+1.2,.4,.3);
- f.arcade(0,3.4,4,5.8);f.archWin(0,3.9,1.6,2);f.rectWin(0,6.9,1.3,1.6);
- f.box(door,0,1.25,.1,1.7,2.5,.14);f.panel(glass,0,2.45,.15,1.7,.95);f.put(ring,white,0,2.55,.18,2.2,2.2,2.5);
- for(const x of [-5.6,-3.1,3.1,5.6]){for(const y of [1.2,4.1,7])f.rectWin(x,y,1.05,1.65);}
- for(const g of [face(-43,z1,0),face(-43,z0,Math.PI),face(x0,-35,-Math.PI/2)])for(const x of [-4.6,-1.5,1.5,4.6])for(const y of [1.2,4.1,7])g.rectWin(x,y,1.05,1.65);
+/* ---------- НУК, after the photograph from the courtyard: three floors of orange brick, two tall white arches, a peak in the
+   middle, a porch with a round copper canopy and oak doors opposite the fountain ---------- */
+{const x0=-50,x1=-36,z0=-40,z1=-24,zc=-32,h=9.8,oak=mat('#7d4424',{roughness:.6}),copper=mat('#8c4a2c',{roughness:.5,metalness:.25}),plinth=mat('#cfc8ba');
+ box(orange,-43,h/2,zc,14,h,16);box(plinth,-43,.35,zc,14.16,.7,16.16);box(seam,-43,h+.05,zc,14.3,.14,16.3);solid(x0,x1,z0,z1);roofOn(x0+.6,x1-.6,z0+.6,z1-.6,h,1.5,'x',seam);
+ const f=face(x1,zc,Math.PI/2);f.put(prism,orange,0,h,-.4,.9,2.3,5.4,Math.PI/2);for(const k of [-1,1])f.box(seam,k*1.35,h+1.2,-.38,3.6,.1,1,-k*.704);f.rectWin(0,h+.45,.5,.55,.03);
+ for(const k of [-1,1]){f.arcade(k*4.9,.7,5.1,8.7);for(const q of [-1.15,1.15])for(const y of [1.35,4.1,6.85])f.rectWin(k*4.9+q,y,1.35,1.5);}
+ for(const y of [4.35,6.6])f.rectWin(0,y,1,1.35);
+ // porch
+ f.box(concrete,0,.1,1.6,4.6,.2,3.2);f.box(concrete,0,.2,1.2,3.9,.2,2.4);f.box(plinth,0,1.55,.06,4,2.9,.12);
+ for(const x of [-.72,.72]){f.box(oak,x,1.5,.16,1.36,2.5,.12);f.box(glass,x,1.95,.24,.8,1.1,.04);f.box(white,x+(x<0?.5:-.5),1.4,.27,.05,.5,.05);}
+ f.put(barrel,copper,0,2.95,1.15,4.4,2.5,2.4);f.put(half,oak,0,2.95,2.37,4.1,2.3,1);f.put(ring,copper,0,2.95,2.36,4.4,2.5,2);f.box(copper,0,2.95,1.15,4.4,.14,2.4);
+ for(const x of [-2,2]){f.box(copper,x,1.55,2.2,.16,2.8,.16);solid(x1+2.05,x1+2.35,zc+x-.15,zc+x+.15);}
+ for(const g of [face(-43,z1,0),face(-43,z0,Math.PI),face(x0,zc,-Math.PI/2)])for(const x of [-4.8,-1.6,1.6,4.8])for(const y of [1.35,4.1,6.85])g.rectWin(x,y,1.2,1.5);
 }
+/* the low brick garage north of the lawn, behind the birches: brown roof on the satellite picture */
+{const x0=-20.4,x1=-12.6,z0=-73,z1=-53;box(orange,-16.5,1.5,-63,7.8,3,20);solid(x0,x1,z0,z1);roofOn(x0-.3,x1+.3,z0,z1,3,1.5,'z',mat('#6e4b41',{roughness:.7}));const f=face(x1,-63,Math.PI/2);for(let i=-2;i<=2;i++)f.box(mat('#5d6a63'),i*3.8,1.2,.05,2.8,2.4,.08);}
 
 const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.46,.46,.46);};
 /* ---------- Large L-shaped building across the eastern lane ---------- */
@@ -260,7 +268,7 @@ const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z
 const strip=(m,x0,x1,z0,z1,y)=>box(m,(x0+x1)/2,y-.03,(z0+z1)/2,x1-x0,.06,z1-z0);
 // map data: [x1,z1,x2,z2,width]
 const roads=[[-130,56,130,56,7.5],[-62,56,-62,-130,6],[42,56,42,-130,5.5],[-62,-14,42,-14,4],[11,-14,11,-78,4.6],[11,-78,42,-78,4.6],
- [0,32,0,8,4.6],[-46,11,32,11,2.6],[-44,26.6,34,26.6,2],[30,26.6,30,-12,2],[-22,-14,-22,-75,2.2],[-30,-75,9,-75,2.2]];
+ [0,32,0,8,4.6],[-46,11,32,11,2.6],[-44,26.6,34,26.6,2],[30,26.6,30,-12,2],[-22,-14,-22,-75,2.2],[-30,-75.6,-22,-75.6,2.2]];
 for(const [i,[a,b,c,d,w]] of roads.entries()){
  const len=Math.hypot(c-a,d-b),ry=Math.atan2(c-a,d-b),x=(a+c)/2,z=(b+d)/2,m=i<3?asphalt:i<6?concrete:pave,y=.03+i*.0012;
  if(m===pave){const pm=paving(w,len);pm.color.set('#eadfd2');box(pm,x,y-.03,z,w,.06,len,ry);for(const k of [-1,1])box(rose,x+k*Math.cos(ry)*(w/2-.11),y+.004,z-k*Math.sin(ry)*(w/2-.11),.22,.01,len,ry);}
@@ -275,16 +283,17 @@ for(const k of [-1,1]){for(const x of [9,19])strip(pave,k*x-.65,k*x+.65,11,26.6,
 strip(rose,-2.3,2.3,25.5,25.9,.06);strip(rose,-2.3,2.3,12.7,13.1,.06);
 
 /* ---------- Front fence with posts, lamps, benches ---------- */
-const FZ=29;
-for(const [a,b] of [[-56,-3.4],[3.4,37]]){
- for(let x=a;x<=b+.01;x+=(b-a)/Math.round((b-a)/3.2)){box(postRed,x,.95,FZ,.3,1.9,.3);put(cone4,lampDark,x,2.05,FZ,.5,.3,.5,Math.PI/4);}
- for(const y of [.32,1.3])box(postRed,(a+b)/2,y,FZ,b-a,.07,.07);
- for(let x=a+.24;x<b;x+=.24){const u=(x-a)%3.2/3.2,h=1.25+.34*Math.sin(u*Math.PI);box(postRed,x,h/2+.12,FZ,.045,h,.045);}
- box(edge,(a+b)/2,.08,FZ,b-a,.16,.34);
-}
+const FZ=29,ball=mat('#c9ccd0',{metalness:.55,roughness:.35});
+// As in the photograph: red posts with silver balls, bars with sagging tops. The fence goes round the garden and the courtyard with the fountain:
+// front, the side of Kuzmina street, the back yard; openings only where a lane passes.
+function fenceRun(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(z1-z0)/L,ry=Math.atan2(-uz,ux),n=Math.max(1,Math.round(L/3.2)),l=L/n,mx=(x0+x1)/2,mz=(z0+z1)/2;
+ for(let i=0;i<=n;i++){const x=x0+ux*l*i,z=z0+uz*l*i;box(postRed,x,.95,z,.26,1.9,.26);put(blob,ball,x,2.02,z,.36,.36,.36);put(cone4,ball,x,2.25,z,.12,.24,.12);}
+ for(const y of [.32,1.3])box(postRed,mx,y,mz,L,.07,.07,ry);box(edge,mx,.08,mz,L,.16,.34,ry);
+ const step=PHONE?.36:.24;for(let q=step;q<L;q+=step){const u=q%l/l,h=1.62-.32*Math.sin(u*Math.PI);box(postRed,x0+ux*q,h/2+.12,z0+uz*q,.045,h,.045);}
+ solid(Math.min(x0,x1)-.12,Math.max(x0,x1)+.12,Math.min(z0,z1)-.12,Math.max(z0,z1)+.12);}
+for(const r of [[-54,FZ,-3.4,FZ],[3.4,FZ,37.4,FZ],[37.4,FZ,37.4,-11.2],[-54,FZ,-54,-11.2],[-54,-16.8,-54,-78.4],[-54,-78.4,-16.5,-78.4],[-16.5,-78.4,-16.5,-73],[-12.6,-72.5,8,-72.5]])fenceRun(...r);
 for(const k of [-1,1]){box(postRed,k*3.4,1.35,FZ,.55,2.7,.55);box(white,k*3.4,2.75,FZ,.72,.14,.72);put(blob,glow,k*3.4,3.05,FZ,.48,.48,.48);solid(k*3.4-.3,k*3.4+.3,FZ-.3,FZ+.3);
  for(let z=29.6;z<31.4;z+=.24)box(postRed,k*4.1,.8,z,.05,1.5,.05);} // open gate leaves
-solid(-56,-3.4,FZ-.12,FZ+.12);solid(3.4,37,FZ-.12,FZ+.12);
 function lamp(x,z){put(cyl,postRed,x,1.55,z,.11,3.1,.11);box(lampDark,x,3.13,z,.34,.07,.34);box(glow,x,3.34,z,.26,.36,.26);put(cone4,lampDark,x,3.65,z,.55,.26,.55,Math.PI/4);for(const a of [-1,1])for(const b of [-1,1])box(lampDark,x+a*.14,3.34,z+b*.14,.025,.38,.025);}
 for(const [x,z] of [[-4.6,13],[4.6,13],[-4.6,23.5],[4.6,23.5],[-14,12.7],[14,12.7],[-24,25],[24,25]])lamp(x,z);
 for(const [x,z] of [[-7,-20],[-30,-22],[3,-55],[25,-22]]){put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.5,.5,.5);}
@@ -307,12 +316,15 @@ const ao=new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false});
 function tree(x,z,h,i=1,solidTree=true){trees.push([x,z,h,i]);const w=h*[.32,.6,.83][i];put(plane,ao,x,.075,z,h*.75,h*.55,1,0,-Math.PI/2);for(let j=0;j<3;j++)put(plane,vegetation[i],x,h*.489,z,w,h,1,j*Math.PI/3+rand());if(solidTree)solid(x-.28,x+.28,z-.28,z+.28);}
 // big crowns seen on the photos: between the front blocks, by the tower, along the back yard
 for(const [x,z,q] of [[44.7,-101.5,8.5],[46.8,-106.6,9.5],[52.4,-108.4,8]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
-tree(-39,21,9.5,2);tree(-50,17,8,2);tree(-26,-58,10,2);tree(-31,-49,8.5,2);
+tree(-39,21,9.5,2);tree(-50,17,8,2);
+// the courtyard after the photograph and the satellite picture: an open lawn before the НУК, weeping birches and firs only in its northern half,
+// one tall spruce by the main building, two thujas beside the porch
+for(const [x,z,q] of [[-7,-44.5,13],[-3.5,-47,14],[1.5,-45.5,12.5],[-8.5,-50,14],[-1,-53,15],[5,-50.5,13],[-6,-58,14],[1.5,-61,15],[6,-66,13]])tree(x,z,q,1);
+for(const [x,z,q] of [[4.5,-57,13],[-7.5,-65,12],[-9.5,-19.6,11.5]])spruce(x,z,q);
+for(const z of [-37.6,-26.4])thuja(-33.6,z,3.6,1.7);shrub(8,-22,2.6);
 // a short alley of clipped lindens by the tower, round trees in the courtyard
 function linden(x,z,h,w=h*.62,white=true){trees.push([x,z,h,1]);put(cyl,trunk,x,h*.24,z,.24,h*.48,.24);if(white)put(cyl,whiteTrunk,x,.5,z,.27,1,.27);put(plane,ao,x,.075,z,w*1.5,w*1.3,1,0,-Math.PI/2);put(blob,bushCore,x,h*.66,z,w*.72,h*.5,w*.72,rand()*6);for(let i=0;i<3;i++)put(bushGeo,i?bush:hosta,x+Math.cos(i*2.1)*w*.1,h*(.62+i*.05),z+Math.sin(i*2.1)*w*.1,w*1.1,h*.62,w*1.1,rand()*6);solid(x-.2,x+.2,z-.2,z+.2);}
 for(let i=0;i<5;i++)linden(33.4,22-i*5.6,4.4+rand()*.5);
-for(const [x,z] of [[-13,-21.5],[9,-41.5],[-16,-43]])linden(x,z,3.5+rand()*.6,3.1,false);
-for(const [x,z] of [[-14,-24],[14,-24],[-14,-40],[-33,-60]])shrub(x,z,1.3+rand()*.5);
 for(let i=0;i<4;i++)tree(-71-rand()*4,30-i*42,8+rand()*3,2,false);
 
 put(blob,concrete,-15.5,.75,11.8,2.1,1.9,1.7,.5,.2,.1);solid(-16.4,-14.6,11,12.6);
@@ -339,6 +351,29 @@ const FX=0,FY=-32,fountain=(()=>{
 /* ---------- Streets to the north, pond "Маяк" (north.js) ---------- */
 const north=northBuild({T,scene,renderer,mat,tex,paving,unit,rand,grassMap:grass,onGrass:t=>env.onGrass?.(t),geo:{prism,plane,disc,cyl,cone4,blob,barrel,spruceGeo,octa,bushGeo},mats:{asphalt,concrete,pave,rose,curb,glass,needles,trunk,vegetation,ao,bush,hosta,bushCore,boards,sheet,masonry,gritty,surfaced}});
 roads.push(...north.roads);
+/* ---------- МФК across Rudneva street, after the photograph: red brick, a stepped peak over the big arched window, narrow arched windows,
+   buttresses with sloping white caps, a tin canopy; outline and white roof from the map and the satellite picture ---------- */
+{const hallBrick=masonry('#bb5c3c','#d8c4b060',.45),{x,z,ry,w,d,h}=north.mfk,f=face(x+Math.sin(ry)*d/2,z+Math.cos(ry)*d/2,ry),whiteRoof=mat('#e9ecec',{roughness:.6}),tin=mat('#aeb6bb',{metalness:.35,roughness:.45}),shade=mat('#c9cfd3');
+ f.box(hallBrick,0,h/2,-d/2,w,h,d);f.box(edge,0,.3,-d/2,w+.16,.6,d+.16);f.put(prism,whiteRoof,0,h-.6,-d/2-.5,d-.8,3.1,w+1.2,Math.PI/2);
+ for(const k of [-1,1])f.box(tin,k*(w/2+.35),h-.65,-d/2,.8,.12,d);
+ f.box(hallBrick,0,h/2,.1,6.2,h,.3);f.box(hallBrick,0,h+.55,-.1,6.2,1.3,.7);f.put(prism,hallBrick,0,h+1.2,-.1,.7,1.75,5,Math.PI/2);
+ for(const k of [-1,1]){f.box(hallBrick,k*3.5,h/2+.1,.2,.8,h+.2,.6);f.box(shade,k*3.5,h+.4,.2,.9,.5,.7);
+  f.box(whiteRoof,k*1.25,h+2.1,-.1,3.05,.1,.85,-k*.61);f.box(whiteRoof,k*2.85,h+1.2,-.1,.6,.1,.85);
+  f.box(whiteRoof,k*5.2,h+.32,-.1,2.7,.1,.75);f.box(hallBrick,k*5.2,h+.1,-.1,2.7,.4,.6);f.box(whiteRoof,k*8.9,h+.05,-.1,4.8,.1,.75);
+  f.put(prism,hallBrick,k*12.5,h,-.1,.6,.95,2.2,Math.PI/2);for(const q of [-1,1])f.box(whiteRoof,k*12.5+q*.55,h+.5,-.1,1.45,.09,.75,-q*.712);
+  for(const u of [4.65,8.4])f.archWin(k*u,4.8,.8,2.5);f.archWin(k*2.35,4.8,.8,2.9,.25);
+  for(const u of [10.7,12.6]){f.box(hallBrick,k*u,2.8,.3,.5,5.6,.6);f.box(whiteRoof,k*u,6,.24,.56,1.1,.12);}
+  for(let i=0;i<9;i++){const g=face(...((a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)])(k*w/2,d/2-3-i*4.7),ry+k*Math.PI/2);g.archWin(0,3.4,1.1,3.4);g.box(hallBrick,2.35,2.8,.25,.5,5.6,.5);g.box(whiteRoof,2.35,5.8,.22,.56,.9,.12);}}
+ f.archWin(0,4.85,2.05,3.45,.25);f.box(mat('#a98b45'),0,4.2,.3,.7,.35,.05);
+ f.box(tin,0,3.25,1.1,6.4,.1,2.3);for(const u of [-2.6,2.6])f.box(tin,u,1.6,2,.1,3.2,.1);f.box(tin,0,3.4,.6,6.2,.3,.9);
+ f.box(concrete,0,.08,1.3,6.6,.16,2.7);for(const u of [-2,-.75,.75,2])f.box(whiteRoof,u,1.4,.3,1.15,2.5,.1);for(const u of [-.75,.75])f.box(glass,u,1.7,.37,.8,1.5,.04);
+ // the red paved forecourt up to the street, a grey walk in the middle, the red fence with its wicket (panorama of 2026)
+ {const p=paving(36,11);p.color.set('#d3877a');strip(p,-24,12,59.9,70.6,.044);strip(p,-6,12,70.6,75,.0425);strip(p,3,12,75,77.5,.0425);f.box(p,-1.5,.012,8.6,34,.05,7);const g=paving(5,14);g.color.set('#c3bdb2');f.box(g,0,.03,6.6,4.6,.05,13);for(const x of [-24,12])strip(curb,x-.12,x+.12,60,70.6,.09);
+  for(const [a,b,c,e] of north.mfk.fence){const L=Math.hypot(c-a,e-b),n=Math.round(L/3.4),al=b===e?0:Math.PI/2,step=PHONE?.5:.3;for(let i=0;i<=n;i++){const u=a+(c-a)*i/n,v=b+(e-b)*i/n;f.box(postRed,u,.85,v,.14,1.7,.14);f.put(cone4,ball,u,1.8,v,.24,.24,.24,Math.PI/4);}
+   for(const y of [.3,1.2])f.box(postRed,(a+c)/2,y,(b+e)/2,b===e?L:.05,.06,b===e?.05:L);for(let q=step;q<L;q+=step)f.box(postRed,a+(c-a)*q/L,.78,b+(e-b)*q/L,.035,1.3,.035);}
+  for(const k of [-1,1])for(let i=0;i<7;i++)shrub(...((u,v)=>[x+u*Math.cos(ry)+v*Math.sin(ry),z-u*Math.sin(ry)+v*Math.cos(ry)])(k*(4.2+rand()*3),d/2+2.4+rand()*1.4),.6+rand()*.4,i%2?hosta:bush);}
+ for(const [x,z] of [[-20,63],[8,63]])lampPost(x,z);
+}
 
 /* ---------- Grass tufts, signs, lobby ---------- */
 if(renderer.isWebGLRenderer){
@@ -372,7 +407,7 @@ sign('ГЛАВНЫЙ КОРПУС',0,7.14,9.3,4.6,.5);
  sign('ЗАОКСКИЙ УНИВЕРСИТЕТ',0,2.25,-5.4,5.7,1.16);
 }
 
-const metas=[{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},...north.metas];
+const metas=[{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
 const pins=metas.map(o=>{const r=mesh(new T.TorusGeometry(.46,.036,8,34),new T.MeshBasicMaterial({color:'#e7b76a'}),o.x,.105,o.z);r.rotation.x=-Math.PI/2;const pin=mesh(new T.OctahedronGeometry(.21),new T.MeshBasicMaterial({color:'#efc16e'}),o.x,.83,o.z);return {ring:r,pin};});
 
 const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}
