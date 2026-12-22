@@ -579,7 +579,7 @@ function markData(id,own,atlas,headUv){   // own: record of a player's own hero,
  for(const [x,y,z,list] of weld.values()){const l=Math.hypot(x,y,z)||1;for(const i of list)n.setXYZ(i,x/l,y/l,z/l)}
  if(long)klausSleeves(geo,bodyN);
  const list=[];groups.forEach(([a,c,m],i)=>{geo.addGroup(a,c,i);list.push(m)});
- const done={geo,materials:list,sole,solid:headStart+h.solid,bones,collar:long,tall:own?1+own.tall*.075:1,shirt:own?.topA};return own?done:heroAssets[id]=done;
+ const hair=own?meHair(geo,bodyN,own):null;const done={hair,geo,materials:list,sole,solid:headStart+h.solid,bones,collar:long,tall:own?1+own.tall*.075:1,shirt:own?.topA};return own?done:heroAssets[id]=done;
 }
 function bindMark(group,list,id){
  list.forEach((_,i)=>group.children[i].visible=false);
@@ -591,6 +591,7 @@ function bindMark(group,list,id){
   if(parent){node.position.sub(joints[parent].rest);joints[parent].add(node)}
   bones.push(node);joints[name]=node;
  }
+ if(data.hair){const o=new T.Mesh(data.hair.geo,data.hair.mat);o.position.copy(joints.head.rest).negate();o.castShadow=true;o.frustumCulled=false;joints.head.add(o)}
  const geo=data.geo.clone();
  const model=new T.SkinnedMesh(geo,data.materials);model.frustumCulled=false;model.add(joints.hips);
  model.bind(new T.Skeleton(bones));group.add(model);headsBlink(model);
@@ -721,8 +722,8 @@ const journal=()=>{const box=document.createElement('div');box.className='box';b
  for(const m of metas){const p=document.createElement('button'),n=document.createElement('small');p.textContent=(seen.has(m.id)?'✓ ':'')+m.title;n.textContent=m.hint;p.append(n);p.onclick=()=>{$('journal').hidden=true;if(mech.go(m.x,m.z+(mech.driving?6:1.5))){haptic('pick');notify(m.title)}renderer.domElement.focus()};box.lastChild.append(p)}$('journal').replaceChildren(box)};
 $('placesOpen').onclick=()=>{if(!started||duel)return;journal();$('journal').hidden=!$('journal').hidden};
 $('mini').parentElement.onclick=()=>{if(overview)return;$('placesOpen').click()};
-$('musicBtn').onclick=()=>{const L=[0,.25,.45,.75],n=(L.findIndex(v=>v>=(phoneCfg.music??.45)-.01)+1)%4;phoneCfg.music=L[n];phoneSave();musicBox.start();musicBox.volume();$('musicBtn').textContent=['♪ Выкл','♪ Тихо','♪ Средне','♪ Громко'][n]+' · N';renderer.domElement.focus()};
-$('musicBtn').textContent=(phoneCfg.music>.6?'♪ Громко':phoneCfg.music>.3?'♪ Средне':phoneCfg.music>0?'♪ Тихо':'♪ Выкл')+' · N';
+$('musicBtn').onclick=()=>{const L=[0,.25,.45,.75],n=(L.findIndex(v=>v>=(phoneCfg.music??.45)-.01)+1)%4;phoneCfg.music=L[n];phoneSave();musicBox.start();musicBox.volume();$('musicBtn').textContent=['Выкл','Тихо','Средне','Громко'][n]+' · N';renderer.domElement.focus()};
+$('musicBtn').textContent=(phoneCfg.music>.6?'Громко':phoneCfg.music>.3?'Средне':phoneCfg.music>0?'Тихо':'Выкл')+' · N';
 addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!/INPUT/.test(e.target.tagName))$('musicBtn').click()});
 journal();$('score').textContent='Места • 0 / '+metas.length;
 function notify(msg){$('note').hidden=false;$('note').textContent=msg;noticeUntil=performance.now()+2550;}
@@ -2520,7 +2521,7 @@ const ME_NUM={tall:0,fat:0,arms:0,shoulders:0,belly:0,legs:0,head:0,fw:0,jaw:0,c
 function meClean(o){   // the record may come from another player: only known fields, only sane values
  const c={v:1};if(!o||typeof o!=='object')o={};for(const k in ME_NUM){const v=+o[k];c[k]=Number.isFinite(v)?Math.max(-1,Math.min(1,v)):ME_NUM[k]}
  for(const k in ME_STR)c[k]=/^#[0-9a-f]{6}$/i.test(o[k])?o[k]:ME_STR[k];c.base=o.base>=0&&o.base<=6?o.base|0:4;c.top=o.top===1?1:0;c.pat=o.pat>=0&&o.pat<=3?o.pat|0:0;
- c.sup=Object.hasOwn(movesSuperName,o.sup)?o.sup:'rebar';c.face=typeof o.face==='string'&&o.face.length<140000&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.face)?o.face:null;
+ c.sex=o.sex===1?1:0;c.wig=o.wig>=0&&o.wig<=5?o.wig|0:0;c.sup=Object.hasOwn(movesSuperName,o.sup)?o.sup:'rebar';c.face=typeof o.face==='string'&&o.face.length<140000&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.face)?o.face:null;
  c.pts=typeof o.pts==='string'&&o.pts.length>2400&&o.pts.length<2600&&/^[A-Za-z0-9+/=]+$/.test(o.pts)?o.pts:null;if(!c.pts)c.face=null;c.share=o.share===true||o.share===false?o.share:undefined;return c;
 }
 function meSave(){try{localStorage.setItem('bratva-me',JSON.stringify(ME.cfg));navigator.storage?.persist?.().catch(()=>{});return true}catch{return false}}
@@ -2532,11 +2533,11 @@ function meGrid(cfg,base){   // how far the features of this face sit from those
  if(U){let mx=0,my=0,bx=0,by=0,n=468;const asp=1.25;for(let i=0;i<n;i++){mx+=U[i*2];my+=U[i*2+1]*asp;bx+=B[i*2];by+=B[i*2+1]}mx/=n;my/=n;bx/=n;by/=n;let a=0,b=0,q=0;
   for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my,X=B[i*2]-bx,Y=B[i*2+1]-by;a+=x*X+y*Y;b+=x*Y-y*X;q+=x*x+y*y}a/=q;b/=q;
   const k=Math.max(0,cfg.like);for(let i=0;i<n;i++){const x=U[i*2]-mx,y=U[i*2+1]*asp-my;D[i*2]=(a*x-b*y+bx-B[i*2])*k;D[i*2+1]=(b*x+a*y+by-B[i*2+1])*k}
-  for(let i=0;i<936;i++)D[i]=Math.max(-.05,Math.min(.05,D[i]))}
+  for(let i=0;i<936;i++)D[i]=Math.max(-.065,Math.min(.065,D[i]))}
  const at=i=>[B[i*2],B[i*2+1]],[cx]=at(1),chin=at(152),nose=at(1),brow=at(9),l=at(50),r=at(280),bump=(u,v,p,s)=>Math.exp(-((u-p[0])**2+(v-p[1])**2)/(2*s*s));
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/(N-1),v=j/(N-1);let sx=0,sy=0,w=.35;for(let k=0;k<468;k+=2){const q=((u-B[k*2])**2+(v-B[k*2+1])**2)/.0032;if(q>12)continue;const e=Math.exp(-q);w+=e;sx+=e*D[k*2];sy+=e*D[k*2+1]}
   let dx=sx/w,dy=sy/w,dz=0;const low=T.MathUtils.smoothstep(v,nose[1],chin[1]),face=T.MathUtils.smoothstep(v,brow[1]-.12,brow[1])*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1));
-  dx+=(u-cx)*(cfg.fw*.13*face+cfg.jaw*.2*low*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1)));dy+=cfg.jaw*.012*low;
+  dx+=(u-cx)*(cfg.fw*.13*face+(cfg.jaw-cfg.sex*.62)*.2*low*(1-T.MathUtils.smoothstep(v,chin[1]+.02,chin[1]+.1)));dy+=cfg.jaw*.012*low;
   const ch=bump(u,v,[l[0],l[1]+.03],.05)-bump(u,v,[r[0],r[1]+.03],.05);dx-=ch*cfg.cheek*.022;dz+=(Math.abs(ch))*cfg.cheek*.008;
   const nb=bump(u,v,[nose[0],nose[1]],.04);dx+=(u-cx)*nb*cfg.nose*.35;dz+=nb*cfg.nose*.011;
   out.set([dx,dy,dz],(j*N+i)*3)}
@@ -2544,7 +2545,7 @@ function meGrid(cfg,base){   // how far the features of this face sit from those
 }
 const meStep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
 function meBody(cfg){   // moves any point of the resting body; arm says how much the point belongs to an arm
- const {fat:f,belly,shoulders:sh,arms:m,legs:l}=cfg,g=y=>.42+.58*Math.exp(-(((y-1.08)/.17)**2)),F=f<0?f*.62:f,
+ const w=cfg.sex,{fat:f,belly}=cfg,sh=cfg.shoulders-w*.95,m=cfg.arms-w*.75,l=cfg.legs-w*.15,g=y=>.42+.58*Math.exp(-(((y-1.08)/.17)**2)),F=f<0?f*.62:f,
   kx=y=>1+F*.2*g(y)+m*.035*Math.exp(-(((y-1.38)/.09)**2)),wide=y=>sh*.032*meStep(1.2,1.42,y);
  const armX=.19*(kx(1.3)-1)+sh*.032+Math.max(0,F)*.012;
  const path=[[.2216,1.4994,.0229],[.267,1.232,.0175],[.2864,.9555,.0562]],leg=[[.117,1.002,-.004],[.1627,.5475,.0328],[.2095,.0836,.0202]];
@@ -2553,6 +2554,9 @@ function meBody(cfg){   // moves any point of the resting body; arm says how muc
   const s=x<0?-1:1,top=1-meStep(1.5,1.56,y);let X=x*(1+(kx(y)-1)*top)+s*wide(y)*meStep(.05,.2,Math.abs(x))*top,Z=-.005+(z+.005)*(1+F*.25*g(y)*top)+m*.012*Math.exp(-(((y-1.37)/.07)**2))*meStep(0,.08,z);
   Z+=(belly*.1+Math.max(0,F)*.045)*Math.exp(-(((y-1.07)/.125)**2))*meStep(-.02,.07,z)*Math.max(0,1-(x/.2)**2);
   const nk=1+(F*.09+m*.05)*meStep(1.44,1.52,y)*(1-meStep(1.6,1.7,y));X*=nk;Z=.01+(Z-.01)*nk;
+  if(w&&arm<.5){const flat=1-arm*2,q=Math.exp(-(((y-1.13)/.085)**2)),h=Math.exp(-(((y-.93)/.1)**2));X*=1+(h*.05-q*.1)*flat;Z=-.005+(Z+.005)*(1-q*.1*flat);
+   for(const e of [-1,1])Z+=.05*flat*Math.exp(-(((x-e*.077)/.062)**2)-(((y-1.315)/.066)**2))*meStep(.0,.07,z);
+   const t=meStep(1.45,1.54,y)*(1-meStep(1.6,1.68,y));X*=1-.25*t;Z=.005+(Z-.005)*(1-.12*t)}
   if(y<.95){const [ax,az]=axis(leg,y),k=1+(l*.13+F*.2)*meStep(.1,.3,y),q=1-meStep(.72,.95,y),u=(x*s-ax),inner=u<0?.25+.75*(1-meStep(.45,.75,y)):1,hip=.1*(kx(.95)-1);
    const LX=s*(ax+hip+u*(1+(k-1)*inner)),LZ=az+(z-az)*k;X=X+(LX-X)*q;Z=Z+(LZ-Z)*q;}
   if(arm>0){const [ax,az]=axis(path,y),k=1+(m*.17+F*.12)*meStep(.96,1.04,y),AX=s*(ax+armX+(x*s-ax)*k),AZ=az+(z-az)*k;X+=(AX-X)*arm;Z+=(AZ-Z)*arm}
@@ -2595,21 +2599,47 @@ function meWarp(out,W,ox,size,dst,src,sw,sh,sp,alpha,paint){   // draws triangle
    let k=u*alpha[a]+v*alpha[b]+w*alpha[c];if(k<=.004)continue;k=k*k*(3-2*k);const X=Math.max(0,Math.min(sw-1.01,(u*sp[a*2]+v*sp[b*2]+w*sp[c*2])*sw)),Y=Math.max(0,Math.min(sh-1.01,(u*sp[a*2+1]+v*sp[b*2+1]+w*sp[c*2+1])*sh)),i=X|0,j=Y|0,f=X-i,g=Y-j,q=(j*sw+i)*4,o=(y*W+ox+x)*4;
    const lit=paint.lit(X/sw);for(let n=0;n<3;n++){const s=(S[q+n]*(1-f)+S[q+4+n]*f)*(1-g)+(S[q+sw*4+n]*(1-f)+S[q+sw*4+4+n]*f)*g;O[o+n]+=(Math.min(250,s*paint.gain[n]*lit)-O[o+n])*k}}}
 }
+// Hair that hangs over the forehead and the cheeks, and the background at the edge, must not be printed on the head:
+// there the photo is painted over with the skin around it. Brows, eyes, glasses, mouth and a beard stay.
+function meSkinLike(r,g,b,t){const l=meLum(r,g,b)/Math.max(8,meLum(...t)),e=((Math.log((r+4)/(g+4))-Math.log((t[0]+4)/(t[1]+4)))/.2)**2+((Math.log((g+4)/(b+4))-Math.log((t[1]+4)/(t[2]+4)))/.26)**2;return meStep(.46,.7,l)*(1-meStep(1.75,2.3,l))*Math.max(0,1-Math.max(0,e-.6)*.55)}
+function meTidy(d,w,h,U,ut){
+ const at=i=>[U[i*2]*w,U[i*2+1]*h],tall=Math.hypot(at(10)[0]-at(152)[0],at(10)[1]-at(152)[1]),base=meLum(...ut.t);
+ const lum=(i,q=4)=>{const [x,y]=at(i);let s=0,n=0;for(let v=-q;v<=q;v+=2)for(let u=-q;u<=q;u+=2){const k=(Math.max(0,Math.min(h-1,y+v|0))*w+Math.max(0,Math.min(w-1,x+u|0)))*4;s+=meLum(d[k],d[k+1],d[k+2]);n++}return s/n/base};
+ const lip=[164,167,393].reduce((s,i)=>s+lum(i),0)/3,chin=[199,200,208,428].reduce((s,i)=>s+lum(i),0)/4,beard=chin<.62||lip<.5&&chin<.78,glass=Math.min(...[168,6,197,195].map(i=>lum(i,1)))<.6,eye=(at(33)[1]+at(263)[1])/2,nose=at(2)[1];
+ const X=l=>l.map(i=>at(i)[0]),Y=l=>l.map(i=>at(i)[1]),left=(at(33)[0]*1.4+at(70)[0]*.6)/2,right=(at(263)[0]*1.4+at(300)[0]*.6)/2,bl=Math.min(...Y([70,63,105,66,107])),br=Math.min(...Y([300,293,334,296,336])),mid0=at(168)[0];
+ const outer=new Float32Array(468);for(let i=0;i<468;i++){const [x,y]=at(i),brow=Math.max(0,Math.min(1,(x-mid0)/tall/.4+.5)),up=meStep(.012,.05,((bl+(br-bl)*brow)-y)/tall),out=meStep(.004,.045,Math.max(left-x,x-right)/tall);let o=Math.max(up,out);if(beard&&y>nose)o*=1-meStep(0,.08,(y-nose)/tall);if(glass)o*=meStep(.06,.1,Math.abs(y-eye-tall*.015)/tall);outer[i]=o}
+ const M=new Float32Array(w*h);
+ for(let t=0;t<ME_TRI.length;t+=3){const [a,b,c]=[ME_TRI[t],ME_TRI[t+1],ME_TRI[t+2]],[ax,ay]=at(a),[bx,by]=at(b),[cx,cy]=at(c),den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<.3)continue;
+  for(let y=Math.max(0,Math.floor(Math.min(ay,by,cy)));y<=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx,cx)));x<=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx)));x++){const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,g=1-u-v;if(u<-.01||v<-.01||g<-.01)continue;
+   const k=y*w+x,o=k*4;M[k]=(u*outer[a]+v*outer[b]+g*outer[c])*(1-meSkinLike(d[o],d[o+1],d[o+2],ut.t))}}
+ // the mask is widened a little and softened
+ const blur=(A,q)=>{const B=new Float32Array(A.length);for(let y=0;y<h;y++){let s=0;for(let x=-q;x<w;x++){if(x+q<w)s+=A[y*w+x+q];if(x-q-1>=0)s-=A[y*w+x-q-1];if(x>=0)B[y*w+x]=s/(2*q+1)}}const C=new Float32Array(A.length);for(let x=0;x<w;x++){let s=0;for(let y=-q;y<h;y++){if(y+q<h)s+=B[(y+q)*w+x];if(y-q-1>=0)s-=B[(y-q-1)*w+x];if(y>=0)C[y*w+x]=s/(2*q+1)}}return C};
+ let K=blur(M,Math.max(3,w/90|0));K=blur(K.map(v=>Math.min(1,v*3.2)),Math.max(2,w/170|0));
+ // skin around: averages of clean skin over wider and wider squares
+ const step=8,gw=Math.ceil(w/step),gh=Math.ceil(h/step),G=new Float32Array(gw*gh*4);for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){const o=(y*w+x)*4,s=meSkinLike(d[o],d[o+1],d[o+2],ut.t);if(s<.55||K[y*w+x]>.2)continue;const ix=(x-U[2]*w)/tall,iy=(y-U[3]*h)/tall;if(Math.abs(ix)>.42||iy<-.62||iy>.55)continue;const q=((y/step|0)*gw+(x/step|0))*4;G[q]+=d[o];G[q+1]+=d[o+1];G[q+2]+=d[o+2];G[q+3]++}
+ const fill=new Float32Array(gw*gh*3);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let r=[0,0,0],n=0;for(let v=-14;v<=14;v++)for(let u=-14;u<=14;u++){const X=x+u,Y=y+v;if(X<0||Y<0||X>=gw||Y>=gh)continue;const q=(Y*gw+X)*4,c=G[q+3]*Math.exp(-(u*u+v*v)/34);if(!c)continue;const m=c/G[q+3];r[0]+=G[q]*m;r[1]+=G[q+1]*m;r[2]+=G[q+2]*m;n+=c}for(let k=0;k<3;k++)fill[(y*gw+x)*3+k]=n>1e-4?(r[k]/n):ut.t[k]}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const m=K[y*w+x];if(m<.01)continue;const gx=Math.min(gw-1.01,Math.max(0,x/step-.5)),gy=Math.min(gh-1.01,Math.max(0,y/step-.5)),i=gx|0,j=gy|0,f=gx-i,g=gy-j,o=(y*w+x)*4,grain=((x*73856093^y*19349663)>>>3)%9-4;for(let k=0;k<3;k++){const q=(j*gw+i)*3+k,v=(fill[q]*(1-f)+fill[q+3]*f)*(1-g)+(fill[q+gw*3]*(1-f)+fill[q+gw*3+3]*f)*g;d[o+k]+=(v+grain*.7-d[o+k])*m}}
+ return{beard,glass};
+}
+// the colour of the hair: what grows right above the forehead and at the temples and is not skin
+function meHairTone(d,w,h,U,ut){const R=[],tall=Math.hypot((U[20]-U[304])*w,(U[21]-U[305])*h);
+ for(const [i,dx,dy] of [[10,0,-1],[338,.3,-1],[109,-.3,-1],[297,.6,-.8],[67,-.6,-.8],[284,1,-.4],[54,-1,-.4],[251,1,0],[21,-1,0]])for(let q=.03;q<.17;q+=.014){const x=U[i*2]*w+dx*q*tall|0,y=U[i*2+1]*h+dy*q*tall|0;if(x<1||y<1||x>=w-1||y>=h-1)continue;const o=(y*w+x)*4;if(meSkinLike(d[o],d[o+1],d[o+2],ut.t)<.45)R.push([d[o],d[o+1],d[o+2],q])}
+ if(R.length<14)return'';R.sort((a,b)=>meLum(...a)-meLum(...b));const m=R.slice(R.length*.3|0,Math.ceil(R.length*.75)),c=[0,1,2].map(k=>m.reduce((s,q)=>s+q[k],0)/m.length);if(meLum(...c)>215)return'';return'#'+c.map(v=>Math.round(Math.max(12,Math.min(225,v))).toString(16).padStart(2,'0')).join('')}
 async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, repainted with this player's skin, hair and face
- const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair]);const old=ME.atlas.get(key);if(old)return old;
+ const key=JSON.stringify([cfg.base,cfg.face?.length,cfg.face?.slice(-80),cfg.pts?.slice(0,60),cfg.skin,cfg.hair,cfg.sex]);const old=ME.atlas.get(key);if(old)return old;
  const im=await meImage(hero.atlas),W=im.naturalWidth,H=im.naturalHeight,size=W/3|0,px=mePixels(im,W,H),d=px.d.data,B=ME_PTS[cfg.base];
  const front={c:0};{const c=document.createElement('canvas');}
  const cell=new Uint8ClampedArray(size*size*4);for(let y=0;y<size;y++)cell.set(d.subarray(y*W*4,(y*W+size)*4),y*size*4);
  const bt=meTone(cell,size,size,B),light=1+cfg.skin*(cfg.skin<0?.5:.22);let goal=bt.t.slice(),face=null;
- if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.45+lb*.55)),k=aim/Math.max(8,lu),bk=aim/lb;
-  goal=ut.t.map((v,i)=>v*k*.72+bt.t[i]*bk*.28);face={fw,fh,fp,U,ut}}
+ if(cfg.face){const fi=await meImage(cfg.face),fw=fi.naturalWidth,fh=fi.naturalHeight,fp=mePixels(fi,fw,fh),U=Float32Array.from(meB64(cfg.pts),v=>v/65535),ut=meTone(fp.d.data,fw,fh,U),look=meTidy(fp.d.data,fw,fh,U,ut),lu=meLum(...ut.t),lb=meLum(...bt.t),aim=Math.max(62,Math.min(205,lu*.45+lb*.55)),k=aim/Math.max(8,lu),bk=aim/lb;
+  goal=ut.t.map((v,i)=>v*k*.72+bt.t[i]*bk*.28);face={fw,fh,fp,U,ut,look}}
  goal=goal.map(v=>Math.min(238,v*light));
  const ratio=goal.map((v,i)=>v/bt.t[i]),lb=meLum(...bt.t),hair=cfg.hair?[1,3,5].map(i=>parseInt(cfg.hair.substr(i,2),16)):null;
  // base head: skin takes the new tone, hair may take a new colour
  const rg=Math.log(bt.t[0]/bt.t[1]),gb=Math.log(bt.t[1]/bt.t[2]);let hl=0,hn=0;
- const top=size;for(let y=0;y<top;y++)for(let x=0;x<W;x++){const o=(y*W+x)*4,r=d[o]+1,g=d[o+1]+1,b=d[o+2]+1,l=meLum(r,g,b)/lb;
-  const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;let s=meStep(.3,.62,l)*Math.max(0,1-e*.45);if(hair&&y<size*.86){const h=1-s,m=l*lb/92;const q=.22+.85*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
-  if(s>0)for(let k=0;k<3;k++){const v=d[o+k];d[o+k]=v+((v*ratio[k]*.45+goal[k]*l*.55)-v)*s}}
+ const smooth=(cfg.sex||face&&!face.look.beard)&&cfg.base!==1&&cfg.base!==6,top=size;for(let y=0;y<top;y++)for(let x=0;x<W;x++){const o=(y*W+x)*4,r=d[o]+1,g=d[o+1]+1,b=d[o+2]+1,l=meLum(r,g,b)/lb;
+  const e=((Math.log(r/g)-rg)/.32)**2+((Math.log(g/b)-gb)/.38)**2;const shave=x<size&&smooth&&y>size*.6?meStep(.6,.66,y/size)*(1-meStep(.3,.42,Math.abs(x/size-B[2]))):0;let s=Math.max(meStep(.3,.62,l),shave*meStep(.06,.16,l))*Math.max(0,1-e*.45*(1-shave));if(hair&&y<size*.86){const h=1-s,m=l*lb/92;const q=.22+.85*m;if(h>0){d[o]+=(hair[0]*q-d[o])*h;d[o+1]+=(hair[1]*q-d[o+1])*h;d[o+2]+=(hair[2]*q-d[o+2])*h}}
+  if(s>0)for(let k=0;k<3;k++){const v=d[o+k];const L=l+(.96-l)*.72*shave;d[o+k]=v+((v*ratio[k]*.45*(1-.7*shave)+goal[k]*L*(.55+.45*.7*shave))-v)*s}}
  if(face){const {fw,fh,fp,U,ut}=face,paint={gain:goal.map((v,i)=>v/ut.t[i]),lit:u=>Math.max(.6,Math.min(1.6,Math.exp(-(u-ut.mid)*(ut.slope-bt.slope)*.85)))},al=new Float32Array(468).fill(1);for(const i of ME_OVAL)al[i]=0;
   meWarp(px.d,W,0,size,B,fp.d,fw,fh,U,al,paint);
   // profile: every face point is looked up on the head, there the side photo has its own place for it
@@ -2625,6 +2655,42 @@ async function meAtlas(cfg,hero,headUv){   // the photo atlas of the base head, 
  px.g.putImageData(px.d,0,0);const t=new T.CanvasTexture(px.c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
  const res={t,tone:hero.head.tone.map((v,i)=>Math.min(.95,v*ratio[i])),arm:hero.head.arm.map((v,i)=>Math.min(.95,(v*ratio[i]+goal[i]/255*1.02)/2))};if(ME.atlas.size>5){const k=ME.atlas.keys().next().value;ME.atlas.get(k).t.dispose();ME.atlas.delete(k)}ME.atlas.set(key,res);return res;
 }
+/* ---- long hair: strands laid over the head from a parting and hanging down ---- */
+const ME_WIG=['Своя короткая','Длинные прямые','Волнистые','Каре','С чёлкой','Хвост'];
+let meStrands=null;
+function meStrandMap(){if(meStrands)return meStrands;const W=512,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');let q=7;const R=()=>(q=q*16807%2147483647)/2147483647;g.fillStyle='#8f8f8f';g.fillRect(0,0,W,H);
+ for(let i=0;i<1500;i++){const x=R()*W,l=60+R()*135|0,w=.6+R()*2.2;g.strokeStyle=`rgba(${l},${l},${l},${.25+R()*.4})`;g.lineWidth=w;const b=(R()-.5)*14;for(const o of [-W,0,W]){g.beginPath();g.moveTo(x+o,0);g.bezierCurveTo(x+o+b,H*.3,x+o-b,H*.7,x+o+b*.4,H);g.stroke()}}
+ const s=g.createLinearGradient(0,0,0,H);s.addColorStop(0,'#00000070');s.addColorStop(.1,'#00000018');s.addColorStop(.24,'#ffffff4a');s.addColorStop(.36,'#ffffff10');s.addColorStop(.7,'#00000010');s.addColorStop(1,'#00000050');g.fillStyle=s;g.fillRect(0,0,W,H);
+ g.globalCompositeOperation='destination-out';for(let x=0;x<W;x+=3){const l=R()*R()*90;g.fillRect(x,H-l,2+R()*2,l)}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;t.anisotropy=PHONE?3:8;return meStrands=t}
+function meHair(geo,bodyN,cfg){
+ if(!cfg.wig)return null;const p=geo.attributes.position,C=[0,1.8,0];let top=0,z0=9,z1=-9,rx=0;
+ // the skull as an ellipsoid; the short hair of the base head is pressed down under the long hair
+ for(let i=bodyN;i<p.count;i++)if(Math.abs(p.getX(i))<.05&&p.getY(i)<2.2)top=Math.max(top,p.getY(i));
+ {const X=[],Z=[];for(let i=bodyN;i<p.count;i++){const y=p.getY(i);if(y>top-.12&&y<top-.05&&Math.abs(p.getX(i))<.13){Z.push(p.getZ(i));if(y<top-.08)X.push(Math.abs(p.getX(i)))}}X.sort((a,b)=>a-b);Z.sort((a,b)=>a-b);rx=X[X.length*.9|0];z0=Z[Z.length*.001|0];z1=Z[Z.length*.975|0]}
+ const drop=.012,ry=.128-drop,rz=(z1-z0)/2-.006;C[1]=top-.128;C[2]=(z0+z1)/2-.004;
+ const R=(az,el)=>1/Math.hypot(Math.sin(az)*Math.cos(el)/rx,Math.sin(el)/ry,Math.cos(az)*Math.cos(el)/rz);
+ for(let i=bodyN;i<p.count;i++){const x=p.getX(i)-C[0],y=p.getY(i)-C[1],z=p.getZ(i)-C[2];const rear=T.MathUtils.smoothstep(-z,-.01,.03)*T.MathUtils.smoothstep(y,-.1,-.04);if(cfg.wig!==5&&y<.12&&y>-.13&&Math.abs(x)>rx*.96)p.setX(i,C[0]+Math.sign(x)*rx*.96);if(y>.2||y<-.12)continue;const q=Math.hypot(x/rx,y/ry,z/rz),k=Math.max(rear,T.MathUtils.smoothstep(y,.03,.07));if(q>.965){const m=1+(.965/q-1)*k;p.setXYZ(i,C[0]+x*m,C[1]+y*m,C[2]+z*m)}}
+ const pos=[],uv=[],idx=[],wave=cfg.wig===2?1:.16,D=Math.PI/180,NU=PHONE?20:30,NV=PHONE?22:32,on=(az,el,k)=>{const r=R(az,el)*k+.004;return[C[0]+Math.sin(az)*Math.cos(el)*r,C[1]+Math.sin(el)*r,C[2]+Math.cos(az)*Math.cos(el)*r]};
+ const sheet=(fn,nu,nv,u0=0)=>{const b=pos.length/3;for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){pos.push(...fn(i/nu,j/nv));uv.push(u0+i/nu*1.6,1-j/nv)}for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=b+i*(nv+1)+j;idx.push(a,a+1,a+nv+2,a,a+nv+2,a+nv+1)}};
+ const end=cfg.wig===3?1.575:cfg.wig===2?1.33:1.3;
+ if(cfg.wig!==5)for(const s of [-1,1])for(const [k,lift] of PHONE?[[1.09,0]]:[[1.09,0],[1.03,.5]])sheet((u,v)=>{
+  // u: from the lock beside the face to the middle of the back; v: along the strand
+  const az1=(72+108*u)*D,part=Math.min(1,u*2.1),el0=(50+40*part)*D,hang=.42,q=Math.min(1,v/hang),az=az1*(part>=1?1:mixN(Math.pow(q,.62),1,part*part)),el=el0+(-14*D-el0)*Math.pow(q,1.15),side=s*az+(1-part)*.03;
+  let P=on(side,el,k+.012*Math.sin(u*41+lift*9)*q);
+  if(v>hang){const f=(v-hang)/(1-hang),y=P[1]+(end+top-1.913+.03*Math.sin(u*23+lift*5)-P[1])*f,back=T.MathUtils.smoothstep(top-.29-y,0,.1),z=-.115-.02*Math.sin(u*Math.PI)-.012*lift,x=P[0]*(1-.18*back)+s*.012*back*(1-u);
+   if(cfg.wig===3)P=[P[0]*(1+.05*Math.sin(f*2.4)-.16*f*f),y,P[2]*(1-.04*f)];else P=[x,y,P[2]+(Math.min(P[2],z)-P[2])*back]}
+  const w=wave*Math.max(0,v-.2);P[0]+=w*.018*Math.sin(v*21+u*9+lift*3)*(1-u*.3);P[2]+=w*.016*Math.cos(v*19+u*13)-(wave>.5?w*.02*u:0);return P},NU,NV,lift);
+ if(cfg.wig===4)sheet((u,v)=>{const az=(u*2-1)*58*D,el=(60-(38+7*Math.abs(u*2-1)**2)*v)*D;const P=on(az*(.35+.65*v),el,1.075+.02*Math.sin(v*3));P[2]+=.004*Math.sin(u*40)*v;return P},PHONE?16:26,10);
+ if(cfg.wig===5){const kx=0,ky=C[1]+R(Math.PI,14*D)*Math.sin(14*D),kz=C[2]-R(Math.PI,14*D)*Math.cos(14*D);for(const s of [-1,1])sheet((u,v)=>{const a0=(4+104*u)*D,e0=(52-50*u*u)*D,q=v,az=a0+(Math.PI-a0)*Math.pow(q,1),el=e0+(14*D-e0)*q+Math.sin(q*Math.PI)*(1-u)*(26*D);return on(s*az,el,1.045+.006*Math.sin(u*50))},NU,16);
+  sheet((u,v)=>{const a=u*Math.PI*2,r=(.018+.03*Math.sin(Math.min(1,v*1.15)*Math.PI)**.7)*(1-v*.35)*(1+.12*Math.sin(u*31)),drop=v*v*.12+v*.3;return[kx+Math.sin(a)*r+.008*Math.sin(v*7),ky-drop+Math.cos(a)*r*(1-Math.min(1,v*3)),kz+.03-.085*Math.sin(Math.min(1,v*2.2)*Math.PI/2)-.015*v+Math.cos(a)*r*Math.min(1,v*3)]},16,18)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ {const n=g.attributes.normal;for(let i=0;i<n.count;i++){const x=pos[i*3],y=pos[i*3+1]-1.7,z=pos[i*3+2]+.01;if(n.getX(i)*x+n.getY(i)*(y>0?y:0)+n.getZ(i)*z<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i))}}
+ const col=new T.Color(cfg.hair||'#3a2618');col.multiplyScalar(1.75);const m=new T.MeshStandardMaterial({map:meStrandMap(),color:col,roughness:.72,metalness:0,side:T.DoubleSide,alphaTest:.4});
+ // both sides of a lock are lit as its outer side
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;')};
+ return{geo:g,mat:m}}
+const mixN=(a,b,t)=>a+(b-a)*t;
 function meCloth(m,cfg){   // a pattern on the shirt, drawn in the space of the resting body
  if(!cfg.pat)return m;const was=m.onBeforeCompile,B=new T.Color(cfg.topB);
  m.onBeforeCompile=(s,r)=>{was(s,r);s.uniforms.second={value:B};s.fragmentShader=s.fragmentShader.replace('#include <common>','uniform vec3 second;\n#include <common>').replace('#include <normal_fragment_maps>',`{vec3 q=vFold;float k=${['0.','step(.5,fract(q.y*17.))','.5*(step(.5,fract(q.y*13.))+step(.5,fract((q.x+q.z*.6)*13.)))','step(q.y,1.25)'][cfg.pat]};diffuseColor.rgb=mix(diffuseColor.rgb,second,k);}\n#include <normal_fragment_maps>`)};
@@ -2637,7 +2703,7 @@ async function meMake(id,cfg){   // -> true when the hero with this number is re
  const n=(ME['n'+id]||0)+1;ME['n'+id]=n;const hero=MARK3D.meta.heroes[cfg.base],raw=(markData(0),heroShared.raw),h=hero.head;
  const headUv={a:new Uint16Array(raw,h.uv[0],h.n*4),z:new Int8Array(raw,h.nrm,h.n*4),kind:new Uint8Array(raw,h.kind,h.n*2)};
  const atlas=await meAtlas(cfg,hero,headUv);if(ME['n'+id]!==n)return false;
- const data=markData(id,cfg,atlas,headUv),old=heroAssets[id];heroAssets[id]=data;movesByHero[id]=cfg.sup;meSwap(id);if(old)old.geo.dispose();return true;
+ const data=markData(id,cfg,atlas,headUv),old=heroAssets[id];heroAssets[id]=data;movesByHero[id]=cfg.sup;meSwap(id);if(old){old.geo.dispose();old.hair?.geo.dispose();old.hair?.mat.dispose()}return true;
 }
 function meSwap(id){   // whoever wears this hero now gets the new body
  const k=kits[id];delete kits[id];
@@ -2650,7 +2716,7 @@ function mePortrait(){
  const c=portraits[ME_ID]??=document.createElement('canvas');c.width=c.height=144;const g=c.getContext('2d');g.fillStyle='#2b4a55';g.fillRect(0,0,144,144);
  const show=()=>{const url=c.toDataURL();portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard()};
  if(ME.cfg?.face)meImage(ME.cfg.face).then(im=>{const s=im.naturalWidth;g.drawImage(im,0,im.naturalHeight*.06,s,s,0,0,144,144);show()});
- else{g.strokeStyle='#ffc275';g.fillStyle='#ffc275';if(ME.cfg){g.beginPath();g.arc(72,56,26,0,7);g.fill();g.beginPath();g.ellipse(72,134,48,44,0,Math.PI,0);g.fill()}else{g.lineWidth=12;g.lineCap='round';g.beginPath();g.moveTo(72,38);g.lineTo(72,106);g.moveTo(38,72);g.lineTo(106,72);g.stroke()}show()}
+ else{g.strokeStyle='#f3f4f6';g.fillStyle='#f3f4f6';if(ME.cfg){g.beginPath();g.arc(72,56,26,0,7);g.fill();g.beginPath();g.ellipse(72,134,48,44,0,Math.PI,0);g.fill()}else{g.lineWidth=12;g.lineCap='round';g.beginPath();g.moveTo(72,38);g.lineTo(72,106);g.moveTo(38,72);g.lineTo(106,72);g.stroke()}show()}
 }
 names[ME_ID]='Свой герой';skills[ME_ID]='Свой герой';meNames();
 readyFaces.then(()=>{mePortrait();if(ME.cfg&&renderer.isWebGLRenderer&&typeof MARK3D!=='undefined')meMake(ME_ID,ME.cfg).then(()=>{if(selected===0&&!started&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}})});
@@ -2659,14 +2725,15 @@ readyFaces.then(()=>{mePortrait();if(ME.cfg&&renderer.isWebGLRenderer&&typeof MA
 const meBox=document.createElement('section');meBox.id='me';meBox.hidden=true;meBox.innerHTML=`<div class="sheet"><header><b>Свой герой</b><nav></nav></header><div class="page"></div><footer><button data-m="cancel">Отмена</button><button data-m="save" class="main">Сохранить</button></footer></div>`;document.body.append(meBox);
 const ME_FRAME='M50 14c15 0 25 13 25 32 0 21-12 38-25 38s-25-17-25-38c0-19 10-32 25-32z';
 const meToon=(o={})=>{const {k=1,x=0,turn=0,dark=0,ok=0}=o;return `<svg viewBox="0 0 100 110"><rect width="100" height="110" rx="10" fill="${dark?'#10151b':'#5d7488'}"/><g transform="translate(${50+x} 60) scale(${k})"><path d="M-46 62c4-22 22-24 46-24s42 2 46 24z" fill="${dark?'#1b2530':'#2f4f79'}"/><path d="M-10 24h20v18h-20z" fill="${dark?'#3a3029':'#d3a07e'}"/><path d="M0-40c19 0 27 14 27 34C27 18 14 34 0 34S-27 18-27-6c0-20 8-34 27-34z" fill="${dark?'#463a31':'#e9b996'}"/><path d="M-28-8c-4-28 8-40 28-40s32 12 28 40c-3-16-8-22-14-24-10 4-22 4-30 0-6 4-10 10-12 24z" fill="${dark?'#15110e':'#4b2f1e'}"/><g transform="translate(${turn*13} 0)" fill="${dark?'#15110e':'#33261e'}"><ellipse cx="${-11+turn*3}" cy="-5" rx="${turn?2.4:3.4}" ry="3.4"/><ellipse cx="${11-turn*2}" cy="-5" rx="3.4" ry="3.4"/><path d="M-1-2l${turn*5-2} 13h5" fill="none" stroke="${dark?'#2b211b':'#b98360'}" stroke-width="2.4"/><path d="M-8 21q8 5 16 0" fill="none" stroke="${dark?'#2b211b':'#a4554a'}" stroke-width="3"/></g></g>${ok?'<circle cx="86" cy="14" r="11" fill="#43c77c"/><path d="M80 14l4 5 8-9" fill="none" stroke="#fff" stroke-width="3.4"/>':'<circle cx="86" cy="14" r="11" fill="#e2574c"/><path d="M81 9l10 10M91 9l-10 10" stroke="#fff" stroke-width="3.4"/>'}</svg>`};
-const meCam=document.createElement('section');meCam.id='meCam';meCam.hidden=true;meCam.innerHTML=`<video playsinline muted autoplay></video><canvas class="hand"></canvas><svg class="mask" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><path fill="#071218b8" fill-rule="evenodd" d="M-300-100h700v300h-700z${ME_FRAME}"/><path class="ring" fill="none" stroke="#ffc275" stroke-width="1" d="${ME_FRAME}"/><g class="marks" stroke="#ffc275" stroke-width=".6" stroke-dasharray="2 1.4" fill="none"><path d="M29 46h42M38 69h24"/><circle cx="39" cy="46" r="3.4"/><circle cx="61" cy="46" r="3.4"/></g></svg>
+const meCam=document.createElement('section');meCam.id='meCam';meCam.hidden=true;meCam.innerHTML=`<video playsinline muted autoplay></video><canvas class="hand"></canvas><svg class="mask" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><path fill="#071218b8" fill-rule="evenodd" d="M-300-100h700v300h-700z${ME_FRAME}"/><path class="ring" fill="none" stroke="#f3f4f6" stroke-width="1" d="${ME_FRAME}"/><g class="marks" stroke="#f3f4f6" stroke-width=".6" stroke-dasharray="2 1.4" fill="none"><path d="M29 46h42M38 69h24"/><circle cx="39" cy="46" r="3.4"/><circle cx="61" cy="46" r="3.4"/></g></svg>
 <div class="guide"><b>Как снять лицо</b><div class="how"><figure class="big">${meToon({ok:1})}<figcaption>Прямо, лицо крупно, светло</figcaption></figure><figure>${meToon({turn:1})}<figcaption>Не боком</figcaption></figure><figure>${meToon({k:.42})}<figcaption>Не издалека</figcaption></figure><figure>${meToon({dark:1})}<figcaption>Не в темноте</figcaption></figure></div><div class="why"></div></div>
-<p></p><div class="row"><button data-c="close">Закрыть</button><button data-c="cam" class="main">📷 Включить камеру</button><button data-c="shot" class="main">Снять</button><button data-c="phone">Снять обычной камерой</button><button data-c="file">🖼 Выбрать фото</button><button data-c="smaller" aria-label="Меньше">−</button><button data-c="bigger" aria-label="Больше">+</button><button data-c="left" aria-label="Повернуть влево">⟲</button><button data-c="right" aria-label="Повернуть вправо">⟳</button><button data-c="done" class="main">Готово</button></div><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="user" hidden>`;document.body.append(meCam);
+<p></p><div class="row"><button data-c="close">Закрыть</button><button data-c="cam" class="main">Включить камеру</button><button data-c="shot" class="main">Снять</button><button data-c="phone">Снять обычной камерой</button><button data-c="file">Выбрать фото</button><button data-c="smaller" aria-label="Меньше">−</button><button data-c="bigger" aria-label="Больше">+</button><button data-c="left" >Влево</button><button data-c="right" >Вправо</button><button data-c="done" class="main">Готово</button></div><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="user" hidden>`;document.body.append(meCam);
 // what the sheet shows: guide (how to), live (camera), wait (looking for the face), hand (the player fits the photo himself)
 const meSheet=(k,help='')=>{meCam.hidden=false;meCam.dataset.step=k;meCam.querySelector('.why').innerHTML=help;if(k==='guide')meSay('')};
-const ME_TABS={'Лицо':[['cam'],['like','Точность формы',0],['fw','Ширина лица'],['jaw','Подбородок'],['cheek','Щёки'],['nose','Нос'],['skin','Тон кожи']],
- 'Волосы':[['pick','base',ME_HAIR,'Причёска'],['color','hair','Цвет волос',['','#17130f','#3a2618','#6b4526','#a5743c','#d9b46a','#8f3a1c','#8d8d8d','#e9e6df','#3f62b8','#b0447c']]],
- 'Тело':[['tall','Рост'],['fat','Полнота'],['arms','Мышцы'],['shoulders','Плечи'],['belly','Живот',0],['legs','Ноги'],['head','Размер головы']],
+const ME_BUILD={'Худощавое':{fat:-.6,arms:-.5,shoulders:-.35,belly:0,legs:-.3},'Обычное':{fat:0,arms:0,shoulders:0,belly:0,legs:0},'Спортивное':{fat:-.15,arms:.7,shoulders:.6,belly:0,legs:.35},'Крепкое':{fat:.35,arms:.55,shoulders:.6,belly:.2,legs:.4},'Полное':{fat:.85,arms:.2,shoulders:.2,belly:.7,legs:.5}};
+const ME_TABS={'Лицо':[['sex'],['cam'],['like','Точность формы',0],['fw','Ширина лица'],['jaw','Подбородок'],['cheek','Щёки'],['nose','Нос'],['skin','Тон кожи']],
+ 'Волосы':[['pick','wig',ME_WIG,'Длина и причёска'],['pick','base',ME_HAIR,'Короткая стрижка'],['color','hair','Цвет волос',['','#17130f','#3a2618','#6b4526','#a5743c','#d9b46a','#8f3a1c','#8d8d8d','#e9e6df','#3f62b8','#b0447c']]],
+ 'Тело':[['build'],['tall','Рост'],['fat','Полнота'],['arms','Мышцы'],['shoulders','Плечи'],['belly','Живот',0],['legs','Ноги'],['head','Размер головы']],
  'Одежда':[['pick','top',ME_TOP,'Верх'],['pick','pat',ME_PAT,'Рисунок'],['color','topA','Цвет верха',['#23406b','#8f1f2b','#1c1f24','#e9e4d6','#3f6a45','#c98a2b','#6b4a86','#5f7f94','#d86a4a']],['color','topB','Второй цвет',['#e9e4d6','#1c1f24','#8f1f2b','#c98a2b','#23406b','#3f6a45','#8d9296']],['color','pants','Брюки',['#2a2f38','#3f5675','#1a1b1e','#6d6247','#8a8d90','#4a3428']],['color','shoes','Обувь',['#e9e7e2','#6a6d72','#c2473a','#5d7fb0','#8c6a48']]],
  'Приём':[['sup']]};
 let meDraft=null,meWas=null,meTab='Лицо',meTimer=0,meBusy=false,meMore=false;
@@ -2674,9 +2741,12 @@ async function meRefresh(){if(meBusy){meMore=true;return}meBusy=true;do{meMore=f
 const meTouch=()=>{clearTimeout(meTimer);meTimer=setTimeout(meRefresh,PHONE?90:40)};
 function mePage(){
  const nav=meBox.querySelector('nav'),page=meBox.querySelector('.page');nav.replaceChildren(...Object.keys(ME_TABS).map(k=>{const b=document.createElement('button');b.textContent=k;b.className=k===meTab?'on':'';b.onclick=()=>{meTab=k;closeView=k==='Лицо'||k==='Волосы';$('detail').textContent=closeView?'В полный рост':'Крупный план';haptic?.('tap');mePage()};return b}));
- page.replaceChildren(...ME_TABS[meTab].filter(r=>!(r[0]==='like'&&!meDraft.face)&&!(r[1]==='topB'&&!meDraft.pat)).map(r=>{const box=document.createElement('div');box.className='item';
+ page.replaceChildren(...ME_TABS[meTab].filter(r=>!(r[0]==='like'&&!meDraft.face)&&!(r[1]==='topB'&&!meDraft.pat)&&!(r[1]==='base'&&meDraft.wig&&meDraft.wig<5)).map(r=>{const box=document.createElement('div');box.className='item';
   const label=t=>{const l=document.createElement('label');l.textContent=t;box.append(l)};
-  if(r[0]==='cam'){box.className='item cam';const b=document.createElement('button');b.className='main';b.textContent=meDraft.face?'📷 Другое лицо':'📷 Добавить моё лицо';b.onclick=()=>meSheet('guide');box.append(b);
+  const chips=(title,list,is,set)=>{if(title)label(title);const row=document.createElement('div');row.className='chips';for(const t of list){const b=document.createElement('button');b.textContent=t;b.className=is(t)?'on':'';b.onclick=()=>{set(t);haptic?.('tap');meTouch();mePage()};row.append(b)}box.append(row);return box};
+  if(r[0]==='sex')return chips('',['Парень','Девушка'],t=>(t==='Девушка')===!!meDraft.sex,t=>{const w=t==='Девушка'?1:0;if(w===meDraft.sex)return;meDraft.sex=w;meDraft.wig=w?1:0;meDraft.base=4;meDraft.tall=w?-.35:0;if(w&&!meDraft.hair)meDraft.hair='#3a2618'});
+  if(r[0]==='build')return chips('Телосложение',Object.keys(ME_BUILD),t=>Object.entries(ME_BUILD[t]).every(([k,v])=>Math.abs(meDraft[k]-v)<.04),t=>Object.assign(meDraft,ME_BUILD[t]));
+  if(r[0]==='cam'){box.className='item cam';const b=document.createElement('button');b.className='main';b.textContent=meDraft.face?'Другое лицо':'Добавить моё лицо';b.onclick=()=>meSheet('guide');box.append(b);
    if(meDraft.face){const x=document.createElement('button');x.textContent='Убрать лицо';x.onclick=()=>{meDraft.face=meDraft.pts=null;meTouch();mePage()};box.append(x);const s=document.createElement('label');s.className='check';s.innerHTML='<input type="checkbox"> Друзья в сетевой игре видят моё лицо';s.firstChild.checked=meDraft.share===true;s.firstChild.onchange=e=>meDraft.share=e.target.checked;box.append(s)}
    const p=document.createElement('small');p.textContent='Фото обрабатывается на твоём устройстве и хранится только здесь.';box.append(p);return box}
   if(r[0]==='pick'){label(r[3]);const row=document.createElement('div');row.className='chips';r[2].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.className=meDraft[r[1]]===i?'on':'';b.onclick=()=>{meDraft[r[1]]=i;meTouch();mePage()};row.append(b)});box.append(row);return box}
@@ -2713,7 +2783,7 @@ function meTake(src,w,h,P){   // an upright piece of the photo around the face, 
  const q=meLook(P,w,h),H=q.px*1.75,W=H*.8,c=document.createElement('canvas');c.width=512;c.height=640;const g=c.getContext('2d');g.fillStyle='#8a7466';g.fillRect(0,0,512,640);g.translate(256,320);g.scale(512/W,640/H);g.rotate(-q.roll);g.translate(-q.cx,-q.cy);g.imageSmoothingQuality='high';g.drawImage(src,0,0,w,h);
  const co=Math.cos(-q.roll),s=Math.sin(-q.roll),pts=new Uint16Array(936);for(let i=0;i<468;i++){const x=P[i].x*w-q.cx,y=P[i].y*h-q.cy;pts[i*2]=Math.max(0,Math.min(65535,((x*co-y*s)/W+.5)*65535));pts[i*2+1]=Math.max(0,Math.min(65535,((x*s+y*co)/H+.5)*65535))}
  let url='';for(const k of [.88,.8,.7,.55]){url=c.toDataURL('image/jpeg',k);if(url.length<90000)break}
- meDraft.face=url;meDraft.pts=meTo64(pts);if(meDraft.like===0)meDraft.like=.8;meStop();meTab='Лицо';mePage();meTouch();haptic('good');
+ meDraft.face=url;meDraft.pts=meTo64(pts);{const d=c.getContext('2d').getImageData(0,0,512,640).data,U=Float32Array.from(pts,v=>v/65535);meDraft.hair=meHairTone(d,512,640,U,meTone(d,512,640,U))||meDraft.hair}if(meDraft.like===0)meDraft.like=.8;meStop();meTab='Лицо';mePage();meTouch();haptic('good');
 }
 // The finder looks for a face that fills a good part of the picture, so a small one is searched for piece by piece.
 async function meSeek(c,find){
@@ -3089,12 +3159,12 @@ function netEyes(now,roam){
  if(near&&!NET.show)NET.show={id:host.id,near,at:-1e9};
  const w=NET.show;if(w&&!w.info&&(near||w.want)&&now-w.at>2500){w.at=now;NET.bus.send(host.id,{k:'watch',on:1})}
  if(w&&!near&&!w.want){if(w.info)NET.bus.send(host.id,{k:'watch',on:0});NET.show=null}
- if(netEl.netEye.hidden||netEl.netEye.dataset.id!==host.id){netEl.netEye.dataset.id=host.id;netEl.netEye.textContent='👁 Смотреть бой: '+host.name;netEl.netEye.hidden=false}
+ if(netEl.netEye.hidden||netEl.netEye.dataset.id!==host.id){netEl.netEye.dataset.id=host.id;netEl.netEye.textContent='Смотреть бой: '+host.name;netEl.netEye.hidden=false}
 }
 netEl.netEye.onclick=()=>{const id=netEl.netEye.dataset.id;if(!NET.players.has(id)||!netHere())return;NET.show=NET.show?.id===id?NET.show:{id,at:-1e9};NET.show.want=true;if(NET.show.info)netWatch(false);else notify('Подключаюсь к бою…')};
 
 /* ---- chat: everybody in the room sees it ---- */
-{const box=document.createElement('div');box.id='say';box.hidden=true;box.innerHTML='<div id="sayLog" aria-live="polite"></div><form id="sayForm" hidden><input id="sayText" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Сообщение всем"><button class="main" aria-label="Отправить">➤</button></form><button id="sayOpen" aria-label="Чат">💬</button>';document.body.append(box);for(const id of ['say','sayLog','sayForm','sayText','sayOpen'])netEl[id]=$(id)}
+{const box=document.createElement('div');box.id='say';box.hidden=true;box.innerHTML='<div id="sayLog" aria-live="polite"></div><form id="sayForm" hidden><input id="sayText" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Сообщение всем"><button class="main" aria-label="Отправить"></button></form><button id="sayOpen" aria-label="Чат"></button>';document.body.append(box);for(const id of ['say','sayLog','sayForm','sayText','sayOpen'])netEl[id]=$(id)}
 const SAY_KEEP=40;let sayLast=0,sayHide=0;
 const sayTidy=t=>netTidy(String(t??'').replace(/\s+/g,' '),140);
 function sayLine(name,text,mine){
@@ -3134,7 +3204,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&NET.on&&!choosing&
   mech.KINDS.forEach(k=>{const b=document.createElement('button');b.innerHTML=art(k);const n=document.createElement('b');n.textContent=k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title;b.append(n);b.onclick=()=>{if(mech.call(k,paint)){close();notify('«'+n.textContent+'» подана')}};box.querySelector('.list').append(b)});
   box.querySelector('[data-x]').onclick=close};
  const close=()=>{box.hidden=true;renderer.domElement.focus()},open=()=>{if(!started||duel||choosing||!$('choose').hidden||!$('intro').hidden)return;if(!box.hidden){close();return}keys.clear();show();box.hidden=false};
- box.onclick=e=>{if(e.target===box)close()};$('garageOpen').onclick=open;NET.garage=open;if(PHONE){const b=$('garageOpen');document.body.append(b);setInterval(()=>{const h=!(started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden);if(b.hidden!==h)b.hidden=h},300)}
+ box.onclick=e=>{if(e.target===box)close()};$('garageOpen').onclick=open;NET.garage=open;
  addEventListener('keydown',e=>{if(e.code==='KeyB'&&!e.repeat&&!/INPUT/.test(e.target.tagName)){open()}else if(e.code==='Escape'&&!box.hidden)close()});}
 
 /* ---- every frame, and the buttons ---- */
@@ -3150,16 +3220,16 @@ function netFrame(dt){
  if(NET.asked&&now>NET.asked.until){NET.asked=null;notify('Нет ответа')}
  const roam=started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden;
  let close=null,best=3.4;if(roam&&!mech.driving&&!NET.ask)for(const p of NET.players.values())if(!p.busy&&!p.away&&p.buf.length&&p.buf.at(-1).length<9){const q=Math.hypot(p.buf.at(-1)[1]-player.x,p.buf.at(-1)[2]-player.z);if(q<best){best=q;close=p}}
- NET.close=close?.id;const label=close?(NET.asked?.id===close.id?'Жду ответа…':'⚔ Вызвать: '+close.name+(PHONE?'':' · G')):'';
+ NET.close=close?.id;const label=close?(NET.asked?.id===close.id?'Жду ответа…':'Вызвать на бой: '+close.name+(PHONE?'':' · G')):'';
  if(netEl.netFight.hidden===!!close)netEl.netFight.hidden=!close;if(close&&netEl.netFight.textContent!==label)netEl.netFight.textContent=label;
  netEyes(now,roam);if(netEl.netCount.hidden===roam)netEl.netCount.hidden=!roam;
 }
 netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
 function netPanel(){
- netEl.netCount.textContent='👥 '+(NET.players.size+1);
+ netEl.netCount.textContent=NET.players.size+1;
  netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната «'+NET.room+'». '+(NET.players.size?'Подойди к другу или вызови его отсюда.':'Пока ты один. Отправь друзьям ссылку.');
- netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;if(p.who){const i=document.createElement('i');i.textContent=(p.who.f+' '+p.who.l).trim()+(p.who.mark||'');b.append(i)}s.textContent=names[p.hero]+(p.away?' · отошёл':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.textContent='Вызвать на бой';go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);row.append(b,s,go);return row}));
+ netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;if(p.who){const i=document.createElement('i');i.textContent=(p.who.f+' '+p.who.l).trim()+(p.who.mark||'');b.append(i)}s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.textContent='Вызвать на бой';go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);row.append(b,s,go);return row}));
  netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Комната: '+NET.room;
 }
 netEl.netCount.onclick=()=>{netPanel();netEl.netPanel.hidden=false;document.body.classList.add('netpanel')};
@@ -3176,36 +3246,51 @@ NET.spin=v=>{spin=v};NET.draft=o=>{Object.assign(meDraft,o);mePage();meTouch()};
 // me: l surname, f first name, n nickname (over the head and in the chat), h name of the own hero.
 // A player is recognised by the number his browser got from the server (the first part of his id, checked by the server).
 const REG={me:null,known:{}};window.REG=REG;
-const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy(s,n).replace(/\s+/g,' ');const r={l:w(o.l,24),f:w(o.f,20),n:w(o.n,14),h:w(o.h,14)};return r.f&&r.n?r:null};
+const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy(s,n).replace(/\s+/g,' ');const r={l:w(o.l,24),f:w(o.f,20),n:w(o.n,14),h:w(o.h,14)};if(o.g===1)r.g=1;return r.n?r:null};
 try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.known=JSON.parse(localStorage.getItem('bratva-known')||'{}')||{}}catch{}
 if(REG.me)NET.name=REG.me.n;meNames();
-const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form autocomplete="on" novalidate><header><b></b><small>Один раз. Дальше игра тебя помнит.</small></header>
-<label><span>Имя</span><input name="f" maxlength="20" autocomplete="given-name" placeholder="Николай"></label><label><span>Фамилия</span><input name="l" maxlength="24" autocomplete="family-name" placeholder="Петров"></label>
-<label><span>Никнейм</span><input name="n" maxlength="14" autocomplete="nickname" placeholder="Виден над головой"></label><label><span>Имя персонажа</span><input name="h" maxlength="14" autocomplete="off" placeholder="Как зовут твоего героя"></label>
-<p class="tip">Имя и фамилию увидят игроки в твоей комнате, чтобы узнать тебя.</p><p class="bad" role="alert"></p><footer><button type="button" data-r="close">Закрыть</button><button class="main">Сохранить и играть</button></footer></form>`;document.body.append(regBox);
-let regThen=null;window.regOpen=(...a)=>regOpen(...a);
-function regOpen(then=null){regThen=then;const f=regBox.querySelector('form'),o=REG.me||{n:NET.name};for(const k of ['f','l','n','h'])f[k].value=o[k]||'';
- regBox.querySelector('header b').textContent=REG.me?'Мой профиль':'Знакомство';regBox.querySelector('header small').hidden=!!REG.me;regBox.querySelector('footer .main').textContent=REG.me?'Сохранить':'Сохранить и играть';regBox.querySelector('[data-r=close]').hidden=!REG.me;regBox.querySelector('.bad').textContent='';keys.clear();regBox.hidden=false;if(!PHONE)f.f.focus()}
-regBox.querySelector('form').onsubmit=e=>{e.preventDefault();const f=e.target,miss=[['f','имя'],['l','фамилию'],['n','никнейм']].find(([k])=>!netTidy(f[k].value,24));if(miss){regBox.querySelector('.bad').textContent='Напиши '+miss[1];f[miss[0]].focus();return}
- REG.me=regClean({l:f.l.value,f:f.f.value,n:f.n.value,h:f.h.value||f.n.value});NET.name=REG.me.n;let kept=true;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));localStorage.setItem('bratva-name',NET.name)}catch{kept=false}navigator.storage?.persist?.().catch(()=>{});
- document.activeElement?.blur();regBox.hidden=true;meNames();mePortrait();if(!choosing&&started)mechCard();if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
- notify(kept?'Привет, '+REG.me.f+'!':'Браузер не разрешил сохранить профиль');const go=regThen;regThen=null;go?.()};
-regBox.onclick=e=>{if(e.target.dataset?.r==='close')regBox.hidden=true};for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me)regBox.hidden=true});
+const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header>
+<label><span>Никнейм</span><input name="n" maxlength="14" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Например, Kolya"></label><p class="bad" role="alert"></p>
+<footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer>
+<div class="or"><button type="button" data-r="google"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.600v5.500h7.100c4.200-3.800 6.600-9.500 6.600-16.100z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.600-5.400l-7.100-5.500c-2 1.300-4.500 2.100-7.500 2.100-5.700 0-10.600-3.900-12.300-9.100H4.300v5.700C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.700 28.100c-.4-1.300-.7-2.700-.7-4.100s.2-2.800.7-4.100v-5.700H4.300C2.800 17.200 2 20.500 2 24s.8 6.800 2.300 9.800z"/><path fill="#EA4335" d="M24 10.800c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C35 4.200 30 2 24 2 15.400 2 8 6.900 4.300 14.200l7.400 5.700c1.700-5.200 6.600-9.100 12.300-9.100z"/></svg><span>Войти через Google</span></button><p class="tip"></p></div></form>`;document.body.append(regBox);
+let regThen=null,regFireOn=null;window.regOpen=(...a)=>regOpen(...a);
+const regForm=regBox.querySelector('form'),regBad=t=>regBox.querySelector('.bad').textContent=t,regCanGoogle=!/BratvaApp/.test(navigator.userAgent)&&location.protocol.startsWith('http')&&!NET_CONFIG.test;
+// the login window may only be opened straight from the press, so its scripts are fetched beforehand
+const regFire=()=>regFireOn??=(async()=>{if(!window.firebase?.database)for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js'])await netScript((window.NET_LIB||'')+f);netApp??=firebase.initializeApp(NET_CONFIG,'bratva');return netApp})().catch(e=>{regFireOn=null;throw e});
+function regShow(){const g=REG.me?.g;regBox.querySelector('header b').textContent=REG.me?'Мой профиль':'Как тебя звать?';regForm.querySelector('.main').textContent=REG.me?'Сохранить':'Играть';regBox.querySelector('[data-r=close]').hidden=!REG.me;
+ regBox.querySelector('.or').hidden=!regCanGoogle;regBox.querySelector('[data-r=google]').hidden=!!g;regBox.querySelector('.tip').textContent=g?'Вход через Google: '+(REG.me.f+' '+REG.me.l).trim():'Друзья увидят твоё имя из Google и узнают, что это ты.'}
+function regOpen(then=null){regThen=then;regForm.n.value=REG.me?.n||NET.name||'';regShow();regBad('');keys.clear();regBox.hidden=false;if(regCanGoogle)regFire().catch(()=>{});if(!PHONE)regForm.n.focus()}
+function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));localStorage.setItem('bratva-name',NET.name);return true}catch{return false}}
+regForm.onsubmit=e=>{e.preventDefault();const n=netTidy(regForm.n.value,14);if(n.length<2){regBad('Напиши никнейм, хотя бы две буквы');regForm.n.focus();return}
+ const kept=regKeep({...REG.me,n,h:n});navigator.storage?.persist?.().catch(()=>{});document.activeElement?.blur();regBox.hidden=true;meNames();mePortrait();if(!choosing&&started)mechCard();
+ if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
+ if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();const go=regThen;regThen=null;go?.()};
+async function regGoogle(){const b=regBox.querySelector('[data-r=google]');regBad('');b.disabled=true;
+ try{const app=netApp||await regFire(),p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const u=(await app.auth().signInWithPopup(p)).user,w=(u.displayName||'').trim().split(/\s+/);
+  const saved=await regCloudGet(u.uid),n=regForm.n.value.trim()||saved?.id?.n||w[0]||'Игрок';regKeep({...saved?.id,n,h:n,f:w[0]||'',l:w.slice(1).join(' '),g:1});
+  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
+  regForm.n.value=REG.me.n;regShow();if(NET.on){netStop();netStart()}}
+ catch(e){const c=e?.code||'';if(!/popup-closed|cancelled-popup/.test(c))regBad(/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google пока не включён. Играй с никнеймом.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':'Не получилось войти. Проверь интернет и нажми ещё раз.')}
+ b.disabled=false}
+// the profile in the account: works when the database allows it, otherwise everything stays on the device
+async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
+function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg})).catch(()=>{})}
+regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle()};for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me)regBox.hidden=true});
 function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:REG.me})},250)}
-function regGot(p,v){const r=regClean(v);if(!r)return;const uid=p.id.slice(0,p.id.lastIndexOf('_')),full=(r.f+' '+r.l).toLowerCase(),old=REG.known[uid],twin=Object.entries(REG.known).some(([u,w])=>u!==uid&&w===full);
- r.mark=old===full?' ✓':twin?' · новое устройство':'';if(old!==full){delete REG.known[uid];REG.known[uid]=full;const all=Object.keys(REG.known);for(const u of all.slice(0,Math.max(0,all.length-80)))delete REG.known[u];try{localStorage.setItem('bratva-known',JSON.stringify(REG.known))}catch{}}
- const first=!p.who;p.who=r;if(p.own)names[p.own]=r.h||p.name;if(first)notify(p.name+' — это '+(r.f+' '+r.l).trim());netPanel()}
+function regGot(p,v){const r=regClean(v);if(!r)return;const uid=p.id.slice(0,p.id.lastIndexOf('_')),full=r.g?(r.f+' '+r.l).trim().toLowerCase():'',old=REG.known[uid],twin=Object.entries(REG.known).some(([u,w])=>u!==uid&&w===full);
+ r.mark=!full?'':old===full?'':twin?' · новое устройство':'';if(full&&old!==full){delete REG.known[uid];REG.known[uid]=full;const all=Object.keys(REG.known);for(const u of all.slice(0,Math.max(0,all.length-80)))delete REG.known[u];try{localStorage.setItem('bratva-known',JSON.stringify(REG.known))}catch{}}
+ const first=!p.who;p.who=r;if(p.own)names[p.own]=r.h||p.name;if(first&&r.f)notify(p.name+' — это '+(r.f+' '+r.l).trim());netPanel()}
 if(!REG.me)regOpen();
 {const b=document.createElement('button');b.id='regBtn';b.textContent='Мой профиль';b.onclick=()=>regOpen();$('netBtn').after(b)}
 
 /* ---------- settings on a computer (the phone has its own, phone.js): key O or the gear, also at the wheel ---------- */
 if(!PHONE){
- const gear=document.createElement('button');gear.id='padGear';gear.textContent='⚙ Настройки';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
+ const gear=document.createElement('button');gear.id='padGear';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
  const box=document.createElement('div');box.id='padPanel';box.hidden=true;document.body.append(box);let tab='game';
  const seg=(n,t,l)=>`<div class="row"><span>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
  const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
- <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
+ <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}</section>
  <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
@@ -3226,6 +3311,29 @@ if(!PHONE){
 /* ---------- opened inside another app: a way out to the browser ---------- */
 {const alone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches,own=new URLSearchParams(location.search).has('app')||/BratvaApp/.test(navigator.userAgent),guest=document.referrer.startsWith('android-app://')||alone&&!own&&!document.fullscreenElement;
  if(guest&&/Android/.test(navigator.userAgent)&&!own){const a=document.createElement('a');a.id='outBtn';a.textContent='Открыть в Chrome';a.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';$('netBtn').after(a)}}
+/* ---------- the look of the game: own icons, one row of buttons, version ---------- */
+const UI_VERSION=31;
+{const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
+ const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
+  car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
+  chat:L('M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z|M8 9.500h8M8 12.800h5'),
+  people:L('M3 20c0-3.600 2.600-5.800 6-5.800s6 2.200 6 5.800|M16 14.500c2.900.2 5 2.200 5 5.300M15.500 4.300a3.600 3.600 0 0 1 0 6.900',"<circle cx='9' cy='8' r='3.6'/>"),
+  sound:L('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z|M15.500 9a4.200 4.200 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400'),mute:L('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z|M16 9.500l5 5M21 9.500l-5 5'),
+  map:L('M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z|M9 4v13M15 7v13'),door:L('M13 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5|M4 12h10M10.500 8.500L14 12l-3.500 3.500'),
+  wheel:L('M4 11.500c5-2.600 11-2.600 16 0M10.500 14.500L8 19.500M13.500 14.500L16 19.500',"<circle cx='12' cy='12' r='8.700'/><circle cx='12' cy='13' r='1.8'/>"),
+  drift:L('M5 20c0-6 3-6.500 6-9s3-5 3-7|M10 20c0-5 3-6 5.500-8.500S19 7 19 4'),eye:L('M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z',"<circle cx='12' cy='12' r='3'/>"),
+  up:L('M12 19V6M6.500 11L12 5.500 17.500 11|M5 20.500h14'),send:L('M4 12L20 4l-5 16-3.500-6.500z|M11.500 13.500L20 4')};
+ const css=(sel,k)=>`${sel}{--i:url("data:image/svg+xml,${encodeURIComponent(I[k]).replace(/'/g,'%27')}")}`,st=document.createElement('style');
+ st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send']].map(a=>css(...a)).join('\n')+'\n#sayForm button::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
+ const dock=document.createElement('nav');dock.id='dock';document.body.append(dock);const hero=document.createElement('button');hero.id='heroChip';hero.title='Сменить героя · Tab';hero.setAttribute('aria-label','Сменить героя');hero.onclick=()=>document.querySelector('.char').click();dock.append(hero);
+ for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['sayOpen','Чат','T'],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
+ for(const [id,name,key] of [['mechCar','Сесть в машину или выйти','F'],['mechDrift','Дрифт','C'],['inspect','Осмотреть','E'],['atlas','Посмотреть с высоты','']]){const b=$(id);b.title=name;b.setAttribute('aria-label',name);if(key)b.dataset.key=key}
+ document.querySelector('.mini').append($('place'));
+ let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';hero.after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
+ const v=document.createElement('div');v.id='version';v.textContent='Версия '+UI_VERSION;document.body.append(v);
+ // an old copy from the browser's memory replaces itself with the new one, once and only before the game starts
+ if(location.protocol.startsWith('http')&&!/BratvaApp/.test(navigator.userAgent))fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{let was=0;try{was=+sessionStorage.getItem('bratva-new')||0}catch{}if(!o||!(o.v>UI_VERSION)||started||was===o.v)return;try{sessionStorage.setItem('bratva-new',o.v)}catch{return}const q=new URLSearchParams(location.search);q.set('v',o.v);location.replace(location.pathname+'?'+q)}).catch(()=>{});
+}
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
 const studio=new T.Scene(),eye=new T.PerspectiveCamera(33,1,.04,25);
@@ -3239,7 +3347,7 @@ for(const [x,y,z,c,v] of [[4,5,4,0xffecd5,1.62],[-3,3,-4,0xc2dfff,1.8],[-4,1,4,0
 }
 const floorShade=shadow.clone();floorShade.scale.set(1.29,1.15,1);floorShade.position.set(0,.069,0);studio.add(floorShade);
 function showCandidate(id){
- candidate=(id+HEROES)%HEROES;if(candidate===ME_ID&&!ME.cfg){candidate=selected;meOpen();return}spin=0;$('makeMe').textContent=ME.cfg?'✎ Свой герой':'+ Свой герой';dress(body,skins,candidate);
+ candidate=(id+HEROES)%HEROES;if(candidate===ME_ID&&!ME.cfg){candidate=selected;meOpen();return}spin=0;$('makeMe').textContent=ME.cfg?'Свой герой':'+ Свой герой';dress(body,skins,candidate);
  $('who').textContent=names[candidate];$('slot').textContent='0'+(candidate+1)+' / 0'+HEROES;
  $('disc').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===candidate));
 }

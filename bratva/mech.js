@@ -3,7 +3,7 @@
 // Every placement value that depends on the campus layout.
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
- cars:{white:{x:-11.7,z:35,h:-Math.PI/2},dark:{x:11.7,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2}},
+ cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2}},
  bounds:[-1900,1000,-1500,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
@@ -45,7 +45,7 @@ function engineStart(){
  o1.start();o2.start();whine.start();skid.start();engine={out,filter,o1,o2,whine,wg,skid,sg};
 }
 function engineStop(){if(!engine)return;for(const k of ['o1','o2','whine','skid'])engine[k].stop();for(const k of ['out','wg','sg'])engine[k].disconnect();engine=null;}
-function setEngine(on){phoneCfg.engine=on?1:0;phoneSave();const b=$('engineBtn');b.textContent=(on?'🔊':'🔇')+(PHONE?'':' Мотор · X');b.classList.toggle('off',!on);if(engine&&!on)for(const k of ['out','wg','sg'])engine[k].gain.setTargetAtTime(0,audio.currentTime,.05)}
+function setEngine(on){phoneCfg.engine=on?1:0;phoneSave();const b=$('engineBtn');b.classList.toggle('off',!on);if(engine&&!on)for(const k of ['out','wg','sg'])engine[k].gain.setTargetAtTime(0,audio.currentTime,.05)}
 let revs=0;
 function engineTune(speed,throttle,slide,hybrid){
  if(!engine||phoneCfg.engine===0)return;
@@ -300,7 +300,8 @@ const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(CARS.full(k,PHONE),C
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:5.4,vmax:27.8,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:5.3},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:5.2,vmax:26.4,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:4.2,vmax:23.6,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:4.3,vmax:23.6,brake:12,yaw:5.5,roll:.013}});
-const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','white','dark'];
+const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus'];
+Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
 const CALLED=/^(blue|yellow|sedan|wagon|jeep|van|bus):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
@@ -423,7 +424,7 @@ function drive(dt){
 
 // ---------- Drift mode, tyre marks, smoke ----------
 let drift=false,points=0,calm=0;
-function setDrift(on){drift=on;$('mechDrift').classList.toggle('on',on);$('mechDrift').textContent=(on?'Дрифт включён':'Дрифт')+(PHONE?'':' · C');haptic('pick');if(!on)points=0}
+function setDrift(on){drift=on;$('mechDrift').classList.toggle('on',on);haptic('pick');if(!on)points=0}
 setEngine(phoneCfg.engine!==0);$('engineBtn').onclick=()=>{setEngine(phoneCfg.engine===0);haptic('tap');c.focus()};addEventListener('keydown',e=>{if(e.code==='KeyX'&&!e.repeat&&aboard()&&c.active()){e.preventDefault();$('engineBtn').click()}});
 $('mechDrift').onclick=()=>{setDrift(!drift);c.focus()};
 addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&driving&&c.active()){e.preventDefault();setDrift(!drift)}});
@@ -504,7 +505,7 @@ function toggle(){
  }else{
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
   car=next;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
-  notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'зелёная кнопка — газ, красная — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
+  notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'стрелка вверх — газ, вниз — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
  }
 }
 button.onclick=()=>{toggle();c.focus()};
@@ -685,12 +686,12 @@ function update(dt){
  puffStep(dt);
  if(riding){
   const o=riding.car;if(o.taken!==riding.id){if((riding.lost+=dt)>1.3)rideStop('Водитель вышел из машины')}else riding.lost=0;
-  if(riding){player.set(o.x,0,o.z);vel.set(0,0,0);mark.rotation.y=o.h;c.jumpReset();mechAnim={gait:0,dstride:0,crouch:0};engineTune(o.u,.35,0,o.spec.hybrid);$('mechSpeed').textContent=Math.round(Math.abs(o.u)*3.6)+' км/ч'}
+  if(riding){player.set(o.x,0,o.z);vel.set(0,0,0);mark.rotation.y=o.h;c.jumpReset();mechAnim={gait:0,dstride:0,crouch:0};engineTune(o.u,.35,0,o.spec.hybrid);$('mechSpeed').innerHTML=Math.round(Math.abs(o.u)*3.6)+'<small>км/ч</small>'}
  }
  if(driving){
   drive(dt);player.set(car.x,0,car.z);vel.set(0,0,0);mark.rotation.y=car.h;c.jumpReset();
   mechAnim={gait:0,dstride:0,crouch:0};
-  $('mechSpeed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6)+' км/ч'+(points>40?'  ·  '+Math.round(points):'');
+  $('mechSpeed').innerHTML=Math.round(Math.hypot(car.vx,car.vz)*3.6)+'<small>км/ч</small>'+(points>40?'<em>Занос '+Math.round(points)+'</em>':'');
  }
 }
 // Sitting posture with the hands on the wheel.
