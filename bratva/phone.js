@@ -1,0 +1,209 @@
+// Phone support: own touch controls the player can arrange, forced landscape, settings,
+// adaptive resolution, full screen, lost graphics context.
+// Loaded before game.js; game.js calls phoneInit(context) once and phoneFrame(now) every frame.
+const PHONE=matchMedia('(pointer:coarse)').matches;
+const phoneStick={x:0,y:0,on:false};
+let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
+const phoneView={w:innerWidth,h:innerHeight,turned:false};
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:true,pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}return d})();
+const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify(phoneCfg))}catch{}};
+let phoneFit=()=>{};
+if(PHONE){
+ // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
+ // by 90 degrees, so it also works on phones that cannot lock the orientation. Units and media queries follow it.
+ for(const s of document.querySelectorAll('style'))s.textContent=s.textContent.replace(/(\d*\.?\d+)d?v([wh])\b/g,(_,n,a)=>`calc(var(--v${a})*${n})`);
+ const media=[];for(const sheet of document.styleSheets){let rules=[];try{rules=sheet.cssRules}catch{}for(const r of rules)if(r.media)media.push([r,r.media.mediaText])}
+ const test=(q,w,h)=>q.split(',').some(part=>(part.match(/\([^)]*\)/g)||[]).every(c=>{
+  const [k,v]=c.slice(1,-1).split(':').map(s=>s.trim()),n=v?.includes('/')?v.split('/').reduce((a,b)=>a/b):parseFloat(v);
+  return k==='max-width'?w<=n:k==='min-width'?w>=n:k==='max-height'?h<=n:k==='min-height'?h>=n:k==='max-aspect-ratio'?w/h<=n:k==='pointer'?v==='coarse':true}));
+ let key='';
+ phoneFit=()=>{
+  const rw=innerWidth,rh=innerHeight,turned=phoneCfg.view==='land'&&rh>rw,w=turned?rh:rw,h=turned?rw:rh,now=w+'x'+h+turned;if(now===key)return;key=now;
+  Object.assign(phoneView,{w,h,turned});
+  const root=document.documentElement.style,b=document.body.style;root.setProperty('--vw',w/100+'px');root.setProperty('--vh',h/100+'px');
+  b.position='absolute';b.left=b.top='0';b.width=w+'px';b.height=h+'px';b.transformOrigin='0 0';b.transform=turned?`translateX(${rw}px) rotate(90deg)`:'none';
+  document.body.classList.toggle('upright',h>w);
+  for(const [r,q] of media)r.media.mediaText=test(q,w,h)?'all':'not all';
+  phoneView.changed?.();
+ };
+ phoneFit();for(const n of ['resize','orientationchange'])addEventListener(n,()=>{phoneFit();setTimeout(phoneFit,250)});
+ // Pointer positions in the coordinates of the turned page.
+ for(const n of ['pointerdown','pointermove','pointerup','pointercancel'])addEventListener(n,e=>{if(!phoneView.turned)return;
+  const x=e.clientY,y=innerWidth-e.clientX;Object.defineProperty(e,'clientX',{value:x});Object.defineProperty(e,'clientY',{value:y})},{capture:true});
+}
+function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
+ const $=id=>document.getElementById(id);
+ // Resolution follows the real frame rate, on computers too.
+ let pace=()=>{};
+ if(renderer.isWebGLRenderer){
+  const top=Math.min(devicePixelRatio,PHONE?1.6:1.55),low=Math.min(top,PHONE?.75:.8);
+  let ratio=top,last=0,sum=0,count=0,good=0,cap=top;
+  pace=now=>{
+   const ms=now-last;last=now;if(ms<=0||ms>250||document.hidden||phonePaused){sum=count=0;return}
+   sum+=ms;if(++count<45)return;
+   const mean=sum/count;sum=count=0;
+   if(mean>29&&ratio>low){cap=ratio;ratio=Math.max(low,ratio*(mean>45?.72:.86));good=0}
+   else if(mean<19&&ratio<top){if(++good<8)return;good=0;const next=Math.min(top,ratio*1.12);if(next>=cap)return;ratio=next}
+   else return;
+   renderer.setPixelRatio(ratio);resize();
+  };
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('phoneLost').hidden=false});
+ }
+ phoneFrame=pace;
+ $('phoneReload').onclick=()=>location.reload();
+ new ResizeObserver(()=>{resize();if(phonePaused)redraw()}).observe($('game'));
+ if(!PHONE)return;
+
+ const body=document.body,root=document.documentElement;body.classList.add('phone');
+ for(const n of ['gesturestart','dblclick','contextmenu'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
+ const canFull=!/BratvaApp/.test(navigator.userAgent)&&!!(root.requestFullscreen||root.webkitRequestFullscreen)&&!!(document.fullscreenEnabled??document.webkitFullscreenEnabled);
+ const goFull=async()=>{try{await (root.requestFullscreen?.({navigationUI:'hide'})??root.webkitRequestFullscreen());try{if(phoneCfg.view==='land')await screen.orientation?.lock?.('landscape')}catch{}return true}catch{return !!document.fullscreenElement}};
+ if(/BratvaApp/.test(navigator.userAgent))body.classList.add('whole');document.addEventListener('fullscreenchange',()=>{body.classList.toggle('whole',!!document.fullscreenElement);setTimeout(phoneFit,120)});
+ if(canFull){const big=document.createElement('button');big.id='introFull';big.className='primary';big.textContent='⛶ На весь экран';$('double').after(big);
+  big.onclick=async()=>{if(!await goFull())big.textContent='Открой ссылку в Chrome'};document.addEventListener('fullscreenchange',()=>{big.hidden=!!document.fullscreenElement})}
+ for(const id of ['start','duel','cup','netBtn'])$(id).addEventListener('click',()=>{if(canFull&&!document.fullscreenElement)goFull()});
+ const buzz=n=>{if(phoneCfg.buzz)try{navigator.vibrate?.(n)}catch{}};
+
+ // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
+ const SETS={
+  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},look:{t:'Осмотр',r:138,b:142,d:66}},
+  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},car:{t:'Выйти',r:58,b:172,d:66,tone:'gold'}},
+  // six moves in a circle, the super in its middle
+  duel:{stick:{l:84,b:84,d:144},super:{t:'Супер',r:122,b:124,d:86,tone:'gold'},...Object.fromEntries([['KeyJ','Рука','red'],['KeyK','Нога','red'],['KeyU','Апперкот','red'],['KeyI','Бросок',''],['KeyO','Подсечка',''],['KeyL','Блок','blue']]
+   .map(([id,t,tone],n)=>{const a=[180,240,120,60,0,300][n]*Math.PI/180;return [id,{t,tone,d:66,r:122-Math.cos(a)*86,b:124+Math.sin(a)*86}]}))}};
+ // Pictures instead of words: a small fighter doing the move.
+ const dot=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`,line=d=>`<path d="${d}"/>`,thin=d=>`<path d="${d}" stroke-width="2.6"/>`;
+ const ICONS={
+  KeyJ:dot(16,10,5)+line('M16 18V30L9 42M16 30L24 42M16 21L37 19M16 21L9 27')+dot(39,19,4.2)+thin('M44 11L46 9M46 19H48M44 27L46 29'),
+  KeyK:dot(12,10,5)+line('M13 18L18 29L16 43M18 29L40 18M13 20L6 28M13 20L23 21')+thin('M43 9L46 7M45 17L48 16M44 25L47 27'),
+  KeyU:dot(15,14,5)+line('M15 22V32L8 43M15 32L23 43M15 24L26 27L29 11M15 24L8 30')+dot(29,8,4.2)+thin('M40 24V7M35 12L40 6L45 12'),
+  KeyI:dot(12,18,5)+line('M12 26V35L6 44M12 35L19 44M12 27L22 14M13 27L27 15M20 9H34')+dot(40,10,4.6)+thin('M34 20Q42 24 41 36M36 32L41 38L45 31'),
+  KeyO:dot(12,17,5)+line('M13 25L17 34L7 35L8 43M17 34L43 42M13 27L23 28')+thin('M27 24Q39 23 43 32M37 30L44 34L46 26'),
+  KeyL:'<path d="M24 5L40 11V24Q40 37 24 44Q8 37 8 24V11Z" fill="currentColor" fill-opacity=".28"/>'+line('M24 13V35M16 22H32'),
+  super:'<path d="M28 3L9 27H22L18 45L39 19H26Z" fill="currentColor" stroke-width="2"/>',
+  jump:dot(24,9,5)+line('M24 17V27M24 20L13 12M24 20L35 12M24 27L15 31L17 39M24 27L33 31L31 39')+thin('M12 45H18M30 45H36'),
+  wheel:'<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/>'+line('M7 22H19M29 22H41M24 29V41'),
+  leave:line('M22 7H9V41H22M19 24H41M32 14L42 24L32 34'),look:line('M4 24Q24 4 44 24Q24 44 4 24Z')+dot(24,24,6),
+  gas:line('M10 24L24 10L38 24M10 39L24 25L38 39'),brake:line('M10 10L24 24L38 10M10 25L24 39L38 25'),
+  hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
+ const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave'};
+ const layer=document.createElement('div');layer.id='pads';body.append(layer);
+ const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
+ const els={},spots={};let mode='',edit=false,picked=null;
+ const make=(set,id,o)=>{const e=document.createElement('div');e.className='padbtn '+(o.tone||'');e.innerHTML=`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[FACE[set+id]||id]}</svg>`;e.setAttribute('role','button');e.setAttribute('aria-label',o.t);e.dataset.pad=id;layer.append(e);return e};
+ for(const [set,list] of Object.entries(SETS))for(const [id,o] of Object.entries(list))els[set+id]=id==='stick'?stick:make(set,id,o);
+ const store=()=>phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')]??={};
+ function place(){
+  for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode?'block':'none';if(!mode)return;
+  const {w,h}=phoneView,want=Math.max(.86,Math.min(1.35,Math.min(w,h)/375))*phoneCfg.size,far=Math.min(want,w/408,(h-70)/246),big=Math.min(want,far*1.22),own=store();
+  for(const [id,o] of Object.entries(SETS[mode])){
+   const e=els[mode+id],s=own[id],d=Math.round(o.d*big*(s?.k||1));let x,y;
+   if(s?.x!==undefined){x=s.x*w;y=s.y*h}else{x=o.l?o.l*far:w-o.r*far;if(phoneCfg.left)x=w-x;y=h-o.b*far}
+   x=Math.max(d/2+4,Math.min(w-d/2-4,x));y=Math.max(d/2+4,Math.min(h-d/2-4,y));
+   spots[id]={x,y,r:d/2};e.style.cssText=`display:grid;left:${x-d/2}px;top:${y-d/2}px;width:${d}px;height:${d}px;`;
+   e.classList.toggle('picked',edit&&picked===id);
+  }
+  layer.style.setProperty('--pad',phoneCfg.alpha);
+ }
+ phoneView.changed=()=>place();place();
+
+ // ---------- pressing ----------
+ const fingers=new Map();   // pointer id -> control id
+ const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
+  if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);buzz(12)}hold(code,on);return}
+  if(id==='car'){if(on){buzz(18);$('mechCar').click()}return}
+  if(id==='look'){if(on){buzz(12);$('inspect').click()}return}
+  if(on){buzz(10);if(id==='Space'&&mode==='walk')phoneInit.jump?.();keys.add(id)}else keys.delete(id)};
+ const drive={KeyW:0,KeyS:0,KeyA:0,KeyD:0};
+ const put=(k,on)=>{on=!!on;if(on===!!drive[k])return;drive[k]=on;if(mode==='duel'){if(on)tap(k);hold(k,on)}else if(on)keys.add(k);else if(![...fingers.values()].includes(k))keys.delete(k)};
+ const lean=(x,y)=>{phoneStick.x=x;phoneStick.y=y;const reach=spots.stick?spots.stick.r*.56:42;knob.style.transform=`translate(${x*reach}px,${y*reach}px)`;
+  const on=phoneStick.on,car=on&&mode==='car',f=on&&mode==='duel';
+  put('KeyW',car&&y<-.45||f&&y<-.62);put('KeyS',car&&y>.55||f&&y>.55);put('KeyA',car&&x<-.28||f&&x<-.38);put('KeyD',car&&x>.28||f&&x>.38)};
+ const tilt=e=>{const s=spots.stick;let x=(e.clientX-s.x)/(s.r*.62),y=(e.clientY-s.y)/(s.r*.62);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}lean(m<.16?0:x,m<.16?0:y)};
+ const free=()=>{for(const id of new Set(fingers.values()))if(id!=='stick')press(id,false);fingers.clear();phoneStick.on=false;lean(0,0)};
+ // The nearest control under the finger, with a margin around it; so near misses still count.
+ const under=(x,y,margin)=>{let best=null,least=1e9;for(const id of Object.keys(SETS[mode]||{})){const s=spots[id],e=els[mode+id];if(!s||e.classList.contains('off'))continue;const d=Math.hypot(x-s.x,y-s.y)-s.r;if(d<margin&&d<least){least=d;best=id}}return best};
+ let drag=null;
+ const down=e=>{
+  if(!mode||e.target.closest?.('#net,#padPanel,#padBar,#padGear,button,.char,.panel,#moveHelp'))return;
+  const id=under(e.clientX,e.clientY,edit?14:12);
+  if(edit){e.stopPropagation();if(id){picked=id;drag={id,p:e.pointerId,dx:spots[id].x-e.clientX,dy:spots[id].y-e.clientY};place();bar()}return}
+  if(!id||phonePaused)return;
+  e.stopPropagation();e.preventDefault();
+  if(id==='stick'){if([...fingers.values()].includes('stick'))return;fingers.set(e.pointerId,id);phoneStick.on=true;tilt(e)}
+  else{fingers.set(e.pointerId,id);press(id,true)}
+ };
+ const move=e=>{
+  if(drag?.p===e.pointerId){const s=store()[drag.id]??={};s.x=(e.clientX+drag.dx)/phoneView.w;s.y=(e.clientY+drag.dy)/phoneView.h;place();return}
+  const id=fingers.get(e.pointerId);if(!id)return;e.stopPropagation();
+  if(id==='stick'){tilt(e);return}
+  if(mode!=='duel')return;               // in a fight the finger may slide from one button to the next
+  const next=under(e.clientX,e.clientY,0);if(next&&next!==id&&next!=='stick'){fingers.set(e.pointerId,next);if(![...fingers.values()].includes(id))press(id,false);press(next,true)}
+ };
+ const up=e=>{
+  if(drag?.p===e.pointerId){drag=null;phoneSave();return}
+  const id=fingers.get(e.pointerId);if(!id)return;fingers.delete(e.pointerId);e.stopPropagation();
+  if(id==='stick'){phoneStick.on=false;lean(0,0)}else if(![...fingers.values()].includes(id))press(id,false)};
+ body.addEventListener('pointerdown',down,{capture:true});body.addEventListener('pointermove',move,{capture:true});
+ for(const n of ['pointerup','pointercancel'])body.addEventListener(n,up,{capture:true});
+ addEventListener('blur',free);document.addEventListener('visibilitychange',()=>{if(document.hidden)free()});
+
+ // ---------- settings ----------
+ const gear=document.createElement('button');gear.id='padGear';gear.textContent='⚙';gear.setAttribute('aria-label','Настройки');body.append(gear);
+ const panel=document.createElement('div');panel.id='padPanel';panel.hidden=true;body.append(panel);
+ panel.innerHTML=`<div class="box"><header><b>Пауза</b><button data-do="close" class="main">Играть дальше</button></header>
+ <div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="sky" data-in="walk car">С высоты</button><button data-do="home" data-in="walk car">К входу</button><button data-do="menu" data-in="walk car">Главное меню</button><button data-do="full">На весь экран</button></div>
+ <div class="cols"><label>Размер кнопок<input type="range" name="size" min="0.7" max="1.5" step="0.05"></label><label>Видимость кнопок<input type="range" name="alpha" min="0.15" max="1" step="0.05"></label><label>Скорость камеры<input type="range" name="look" min="0.4" max="2.2" step="0.1"></label></div>
+ <div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button><button data-do="view"></button><button data-do="left"></button><button data-do="buzz"></button></div></div>`;
+ const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);
+ strip.innerHTML='<p></p><div><button data-do="set-walk">Пешком</button><button data-do="set-car">Машина</button><button data-do="set-duel">Бой</button></div><div><button data-do="less">Меньше</button><button data-do="more">Больше</button><button data-do="back">Как было</button><button data-do="done" class="main">Готово</button></div>';
+ let real='';
+ const bar=()=>{strip.querySelector('p').textContent=picked?'Выбрано: '+(SETS[mode][picked]?.t||'джойстик')+'. Тяни пальцем или меняй размер':'Тяни кнопки пальцем, куда удобно';
+  for(const k of ['walk','car','duel'])strip.querySelector(`[data-do=set-${k}]`).classList.toggle('main',mode===k);
+  for(const k of ['less','more'])strip.querySelector(`[data-do=${k}]`).disabled=!picked};
+ const show=()=>{for(const i of panel.querySelectorAll('input'))i.value=phoneCfg[i.name];
+  for(const b of panel.querySelectorAll('[data-in]'))b.hidden=!b.dataset.in.split(' ').includes(real);
+  panel.querySelector('[data-do=full]').hidden=!canFull;panel.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран';
+  panel.querySelector('[data-do=view]').textContent=phoneCfg.view==='land'?'Экран: всегда горизонтально':'Экран: как держу телефон';
+  panel.querySelector('[data-do=left]').textContent=phoneCfg.left?'Джойстик: справа':'Джойстик: слева';
+  panel.querySelector('[data-do=buzz]').textContent=phoneCfg.buzz?'Вибрация: да':'Вибрация: нет';panel.querySelector('[data-do=buzz]').hidden=!navigator.vibrate};
+ const open=on=>{free();panel.hidden=!on;phonePaused=on;if(on)show()};
+ gear.onclick=()=>open(true);
+ panel.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave();place()};
+ const doing={close:()=>open(false),moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
+  full:async()=>{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await goFull();show()},
+  arrange:()=>{panel.hidden=true;edit=true;picked=null;mode=real||'walk';strip.hidden=false;layer.classList.add('edit');place();bar()},
+  view:()=>{phoneCfg.view=phoneCfg.view==='land'?'free':'land';try{if(phoneCfg.view==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit();show()},
+  left:()=>{phoneCfg.left=!phoneCfg.left;show();place()},buzz:()=>{phoneCfg.buzz=!phoneCfg.buzz;show();buzz(30)},
+  less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
+  back:()=>{delete phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')];picked=null;place();bar()},
+  done:()=>{edit=false;picked=null;strip.hidden=true;layer.classList.remove('edit');mode=real;place();open(true)}};
+ for(const k of ['walk','car','duel'])doing['set-'+k]=()=>{mode=k;picked=null;place();bar()};
+ for(const box of [panel,strip])box.addEventListener('click',e=>{const k=e.target.closest('[data-do]')?.dataset.do;if(k){doing[k]();phoneSave()}});
+ phoneLook=phoneCfg.look;
+
+ // ---------- which set is on the screen ----------
+ let state='';
+ phoneFrame=now=>{
+  pace(now);
+  const cl=body.classList,fight=cl.contains('fighting'),busy=!$('champ').hidden||cl.contains('netpanel')||cl.contains('choosing')||!$('choose').hidden||!$('intro').hidden&&!fight||!$('moveHelp').hidden;
+  const above=cl.contains('aerial')||cl.contains('closeup'),next=busy||above?'':fight?'duel':driving()?'car':'walk';
+  gear.hidden=busy||above;$('padBack').hidden=busy||!above;
+  if(next!==real){real=next;if(!edit){free();mode=next;place()}}
+  if(edit||!mode)return;
+  const cine=fight&&$('ring').classList.contains('cine'),power=fight?parseFloat($('pow'+(window.bratvaSide||0)).style.width)||0:0;
+  const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see;if(sign===state)return;state=sign;
+  layer.classList.toggle('cine',cine);
+  if(mode==='duel'){const s=els.duelsuper;s.style.setProperty('--full',power+'%');s.classList.toggle('ready',power>=100)}
+  if(mode==='walk'){els.walkcar.classList.toggle('off',!carOn);els.walklook.classList.toggle('off',!see)}
+ };
+ // The Back button of the Android app: closes what is open, otherwise pauses; 'exit' on the first screen.
+ window.phoneBack=()=>{
+  if(edit){doing.done();return}if(!panel.hidden){open(false);return}
+  if(!$('moveHelp').hidden){$('helpClose').click();return}if(!$('padBack').hidden){back.click();return}
+  if(!$('choose').hidden){$('cancel').click();return}if(!$('roster').hidden){$('cancelPick').click();return}
+  if(mode){open(true);return}return 'exit'};
+ const back=document.createElement('button');back.id='padBack';back.hidden=true;back.textContent='К герою';body.append(back);
+ back.onclick=()=>{if(body.classList.contains('aerial'))$('atlas').click();else document.querySelector('.char').click()};
+}
+
