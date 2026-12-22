@@ -12,6 +12,7 @@ const MECH_PLACE={
 };
 const mechTrees=[];            // [x,z,height,kind], filled by tree() in game.js
 let mechDash=null;            // the instruments on the screen, see dash.js
+let mechRace=null; // set by race.js while a race goes on
 let mechAnim=null,mechApi=null; // mechAnim overrides gait/step/crouch in pose() during free roam only
 function mechInit(c){
 const {T,scene,$,host,keys,player,vel,mark,shadow,collide,batch,notify,blocked}=c;
@@ -362,7 +363,7 @@ function blocks(x,z){
 const R=.93,circles=o=>{const e=o.spec.half-R+.03;return [e,0,-e]};
 function hit(off,nx,nz,depth){
  car.x+=nx*depth;car.z+=nz*depth;
- const vn=car.vx*nx+car.vz*nz;if(vn>=0)return;
+ const vn=car.vx*nx+car.vz*nz;if(vn>=0)return;mechRace?.hurt(off,nx,nz,-vn);
  car.vx-=nx*vn*1.22;car.vz-=nz*vn*1.22;
  const fx=Math.sin(car.h),fz=Math.cos(car.h);
  car.w=clamp(car.w+off*(fz*nx-fx*nz)*-vn*.09,-2.6,2.6);
@@ -372,6 +373,7 @@ let bump=0;
 function collideCar(){
  for(const off of circles(car)){
   const at=()=>[car.x+Math.sin(car.h)*off,car.z+Math.cos(car.h)*off];
+  if(mechRace){mechRace.collide(car,off,at,hit,R,circles);continue}
   for(const [a,b,d,e] of carSolids){
    let [x,z]=at();if(x<a-R||x>b+R||z<d-R||z>e+R)continue;
    const qx=clamp(x,a,b),qz=clamp(z,d,e),dist=Math.hypot(x-qx,z-qz);
@@ -389,9 +391,9 @@ function collideCar(){
 function drive(dt){
  const held=(a,b)=>keys.has(a)||keys.has(b);
  const pool=c.north.wet(car.x,car.z),wade=pool&&!WORLD.frozen,jeep=/^jeep/.test(car.name),S=car.spec,snow=WORLD.frozen;c.north.water_.jeep=jeep;
- const K=pool||snow?{...S,...(wade?{drive:3.4,vmax:7.5,brake:5,reverse:2.6,grip:3,lat:5,yaw:3.4}:pool?{drive:S.drive*.62,brake:3.2,grip:1.05,lat:4.6,yaw:3.1,low:S.low*1.1}:{drive:S.drive*.92,brake:S.brake*.62,grip:S.grip*.5,lat:S.lat*.72})}:S,up=held('KeyW','ArrowUp'),down=held('KeyS','ArrowDown'),hand=keys.has('Space');
+ const go=!mechRace?.hold,K=mechRace?mechRace.spec(car):pool||snow?{...S,...(wade?{drive:3.4,vmax:7.5,brake:5,reverse:2.6,grip:3,lat:5,yaw:3.4}:pool?{drive:S.drive*.62,brake:3.2,grip:1.05,lat:4.6,yaw:3.1,low:S.low*1.1}:{drive:S.drive*.92,brake:S.brake*.62,grip:S.grip*.5,lat:S.lat*.72})}:S,up=go&&held('KeyW','ArrowUp'),down=go&&held('KeyS','ArrowDown'),hand=go&&keys.has('Space');
  const soft=phoneCfg.steer||1,lever=Math.sign(phoneStick.wheel)*Math.pow(Math.abs(phoneStick.wheel),1.45),fast=clamp(Math.abs(car.u)/27,0,1),turn=((held('KeyA','ArrowLeft')?1:0)-(held('KeyD','ArrowRight')?1:0)||-(lever||0))*Math.min(1.25,.5+.5*soft);
- car.steer=damp(car.steer,turn,(turn?6.5-2.6*fast:11)*(.6+.4*soft),dt);
+ car.steer=damp(car.steer,turn,(turn?6.5-2.6*fast:11)*(.6+.4*soft),dt);if(mechRace)car.steer=mechRace.steer(car.steer,dt);
  car.gas=up?damp(car.gas||0,1,1.7,dt):0;   // the engine takes the pedal gradually
  const u0=car.u;let throttle=0;
  for(let step=0;step<3;step++){
@@ -515,6 +517,7 @@ function setDriving(on){
 }
 function toggle(){
  if(!c.active())return;
+ if(mechRace){mechRace.exit();return}
  if(riding){if(Math.abs(riding.car.u)>4)notify('Подожди, пока машина притормозит');else rideStop();return}
  if(!driving&&!nearCar()){const o=nearSeat();if(o){rideStart(o);return}}
  if(driving){
@@ -727,7 +730,7 @@ function update(dt){
   if(riding){player.set(o.x,0,o.z);vel.set(0,0,0);mark.rotation.y=o.h;c.jumpReset();mechAnim={gait:0,dstride:0,crouch:0};{const w=riding.uWas??o.u,gas=o.u>.3?clamp(.32+(o.u-w)/Math.max(dt,.004)*.22,0,1):0;riding.uWas=o.u;riding.gas=damp(riding.gas??0,gas,6,dt);engineTune(o.u,riding.gas,0,dt)}dash(o)}
  }
  if(driving){
-  drive(dt);player.set(car.x,0,car.z);vel.set(0,0,0);mark.rotation.y=car.h;c.jumpReset();
+  mechRace?.step(dt);drive(dt);player.set(car.x,0,car.z);vel.set(0,0,0);mark.rotation.y=car.h;c.jumpReset();
   mechAnim={gait:0,dstride:0,crouch:0};
   dash(car);
  }
@@ -851,8 +854,12 @@ function go(x,z){  // jump to a place on the map, together with the car
  snap=true;return true;
 }
 const onAnyCarBut=(x,z)=>cars.some(o=>o!==car&&o.root.visible&&onCar(x,z,1.4,o));
-return mechApi={call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
+// for race.js: sit in a given car at a given place, and leave it again
+function raceIn(name,x,z,h){if(riding)rideStop('');if(driving)leave();const o=carNamed(name);if(!o)return null;Object.assign(o,{x,z,h,vx:0,vz:0,u:0,w:0,steer:0,gas:0,roll:0,pitch:0,slide:0,taken:null});for(const w of o.wheels)w.last=null;o.root.visible=true;place(o);car=o;setDriving(true);points=0;setDrift(false);c.jumpReset();vel.set(0,0,0);player.set(x,0,z);c.yaw=angle(h+Math.PI);orbit=0;snap=true;return o}
+function raceOut(x,z){if(driving)setDriving(false);car.vx=car.vz=car.u=car.w=0;const o=car;car=cars[0];if(CALLED.test(o.name)){c.onDrop?.(o.name);drop(o)}player.set(x,0,z);vel.set(0,0,0);snap=true}
+const raceSnap=()=>{snap=true;place(car);for(const w of car.wheels)w.last=null};
+return mechApi={raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
  view:nextView,get inside(){return indoors()},get firstPerson(){return !aboard()&&viewOf()===0},get gauge(){return gauge},get points(){return points},
- lens:()=>indoors()?66:55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1),
+ lens:()=>indoors()?66:55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1)+(mechRace?.fov||0),
  get driving(){return aboard()},get stamina(){return stamina},get crouch(){return crouch}};
 }

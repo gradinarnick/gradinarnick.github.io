@@ -80,7 +80,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
  const SETS={
   walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},look:{t:'Осмотр',r:138,b:142,d:66}},
-  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98}},
+  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',r:62,b:172,d:84,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98}},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'}},
   // six moves in a circle, the super in its middle
   duel:{stick:{l:84,b:84,d:144},super:{t:'Супер',r:122,b:124,d:86,tone:'gold'},...Object.fromEntries([['KeyJ','Рука','red'],['KeyK','Нога','red'],['KeyU','Апперкот','red'],['KeyI','Бросок',''],['KeyO','Подсечка',''],['KeyL','Блок','blue']]
@@ -102,14 +102,14 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   left:line('M31 9L15 24L31 39'),right:line('M17 9L33 24L17 39'),
   drift:line('M8 40Q10 27 22 25T38 9')+line('M20 42Q22 33 31 31T44 21')+thin('M38 9L30 9M38 9L38 17'),
   hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
- const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carKeyA:'left',carKeyD:'right'};
+ const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
  const layer=document.createElement('div');layer.id='pads';body.append(layer);
  const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
  const els={},spots=phoneInit.spots={};let mode='',edit=false,picked=null;
  const make=(set,id,o)=>{const e=document.createElement('div');e.className='padbtn '+(o.tone||'');e.innerHTML=`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[FACE[set+id]||id]}</svg>`;e.setAttribute('role','button');e.setAttribute('aria-label',o.t);e.dataset.pad=id;layer.append(e);return e};
  for(const [set,list] of Object.entries(SETS))for(const [id,o] of Object.entries(list))els[set+id]=id==='stick'?stick:make(set,id,o);
  const store=()=>phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')]??={};
- const hiddenPad=(set,id)=>set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
+ const hiddenPad=(set,id)=>set==='car'&&(id==='turbo'||id==='car')&&(id==='turbo')!==!!mechRace||set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
  function place(){
   for(const k in spots)delete spots[k];
   for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode&&SETS[mode].stick&&!hiddenPad(mode,'stick')?'block':'none';if(!mode)return;
@@ -130,6 +130,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const fingers=new Map();   // pointer id -> control id
  const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
   if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
+  if(id==='turbo'){if(on)haptic('pick');window.raceTurbo?.(on);return}
   if(id==='car'){if(on)$('mechCar').click();return}
   if(id==='drift'){if(on)$('mechDrift').click();return}
   if(id==='look'){if(on){haptic('tap');$('inspect').click()}return}
@@ -214,7 +215,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  phoneLook=phoneCfg.look;
 
  // ---------- which set is on the screen ----------
- let state='';
+ let state='',placedRace=false;
  phoneFrame=now=>{
   pace(now);
   const cl=body.classList,fight=cl.contains('fighting'),busy=!$('champ').hidden||cl.contains('netpanel')||cl.contains('choosing')||!$('choose').hidden||!$('intro').hidden&&!fight||!$('moveHelp').hidden;
@@ -224,7 +225,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   if(next!==real){real=next;if(!edit){free();mode=next;place()}}
   if(edit||!mode)return;
   const cine=fight&&$('ring').classList.contains('cine'),power=fight?parseFloat($('pow'+(window.bratvaSide||0)).style.width)||0:0;
-  const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see+drift();if(sign===state)return;state=sign;
+  if(mode==='car'&&placedRace!==!!mechRace){placedRace=!!mechRace;place()}const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see+drift();if(sign===state)return;state=sign;
   layer.classList.toggle('cine',cine);
   if(mode==='duel'){const s=els.duelsuper;s.style.setProperty('--full',power+'%');s.classList.toggle('ready',power>=100)}
   if(mode==='car')els.cardrift.classList.toggle('on',drift());
