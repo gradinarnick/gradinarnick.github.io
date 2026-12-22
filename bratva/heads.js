@@ -5,7 +5,7 @@
 function headsMaterial(atlas,info){
  atlas.generateMipmaps=true;
  const m=new THREE.MeshLambertMaterial({toneMapped:false,alphaToCoverage:true,side:THREE.DoubleSide});
- const blink=m.userData.blink={value:0};
+ const blink=m.userData.blink={value:0};m.userData.photo=atlas;
  m.onBeforeCompile=sh=>{
   sh.uniforms.blink=blink;info.eyes.forEach((q,i)=>{sh.uniforms['eyeA'+i]={value:new THREE.Vector4(q[0],q[1],q[2],q[3])};sh.uniforms['eyeB'+i]={value:new THREE.Vector2(q[4],q[5])}});
   sh.uniforms.atlas={value:atlas};sh.uniforms.tone={value:new THREE.Color().setRGB(...info.tone,THREE.SRGBColorSpace)};sh.uniforms.arm={value:new THREE.Color().setRGB(...info.arm,THREE.SRGBColorSpace)};sh.uniforms.sleeve={value:new THREE.Vector4(...(info.sleeve||[0,0,0,0]))};sh.uniforms.centre={value:new THREE.Vector3(...info.centre)};

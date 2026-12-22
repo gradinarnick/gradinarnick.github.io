@@ -2,11 +2,14 @@
 // adaptive resolution, full screen, lost graphics context.
 // Loaded before game.js; game.js calls phoneInit(context) once and phoneFrame(now) every frame.
 const PHONE=matchMedia('(pointer:coarse)').matches;
-const phoneStick={x:0,y:0,on:false};
+const phoneStick={x:0,y:0,on:false,wheel:0};   // wheel: analogue steering, -1 left .. 1 right
 let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
 const phoneView={w:innerWidth,h:innerHeight,turned:false};
-const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:true,pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}return d})();
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
 const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify(phoneCfg))}catch{}};
+// Short vibration for things that matter: never for steps, driving or holding a button. 0 off, 1 light, 2 strong.
+const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],crash:[45],hit:[14],hurt:[30],heavy:[22,30,38],good:[12,50,12,50,24],call:[40,60,40]},ORDER=['tap','pick','hit','door','bump','hurt','good','heavy','crash','call'];let until=0,rank=0;
+ return kind=>{if(!phoneCfg.buzz||!navigator.vibrate||document.hidden)return;const n=performance.now(),r=ORDER.indexOf(kind);if(n<until&&r<=rank)return;const k=phoneCfg.buzz>1?1.7:1,p=SHAPE[kind].map((v,i)=>i%2?v:Math.round(v*k));until=n+p.reduce((a,b)=>a+b,0)+45;rank=r;try{navigator.vibrate(p)}catch{}}})();
 let phoneFit=()=>{};
 if(PHONE){
  // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
@@ -31,7 +34,7 @@ if(PHONE){
  for(const n of ['pointerdown','pointermove','pointerup','pointercancel'])addEventListener(n,e=>{if(!phoneView.turned)return;
   const x=e.clientY,y=innerWidth-e.clientX;Object.defineProperty(e,'clientX',{value:x});Object.defineProperty(e,'clientY',{value:y})},{capture:true});
 }
-function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
+function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const $=id=>document.getElementById(id);
  // Resolution follows the real frame rate, on computers too.
  let pace=()=>{};
@@ -62,12 +65,19 @@ function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
  if(canFull){const big=document.createElement('button');big.id='introFull';big.className='primary';big.textContent='⛶ На весь экран';$('double').after(big);
   big.onclick=async()=>{if(!await goFull())big.textContent='Открой ссылку в Chrome'};document.addEventListener('fullscreenchange',()=>{big.hidden=!!document.fullscreenElement})}
  for(const id of ['start','duel','cup','netBtn'])$(id).addEventListener('click',()=>{if(canFull&&!document.fullscreenElement)goFull()});
- const buzz=n=>{if(phoneCfg.buzz)try{navigator.vibrate?.(n)}catch{}};
+
+ // ---------- steering by turning the phone ----------
+ let level=0,levelAt=0;
+ const sway=e=>{const g=e.accelerationIncludingGravity;if(!g||g.x===null)return;const a=phoneView.turned?90:((screen.orientation?.angle??window.orientation??0)+360)%360,up=/iP(hone|ad|od)/.test(navigator.userAgent)?-1:1;
+  const right=(a===90?g.y:a===270?-g.y:a===180?g.x:-g.x)*up/9.81;level=level*.72+Math.max(-1,Math.min(1,right))*.28;levelAt=performance.now()};
+ async function tiltOn(){try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')return false}catch{return false}addEventListener('devicemotion',sway);await new Promise(r=>setTimeout(r,700));return performance.now()-levelAt<900}
+ if(phoneCfg.wheel==='tilt')addEventListener('devicemotion',sway);
 
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
  const SETS={
   walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},look:{t:'Осмотр',r:138,b:142,d:66}},
-  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},car:{t:'Выйти',r:58,b:172,d:66,tone:'gold'}},
+  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98}},
+  ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'}},
   // six moves in a circle, the super in its middle
   duel:{stick:{l:84,b:84,d:144},super:{t:'Супер',r:122,b:124,d:86,tone:'gold'},...Object.fromEntries([['KeyJ','Рука','red'],['KeyK','Нога','red'],['KeyU','Апперкот','red'],['KeyI','Бросок',''],['KeyO','Подсечка',''],['KeyL','Блок','blue']]
    .map(([id,t,tone],n)=>{const a=[180,240,120,60,0,300][n]*Math.PI/180;return [id,{t,tone,d:66,r:122-Math.cos(a)*86,b:124+Math.sin(a)*86}]}))}};
@@ -85,18 +95,23 @@ function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
   wheel:'<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/>'+line('M7 22H19M29 22H41M24 29V41'),
   leave:line('M22 7H9V41H22M19 24H41M32 14L42 24L32 34'),look:line('M4 24Q24 4 44 24Q24 44 4 24Z')+dot(24,24,6),
   gas:line('M10 24L24 10L38 24M10 39L24 25L38 39'),brake:line('M10 10L24 24L38 10M10 25L24 39L38 25'),
+  left:line('M31 9L15 24L31 39'),right:line('M17 9L33 24L17 39'),
+  drift:line('M8 40Q10 27 22 25T38 9')+line('M20 42Q22 33 31 31T44 21')+thin('M38 9L30 9M38 9L38 17'),
   hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
- const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave'};
+ const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carKeyA:'left',carKeyD:'right'};
  const layer=document.createElement('div');layer.id='pads';body.append(layer);
  const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
  const els={},spots={};let mode='',edit=false,picked=null;
  const make=(set,id,o)=>{const e=document.createElement('div');e.className='padbtn '+(o.tone||'');e.innerHTML=`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[FACE[set+id]||id]}</svg>`;e.setAttribute('role','button');e.setAttribute('aria-label',o.t);e.dataset.pad=id;layer.append(e);return e};
  for(const [set,list] of Object.entries(SETS))for(const [id,o] of Object.entries(list))els[set+id]=id==='stick'?stick:make(set,id,o);
  const store=()=>phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')]??={};
+ const hiddenPad=(set,id)=>set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
  function place(){
-  for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode?'block':'none';if(!mode)return;
+  for(const k in spots)delete spots[k];
+  for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode&&SETS[mode].stick&&!hiddenPad(mode,'stick')?'block':'none';if(!mode)return;
   const {w,h}=phoneView,want=Math.max(.86,Math.min(1.35,Math.min(w,h)/375))*phoneCfg.size,far=Math.min(want,w/408,(h-70)/246),big=Math.min(want,far*1.22),own=store();
   for(const [id,o] of Object.entries(SETS[mode])){
+   if(hiddenPad(mode,id)){els[mode+id].style.display='none';continue}
    const e=els[mode+id],s=own[id],d=Math.round(o.d*big*(s?.k||1));let x,y;
    if(s?.x!==undefined){x=s.x*w;y=s.y*h}else{x=o.l?o.l*far:w-o.r*far;if(phoneCfg.left)x=w-x;y=h-o.b*far}
    x=Math.max(d/2+4,Math.min(w-d/2-4,x));y=Math.max(d/2+4,Math.min(h-d/2-4,y));
@@ -110,16 +125,18 @@ function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
  // ---------- pressing ----------
  const fingers=new Map();   // pointer id -> control id
  const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
-  if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);buzz(12)}hold(code,on);return}
-  if(id==='car'){if(on){buzz(18);$('mechCar').click()}return}
-  if(id==='look'){if(on){buzz(12);$('inspect').click()}return}
-  if(on){buzz(10);if(id==='Space'&&mode==='walk')phoneInit.jump?.();keys.add(id)}else keys.delete(id)};
+  if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
+  if(id==='car'){if(on)$('mechCar').click();return}
+  if(id==='drift'){if(on)$('mechDrift').click();return}
+  if(id==='look'){if(on){haptic('tap');$('inspect').click()}return}
+  if(on){if(id!=='KeyA'&&id!=='KeyD')haptic('tap');if(id==='Space'&&mode==='walk')phoneInit.jump?.();keys.add(id)}else keys.delete(id)};
  const drive={KeyW:0,KeyS:0,KeyA:0,KeyD:0};
  const put=(k,on)=>{on=!!on;if(on===!!drive[k])return;drive[k]=on;if(mode==='duel'){if(on)tap(k);hold(k,on)}else if(on)keys.add(k);else if(![...fingers.values()].includes(k))keys.delete(k)};
  const lean=(x,y)=>{phoneStick.x=x;phoneStick.y=y;const reach=spots.stick?spots.stick.r*.56:42;knob.style.transform=`translate(${x*reach}px,${y*reach}px)`;
   const on=phoneStick.on,car=on&&mode==='car',f=on&&mode==='duel';
-  put('KeyW',car&&y<-.45||f&&y<-.62);put('KeyS',car&&y>.55||f&&y>.55);put('KeyA',car&&x<-.28||f&&x<-.38);put('KeyD',car&&x>.28||f&&x>.38)};
- const tilt=e=>{const s=spots.stick;let x=(e.clientX-s.x)/(s.r*.62),y=(e.clientY-s.y)/(s.r*.62);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}lean(m<.16?0:x,m<.16?0:y)};
+  if(mode==='car')phoneStick.wheel=car?Math.sign(x)*Math.max(0,Math.abs(x)-.06)/.94:0;
+  put('KeyW',f&&y<-.62);put('KeyS',f&&y>.55);put('KeyA',f&&x<-.38);put('KeyD',f&&x>.38)};
+ const tilt=e=>{const s=spots.stick;if(!s)return;let x=(e.clientX-s.x)/(s.r*.62),y=(e.clientY-s.y)/(s.r*.62);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}lean(m<.16?0:x,m<.16?0:y)};
  const free=()=>{for(const id of new Set(fingers.values()))if(id!=='stick')press(id,false);fingers.clear();phoneStick.on=false;lean(0,0)};
  // The nearest control under the finger, with a margin around it; so near misses still count.
  const under=(x,y,margin)=>{let best=null,least=1e9;for(const id of Object.keys(SETS[mode]||{})){const s=spots[id],e=els[mode+id];if(!s||e.classList.contains('off'))continue;const d=Math.hypot(x-s.x,y-s.y)-s.r;if(d<margin&&d<least){least=d;best=id}}return best};
@@ -151,35 +168,45 @@ function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
  // ---------- settings ----------
  const gear=document.createElement('button');gear.id='padGear';gear.textContent='⚙';gear.setAttribute('aria-label','Настройки');body.append(gear);
  const panel=document.createElement('div');panel.id='padPanel';panel.hidden=true;body.append(panel);
- panel.innerHTML=`<div class="box"><header><b>Пауза</b><button data-do="close" class="main">Играть дальше</button></header>
- <div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="sky" data-in="walk car">С высоты</button><button data-do="home" data-in="walk car">К входу</button><button data-do="menu" data-in="walk car">Главное меню</button><button data-do="full">На весь экран</button></div>
- <div class="cols"><label>Размер кнопок<input type="range" name="size" min="0.7" max="1.5" step="0.05"></label><label>Видимость кнопок<input type="range" name="alpha" min="0.15" max="1" step="0.05"></label><label>Скорость камеры<input type="range" name="look" min="0.4" max="2.2" step="0.1"></label></div>
- <div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button><button data-do="view"></button><button data-do="left"></button><button data-do="buzz"></button></div></div>`;
+ const seg=(name,title,list)=>`<div class="row"><span>${title}</span><div class="seg" data-seg="${name}">${list.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`,
+  slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
+ panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
+ <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="full">На весь экран</button></div>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
+ <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки ◀ ▶'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}<div class="quick"><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
+ <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
  const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);
  strip.innerHTML='<p></p><div><button data-do="set-walk">Пешком</button><button data-do="set-car">Машина</button><button data-do="set-duel">Бой</button></div><div><button data-do="less">Меньше</button><button data-do="more">Больше</button><button data-do="back">Как было</button><button data-do="done" class="main">Готово</button></div>';
  let real='';
  const bar=()=>{strip.querySelector('p').textContent=picked?'Выбрано: '+(SETS[mode][picked]?.t||'джойстик')+'. Тяни пальцем или меняй размер':'Тяни кнопки пальцем, куда удобно';
   for(const k of ['walk','car','duel'])strip.querySelector(`[data-do=set-${k}]`).classList.toggle('main',mode===k);
   for(const k of ['less','more'])strip.querySelector(`[data-do=${k}]`).disabled=!picked};
+ let page='game';
  const show=()=>{for(const i of panel.querySelectorAll('input'))i.value=phoneCfg[i.name];
   for(const b of panel.querySelectorAll('[data-in]'))b.hidden=!b.dataset.in.split(' ').includes(real);
-  panel.querySelector('[data-do=full]').hidden=!canFull;panel.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран';
-  panel.querySelector('[data-do=view]').textContent=phoneCfg.view==='land'?'Экран: всегда горизонтально':'Экран: как держу телефон';
-  panel.querySelector('[data-do=left]').textContent=phoneCfg.left?'Джойстик: справа':'Джойстик: слева';
-  panel.querySelector('[data-do=buzz]').textContent=phoneCfg.buzz?'Вибрация: да':'Вибрация: нет';panel.querySelector('[data-do=buzz]').hidden=!navigator.vibrate};
- const open=on=>{free();panel.hidden=!on;phonePaused=on;if(on)show()};
+  for(const b of panel.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===page);
+  for(const p of panel.querySelectorAll('[data-page]'))p.hidden=p.dataset.page!==page;
+  for(const g of panel.querySelectorAll('[data-seg]')){const v=g.dataset.seg==='drift'?+drift():typeof phoneCfg[g.dataset.seg]==='boolean'?+phoneCfg[g.dataset.seg]:phoneCfg[g.dataset.seg];for(const b of g.children)b.classList.toggle('on',b.dataset.v===String(v))}
+  panel.querySelector('[data-seg=buzz]').parentElement.hidden=!navigator.vibrate;
+  panel.querySelector('[data-do=full]').hidden=!canFull;panel.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран'};
+ const open=on=>{free();panel.hidden=!on;phonePaused=on;if(on){page=real==='car'?'car':'game';show()}};
  gear.onclick=()=>open(true);
  panel.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave();place()};
  const doing={close:()=>open(false),moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
   full:async()=>{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await goFull();show()},
   arrange:()=>{panel.hidden=true;edit=true;picked=null;mode=real||'walk';strip.hidden=false;layer.classList.add('edit');place();bar()},
-  view:()=>{phoneCfg.view=phoneCfg.view==='land'?'free':'land';try{if(phoneCfg.view==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit();show()},
-  left:()=>{phoneCfg.left=!phoneCfg.left;show();place()},buzz:()=>{phoneCfg.buzz=!phoneCfg.buzz;show();buzz(30)},
+  arrangeCar:()=>{doing.arrange();doing['set-car']()},places:()=>{open(false);$('placesOpen').click()},
   less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
   back:()=>{delete phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')];picked=null;place();bar()},
   done:()=>{edit=false;picked=null;strip.hidden=true;layer.classList.remove('edit');mode=real;place();open(true)}};
+ const pick={music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
+  wheel:async v=>{phoneCfg.wheel=v;phoneStick.wheel=0;if(v==='tilt'&&!await tiltOn()){phoneCfg.wheel='keys';alertNote('Этот телефон не отдаёт наклон. Поставил кнопки')}place()},
+  view:v=>{phoneCfg.view=v;try{if(v==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit()}};
+ const alertNote=t=>{const n=$('note');n.textContent=t;n.hidden=false};
+ panel.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]');if(t){page=t.dataset.tab;haptic('tap');show();return}
+  const b=e.target.closest('[data-seg] button');if(b){await pick[b.parentElement.dataset.seg](b.dataset.v);if(b.parentElement.dataset.seg!=='buzz')haptic('tap');phoneSave();show()}});
  for(const k of ['walk','car','duel'])doing['set-'+k]=()=>{mode=k;picked=null;place();bar()};
- for(const box of [panel,strip])box.addEventListener('click',e=>{const k=e.target.closest('[data-do]')?.dataset.do;if(k){doing[k]();phoneSave()}});
+ for(const box of [panel,strip])box.addEventListener('click',e=>{const k=e.target.closest('[data-do]')?.dataset.do;if(k){haptic('tap');doing[k]();phoneSave()}});
  phoneLook=phoneCfg.look;
 
  // ---------- which set is on the screen ----------
@@ -187,14 +214,16 @@ function phoneInit({renderer,resize,keys,driving,tap,hold,redraw}){
  phoneFrame=now=>{
   pace(now);
   const cl=body.classList,fight=cl.contains('fighting'),busy=!$('champ').hidden||cl.contains('netpanel')||cl.contains('choosing')||!$('choose').hidden||!$('intro').hidden&&!fight||!$('moveHelp').hidden;
-  const above=cl.contains('aerial')||cl.contains('closeup'),next=busy||above?'':fight?'duel':driving()?'car':'walk';
+  const above=cl.contains('aerial')||cl.contains('closeup'),next=busy||above?'':fight?'duel':riding()?'ride':driving()?'car':'walk';
+  if(next==='car'&&phoneCfg.wheel==='tilt')phoneStick.wheel=Math.max(-1,Math.min(1,(Math.abs(level)<.05?0:level-Math.sign(level)*.05)*2.4));else if(next!=='car')phoneStick.wheel=0;
   gear.hidden=busy||above;$('padBack').hidden=busy||!above;
   if(next!==real){real=next;if(!edit){free();mode=next;place()}}
   if(edit||!mode)return;
   const cine=fight&&$('ring').classList.contains('cine'),power=fight?parseFloat($('pow'+(window.bratvaSide||0)).style.width)||0:0;
-  const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see;if(sign===state)return;state=sign;
+  const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see+drift();if(sign===state)return;state=sign;
   layer.classList.toggle('cine',cine);
   if(mode==='duel'){const s=els.duelsuper;s.style.setProperty('--full',power+'%');s.classList.toggle('ready',power>=100)}
+  if(mode==='car')els.cardrift.classList.toggle('on',drift());
   if(mode==='walk'){els.walkcar.classList.toggle('off',!carOn);els.walklook.classList.toggle('off',!see)}
  };
  // The Back button of the Android app: closes what is open, otherwise pauses; 'exit' on the first screen.

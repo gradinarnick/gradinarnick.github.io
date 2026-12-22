@@ -4,8 +4,7 @@
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
  cars:{white:{x:-11.7,z:35,h:-Math.PI/2},dark:{x:11.7,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2}},
- bounds:[-76,76,-101,66],                         // xmin,xmax,zmin,zmax
- pond:[-34,-91,11.2,7.2],                        // centre x,z and radii
+ bounds:[-335,262,-690,66],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
  indoor:{x:4,z:6},                               // half sizes of the walkable hall around 0,0
@@ -320,7 +319,7 @@ function buildCar(name){
  const spec=SPECS[name],root=new T.Group(),shell=new T.Group();root.add(shell);
  const extra=spec.build(shell),wheels=[];
  for(const z of spec.axles||[spec.axle,-spec.axle])for(const s of [-1,1]){
-  const pivot=new T.Group(),wheel=new T.Group();pivot.position.set(s*.81,spec.r||.37,z);pivot.add(wheel);root.add(pivot);
+  const pivot=new T.Group(),wheel=new T.Group();pivot.position.set(s*.765,spec.r||.37,z);pivot.add(wheel);root.add(pivot);
   if(spec.hybrid)turbineWheel(wheel,s,spec.r);
   else{
    part(new T.CylinderGeometry(.37,.37,.27,28),rubber,0,0,0,wheel).rotation.z=Math.PI/2;
@@ -360,7 +359,7 @@ function hit(off,nx,nz,depth){
  car.vx-=nx*vn*1.22;car.vz-=nz*vn*1.22;
  const fx=Math.sin(car.h),fz=Math.cos(car.h);
  car.w=clamp(car.w+off*(fz*nx-fx*nz)*-vn*.09,-2.6,2.6);
- if(vn<-2.5&&hitCool<=0){burst(420,Math.min(.5,-vn*.035),.28);burst(2600,Math.min(.14,-vn*.01),.12,'bandpass');hitCool=.25;car.vx*=.82;car.vz*=.82;bump=Math.min(.34,-vn*.022);}
+ if(vn<-2.5&&hitCool<=0){haptic(vn<-7?'crash':'bump');burst(420,Math.min(.5,-vn*.035),.28);burst(2600,Math.min(.14,-vn*.01),.12,'bandpass');hitCool=.25;car.vx*=.82;car.vz*=.82;bump=Math.min(.34,-vn*.022);}
 }
 let bump=0;
 function collideCar(){
@@ -376,21 +375,29 @@ function collideCar(){
   for(const t of trunks){const [x,z]=at(),dist=Math.hypot(x-t.x,z-t.z);if(dist<R+t.r&&dist>1e-4)hit(off,(x-t.x)/dist,(z-t.z)/dist,R+t.r-dist);}
   for(const o of cars)if(o!==car&&o.root.visible)for(const k of circles(o)){const [x,z]=at(),dx=x-o.x-Math.sin(o.h)*k,dz=z-o.z-Math.cos(o.h)*k,dist=Math.hypot(dx,dz);
    if(dist<R*1.95&&dist>1e-4)hit(off,dx/dist,dz/dist,R*1.95-dist);}
-  let [x,z]=at();
-  const [px,pz,rx,rz]=P.pond,ex=(x-px)/(rx+R),ez=(z-pz)/(rz+R),q=Math.hypot(ex,ez);
-  if(q<1&&q>1e-4){const gx=ex/(rx+R),gz=ez/(rz+R),g=Math.hypot(gx,gz);hit(off,gx/g,gz/g,(1-q)*(rz+R));}
+  let [x,z]=at();c.north.push(x,z,R,(nx,nz,deep)=>hit(off,nx,nz,deep));
   const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
  }
 }
 function drive(dt){
  const held=(a,b)=>keys.has(a)||keys.has(b);
  const K=car.spec,up=held('KeyW','ArrowUp'),down=held('KeyS','ArrowDown'),hand=keys.has('Space');
- const turn=(held('KeyA','ArrowLeft')?1:0)-(held('KeyD','ArrowRight')?1:0);
- car.steer=damp(car.steer,turn,turn?6.5:10,dt);
+ const soft=phoneCfg.steer||1,lever=phoneStick.wheel,turn=((held('KeyA','ArrowLeft')?1:0)-(held('KeyD','ArrowRight')?1:0)||-(lever||0))*Math.min(1.25,.5+.5*soft);
+ car.steer=damp(car.steer,turn,(turn?6.5:10)*(.6+.4*soft),dt);
  const u0=car.u;let throttle=0;
  for(let step=0;step<3;step++){
   const h=dt/3,fx=Math.sin(car.h),fz=Math.cos(car.h),sx=fz,sz=-fx;
   let u=car.vx*fx+car.vz*fz,v=car.vx*sx+car.vz*sz;
+  const V=Math.hypot(u,v);
+  if(drift&&V>4.2&&u>0){  // drift mode: the nose turns in, the car keeps going sideways and stays under control
+   let way=Math.atan2(car.vx,car.vz),beta=angle(car.h-way);
+   const goal=clamp(car.steer*(hand?1.08:up?.8:.42),-1.1,1.1),was=car.h;
+   beta=damp(beta,goal,Math.abs(goal)>Math.abs(beta)||goal*beta<0?3.5:2.4,h);
+   way+=clamp((Math.sin(beta)*13+car.steer*5)/Math.max(V,6),-1.7,1.7)*h;
+   const scrub=Math.abs(Math.sin(beta)),gain=(up?K.drive*1.25*Math.max(0,1-Math.pow(V/(K.vmax*.95),2)):-1.3)-scrub*(up?5:3.4)-(down?K.brake*.75:0)-(hand?3.5:0);
+   const V2=Math.max(0,V+gain*h);throttle=up?1:.2;
+   car.h=angle(way+beta);car.w=angle(car.h-was)/h;car.vx=Math.sin(way)*V2;car.vz=Math.cos(way)*V2;car.x+=car.vx*h;car.z+=car.vz*h;collideCar();continue;
+  }
   let a=0;throttle=0;
   if(up){if(u<-.4)a=K.brake;else{a=K.drive*Math.max(0,1-Math.pow(Math.max(0,u)/K.vmax,2));throttle=1}}
   if(down){if(u>.4)a=-K.brake;else{a=u>-K.reverse?-5:0;throttle=.6}}
@@ -409,18 +416,64 @@ function drive(dt){
   collideCar();
  }
  const fx=Math.sin(car.h),fz=Math.cos(car.h);
- car.u=car.vx*fx+car.vz*fz;car.slide=Math.abs(car.vx*fz-car.vz*fx);
+ car.u=car.vx*fx+car.vz*fz;car.slide=Math.abs(car.vx*fz-car.vz*fx);const lead=car.u>3?Math.atan2(car.vz*fx-car.vx*fz,car.u):0; // angle between the nose and the way it goes
  const accel=clamp((car.u-u0)/Math.max(dt,.001),-18,18);
- car.roll=damp(car.roll,clamp(car.w*car.u*K.roll,-.085,.085),7,dt);
- car.pitch=damp(car.pitch,clamp(-accel*.0045,-.055,.06),7,dt);
+ car.roll=damp(car.roll,clamp(car.w*car.u*K.roll*.6,-.045,.045),7,dt);
+ car.pitch=damp(car.pitch,clamp(-accel*.0028,-.03,.034),7,dt);
  car.spin+=car.u*dt/(K.r||.37);
- for(const w of car.wheels){w.wheel.rotation.x=hand&&!w.front?w.wheel.rotation.x:car.spin;if(w.front)w.pivot.rotation.y=car.steer*.5;}
+ for(const w of car.wheels){w.wheel.rotation.x=hand&&!w.front?w.wheel.rotation.x:car.spin;if(w.front)w.pivot.rotation.y=clamp(car.steer*.42-lead*.6,-.6,.6);}
+ const brake=down&&car.u>5;car.stopping=brake;trail(car,car.slide>2||hand&&car.u>3,brake,car.slide/7+(brake?.35:0)+(hand?.3:0),dt);driftScore(Math.abs(lead),dt);
  engineTune(car.u,throttle,car.slide,K.hybrid);
  if(car.helm)car.helm.rotation.z=-car.steer*1.9;
  place(car);
 }
 
+// ---------- Drift mode, tyre marks, smoke ----------
+let drift=false,points=0,calm=0;
+function setDrift(on){drift=on;$('mechDrift').classList.toggle('on',on);$('mechDrift').textContent=(on?'Дрифт включён':'Дрифт')+(PHONE?'':' · C');haptic('pick');if(!on)points=0}
+$('mechDrift').onclick=()=>{setDrift(!drift);c.focus()};
+addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&driving&&c.active()){e.preventDefault();setDrift(!drift)}});
+let bestDrift=0;try{bestDrift=+localStorage.getItem('bratva-drift')||0}catch{}
+function driftScore(beta,dt){
+ if(beta>.2&&car.u>4){points+=car.u*beta*dt*14;calm=0}
+ else if(points&&(calm+=dt)>.8){const n=Math.round(points);points=0;if(n>=120){const top=n>bestDrift;if(top){bestDrift=n;try{localStorage.setItem('bratva-drift',n)}catch{}}notify((top?'Новый рекорд заноса: ':'Занос: ')+n);haptic('good')}}
+}
+const MARKS=PHONE?700:1500,markPos=new Float32Array(MARKS*12),markCol=new Float32Array(MARKS*16),marksGeo=new T.BufferGeometry();let markAt=0;
+{const idx=new Uint16Array(MARKS*6);for(let i=0;i<MARKS;i++)idx.set([0,2,1,1,2,3].map(k=>k+i*4),i*6);
+ marksGeo.setAttribute('position',new T.BufferAttribute(markPos,3).setUsage(T.DynamicDrawUsage));marksGeo.setAttribute('color',new T.BufferAttribute(markCol,4).setUsage(T.DynamicDrawUsage));marksGeo.setIndex(new T.BufferAttribute(idx,1));
+ const m=new T.Mesh(marksGeo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.frustumCulled=false;m.renderOrder=1;scene.add(m);}
+const puffMap=(()=>{const n=document.createElement('canvas');n.width=n.height=64;const g=n.getContext('2d'),a=g.createRadialGradient(32,32,2,32,32,31);a.addColorStop(0,'#ffffffcc');a.addColorStop(.5,'#ffffff55');a.addColorStop(1,'#ffffff00');g.fillStyle=a;g.fillRect(0,0,64,64);return new T.CanvasTexture(n)})();
+const puffs=Array.from({length:PHONE?14:30},()=>{const s=new T.Sprite(new T.SpriteMaterial({map:puffMap,color:'#d9d6cf',transparent:true,depthWrite:false,opacity:0}));s.visible=false;s.life=0;scene.add(s);return s});let puffAt=0,puffWait=0;
+function puffStep(dt){for(const s of puffs)if(s.visible){s.life-=dt*.95;if(s.life<=0){s.visible=false;continue}s.position.y+=dt*.55;s.position.x+=s.dx*dt;s.position.z+=s.dz*dt;const k=1-s.life;s.scale.setScalar(.6+k*2.3);s.material.opacity=.42*s.life*Math.min(1,k*6)}}
+function trail(o,slip,brake,power,dt){  // o: any car, also one driven by a friend
+ const s=Math.sin(o.h),k=Math.cos(o.h),on=slip||brake;puffWait-=dt;
+ o.wheels.forEach((w,i)=>{
+  const lx=w.pivot.position.x,lz=w.pivot.position.z,x=o.x+lx*k+lz*s,z=o.z-lx*s+lz*k;
+  if(!on||!brake&&w.front){w.last=null;return}
+  const p=w.last;if(!p){w.last=[x,z,0,0,0];return}
+  const dx=x-p[0],dz=z-p[1],L=Math.hypot(dx,dz);if(L<.16)return;if(L>4){w.last=[x,z,0,0,0];return}
+  const nx=-dz/L*.105,nz=dx/L*.105,j=markAt*12,q=markAt*16,a=Math.min(.62,.16+power*.42),y=.082;
+  markPos.set(p[4]?[p[2],y,p[3],p[2]-(p[2]-p[0])*2,y,p[3]-(p[3]-p[1])*2]:[p[0]+nx,y,p[1]+nz,p[0]-nx,y,p[1]-nz],j);markPos.set([x+nx,y,z+nz,x-nx,y,z-nz],j+6);
+  for(let n=0;n<4;n++)markCol.set([.012,.011,.01,n<2?p[4]||0:a],q+n*4);
+  markAt=(markAt+1)%MARKS;w.last=[x,z,x+nx,z+nz,a];marksGeo.attributes.position.needsUpdate=marksGeo.attributes.color.needsUpdate=true;
+  if(power>.45&&!w.front&&puffWait<=0){puffWait=PHONE?.09:.05;const f=puffs[puffAt=(puffAt+1)%puffs.length];f.visible=true;f.life=1;f.position.set(x,.25,z);f.dx=o.vx*.12+(Math.random()-.5);f.dz=o.vz*.12+(Math.random()-.5)}
+ });
+}
+
 // ---------- Getting in and out ----------
+let riding=null;                       // {id, seat, car, lost}: a passenger of another player
+const SEATS=[[-.43,-.02],[.43,-.02],[-.43,-1.13],[.43,-1.13]];
+const aboard=()=>driving||!!riding;
+function nearSeat(){if(!c.riders)return null;let best=null,d=4.2;for(const o of cars){if(!o.taken||!o.root.visible)continue;const q=Math.hypot(player.x-o.x,player.z-o.z);if(q<d&&c.riders(o.taken).length<3){d=q;best=o}}return best;}
+function rideStart(o){
+ const used=c.riders(o.taken).map(p=>p.seat),seat=[1,2,3].find(n=>!used.includes(n));if(!seat){notify('В машине нет места');return}
+ car=o;riding={id:o.taken,seat,car:o,lost:0};mark.visible=!!o.spec.seated;shadow.visible=false;c.jumpReset();vel.set(0,0,0);player.set(o.x,0,o.z);c.yaw=angle(o.h+Math.PI);orbit=0;snap=true;
+ $('mechSpeed').hidden=false;document.body.classList.add('mech-driving','mech-riding');engineStart();burst(300,.25,.14);haptic('door');notify('Ты едешь с другом: '+c.nameOf(o.taken));
+}
+function rideStop(why){
+ if(!riding)return;const o=riding.car,spot=exitSpot();riding=null;mark.visible=true;shadow.visible=true;mark.rotation.set(0,o.h,0);if(spot)player.set(spot[0],0,spot[1]);vel.set(0,0,0);lean=pitchLean=0;heading=null;
+ $('mechSpeed').hidden=true;document.body.classList.remove('mech-driving','mech-riding');engineStop();snap=true;c.yaw=angle(o.h+Math.PI);burst(300,.2,.14);haptic('door');if(why)notify(why);
+}
 const nearCar=()=>{let best=null,d=3.6;for(const o of cars){const q=Math.hypot(player.x-o.x,player.z-o.z);if(o.root.visible&&!o.taken&&q<d){d=q;best=o}}return best;};
 function clear(x,z){return !blocked(x,z)&&!onAnyCar(x,z,.3)&&!solids.some(([a,b,d,e])=>x>a-.22&&x<b+.22&&z>d-.22&&z<e+.22)&&!people.some(p=>Math.hypot(p.x-x,p.z-z)<.5);}
 function reachable(x,z){for(let i=1;i<=10;i++){const px=lerp(car.x,x,i/10),pz=lerp(car.z,z,i/10);
@@ -437,14 +490,17 @@ function exitSpot(){  // the driver's side first
 const button=$('mechCar'),jumpBtn=document.querySelector('[data-k="Space"]'),runBtn=document.querySelector('[data-k="ShiftLeft"]');
 const showDriver=()=>!!(car.spec.seated&&c.actor());
 function setDriving(on){
+ document.querySelector('.help').innerHTML=on?'<b>W</b> газ · <b>S</b> тормоз · <b>A D</b> руль · <b>Пробел</b> ручник':'<b>WASD</b> ходить · <b>Shift</b> бежать · <b>мышь</b> смотреть';
  driving=on;mark.visible=!on||showDriver();shadow.visible=!on;bump=0;
  if(!on){mark.rotation.x=mark.rotation.z=0;lean=pitchLean=0;heading=null;}
  jumpBtn.textContent=on?'Ручник':'Прыг.';runBtn.style.visibility=on?'hidden':'';
- $('mechSpeed').hidden=!on;document.body.classList.toggle('mech-driving',on);
+ $('mechSpeed').hidden=$('mechDrift').hidden=!on;haptic('door');points=0;document.body.classList.toggle('mech-driving',on);
  on?engineStart():engineStop();
 }
 function toggle(){
  if(!c.active())return;
+ if(riding){if(Math.abs(riding.car.u)>4)notify('Подожди, пока машина притормозит');else rideStop();return}
+ if(!driving&&!nearCar()){const o=nearSeat();if(o){rideStart(o);return}}
  if(driving){
   if(Math.hypot(car.vx,car.vz)>3){notify('Сначала притормози');return}
   const spot=exitSpot();if(!spot){notify('Здесь не выйти, отъедь немного');return}
@@ -454,7 +510,7 @@ function toggle(){
  }else{
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
   car=next;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
-  notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'джойстик: газ, тормоз и руль':'WASD · Пробел ручник · F выйти'));
+  notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'зелёная кнопка — газ, красная — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
  }
 }
 button.onclick=()=>{toggle();c.focus()};
@@ -509,6 +565,7 @@ function camSolid(x,y,z){
   const furniture=inHall((a+b)/2,(d+e)/2);
   if(!furniture||y<1.25)return true;
  }
+ if(c.north.inside(x,z,.18,y))return true;
  for(const t of trunks){const q=Math.hypot(x-t.x,z-t.z);if(q<t.r+.14&&y<t.h)return true;if(q<t.crown&&y>t.h*.24&&y<t.h)return true;}
  return false;
 }
@@ -520,14 +577,16 @@ function reach(from,to){  // how far along from→to the view stays in the open 
  return 1;
 }
 const focus=new T.Vector3(),pivot=new T.Vector3(),want=new T.Vector3(),look=new T.Vector3();
-let frac=1,snap=true,orbit=0,lastDrag=0,fx=0,fz=0;
+let sideView=0,frac=1,snap=true,orbit=0,lastDrag=0,fx=0,fz=0;
 function follow(dt,camPos,aim){
- const yaw=c.yaw,pitch=c.pitch,zoom=c.zoom,s=Math.sin(yaw),k=Math.cos(yaw);
+ const driving=aboard(),yaw=c.yaw,pitch=c.pitch,zoom=c.zoom,s=Math.sin(yaw),k=Math.cos(yaw);
  let height,side=0,distance,ahead=0;
  if(driving){
   const speed=Math.hypot(car.vx,car.vz);
   if(!c.dragging&&performance.now()-lastDrag>1400&&(speed>1.5))orbit=damp(orbit,0,3,dt);
-  c.yaw=angle(car.h+Math.PI+orbit);
+  // in a slide the view looks where the car is going, so the slide itself can be seen
+  const slip=speed>3&&car.u>0?angle(Math.atan2(car.vx,car.vz)-car.h):0;sideView=damp(sideView,clamp(slip,-1.1,1.1)*.72,5,dt);
+  c.yaw=angle(car.h+sideView+Math.PI+orbit);
   focus.set(car.x,0,car.z);
   distance=zoom*1.62+1.1+Math.min(1.1,speed*.05);height=1.5+Math.sin(Math.max(.02,pitch+.14))*distance*.8;
   pivot.set(car.x,1.55,car.z);
@@ -566,6 +625,7 @@ function look_(dx,dy,touch){
 
 // ---------- Passers-by ----------
 const people=[];
+P.walkers.push(...c.north.walkers);
 function person(route,t,coat,legs,hair,skin,pace){
  const [ax,az,bx,bz,w]=P.walkers[route%P.walkers.length],len=Math.hypot(bx-ax,bz-az);
  const g=new T.Group(),m=col=>new T.MeshStandardMaterial({color:col,roughness:.9}),top=m(coat),low=m(legs),flesh=m(skin);
@@ -610,8 +670,10 @@ person(1,.45,'#e3ddcf','#33465c','#1e1612','#b98063',1.1);
 person(2,.3,'#4f6b4a','#2d2d30','#2a1c12','#d09a7c',1.35);
 person(3,.6,'#6a5a86','#40444c','#8a6a3c','#c58e70',1.15);
 person(4,.35,'#b4692f','#262a33','#17110d','#d6a283',1.3);
+person(5,.4,'#3f5f7a','#2b2f3a','#3a281a','#d2a084',1.2);person(6,.3,'#a8493c','#35353d','#7a5a30','#dcae90',1);person(7,.5,'#6b6f45','#2c2c30','#1c1410','#c79274',1.3);
 function peopleStep(dt){
  for(const p of people){
+  if(dt)p.g.visible=p.shade.visible=Math.abs(p.z-player.z)<190;
   stepPerson(p,dt);
   if(!driving)continue;
   // A passer-by is never run over: the car is stopped short of them.
@@ -626,18 +688,24 @@ function update(dt){
  hitCool-=dt;bump=Math.max(0,bump-dt*.9);
  for(const g of signs)g.mesh.visible=true;
  for(const o of cars)if(o.door){o.doorT=Math.max(0,o.doorT-dt*1.3);o.door.rotation.y=Math.sin(Math.PI*o.doorT)*.95;}
+ puffStep(dt);
+ if(riding){
+  const o=riding.car;if(o.taken!==riding.id){if((riding.lost+=dt)>1.3)rideStop('Водитель вышел из машины')}else riding.lost=0;
+  if(riding){player.set(o.x,0,o.z);vel.set(0,0,0);mark.rotation.y=o.h;c.jumpReset();mechAnim={gait:0,dstride:0,crouch:0};engineTune(o.u,.4,0,o.spec.hybrid);$('mechSpeed').textContent=Math.round(Math.abs(o.u)*3.6)+' км/ч'}
+ }
  if(driving){
   drive(dt);player.set(car.x,0,car.z);vel.set(0,0,0);mark.rotation.y=car.h;c.jumpReset();
   mechAnim={gait:0,dstride:0,crouch:0};
-  $('mechSpeed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6)+' км/ч';
+  $('mechSpeed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6)+' км/ч'+(points>40?'  ·  '+Math.round(points):'');
  }
 }
 // Sitting posture with the hands on the wheel.
-function sitPose(j,steer){
+function sitPose(j,steer,guest){
  j.hips.position.x=0;j.hips.rotation.set(0,0,0);j.spine.rotation.set(-.1,0,0);j.chest.rotation.set(.02,0,0);j.neck.rotation.set(.06,0,0);j.head.rotation.set(0,-steer*.25,0);
  for(const s of [-1,1]){
   j['leg'+s].rotation.set(-1.5,0,s*.07);j['knee'+s].rotation.x=.5;j['foot'+s].rotation.x=.55;
   j['arm'+s].rotation.set(-.62-s*steer*.14,0,-s*.03);j['elbow'+s].rotation.x=-.8;j['palm'+s].rotation.y=-s*.3;
+  if(guest){j['arm'+s].rotation.set(-.42,0,s*.02);j['elbow'+s].rotation.x=-.62}
  }
 }
 // A fresh, self-contained copy of a car for scenes outside free roam (the duel). Not added to any scene.
@@ -662,23 +730,24 @@ function model(name='blue',{driver}={}){
 // Called after pose(): puts the hero behind the right-hand wheel.
 const hip=new T.Vector3(),seatAt=new T.Vector3();
 function seat(){
- if(!driving||!car.spec.seated)return;
+ if(!aboard()||!car.spec.seated)return;const [sx,sz]=SEATS[riding?riding.seat:0];
  const actor=c.actor();if(!actor)return;
  const j=actor.joints;
  actor.shade.visible=false;c.rig.position.set(0,0,0);
- sitPose(j,car.steer);
+ sitPose(j,car.steer,riding);
  car.root.updateMatrixWorld(true);
  mark.rotation.set(car.pitch,car.h,car.roll);mark.updateMatrixWorld();
  hip.set(0,j.hips.rest.y*c.rig.scale.y,0).applyQuaternion(mark.quaternion);
- mark.position.copy(seatAt.set(-.43,.80,-.02).applyMatrix4(car.shell.matrixWorld)).sub(hip);
+ mark.position.copy(seatAt.set(sx,.80,sz).applyMatrix4(car.shell.matrixWorld)).sub(hip);
 }
 function hud(){
- const show=driving||(c.active()&&!!nearCar());
+ const seatCar=!aboard()&&c.active()&&!nearCar()?nearSeat():null,show=aboard()||!!seatCar||(c.active()&&!!nearCar());
  if(button.hidden===show)button.hidden=!show;
- const label=driving?(PHONE?'Выйти':'Выйти · F'):((nearCar()?.spec.title||'За руль')+(PHONE?'':' · F'));if(button.textContent!==label)button.textContent=label;
- const bar=$('mechStamina');bar.hidden=driving||stamina>99.5;bar.firstElementChild.style.width=stamina+'%';bar.classList.toggle('low',tired);
+ const label=aboard()?(PHONE?'Выйти':'Выйти · F'):seatCar?'Сесть к другу: '+c.nameOf(seatCar.taken)+(PHONE?'':' · F'):((nearCar()?.spec.title||'За руль')+(PHONE?'':' · F'));if(button.textContent!==label)button.textContent=label;
+ const bar=$('mechStamina');bar.hidden=aboard()||stamina>99.5;bar.firstElementChild.style.width=stamina+'%';bar.classList.toggle('low',tired);
 }
 function leave(){
+ rideStop();
  for(const g of signs)g.mesh.visible=true;
  if(driving){const spot=exitSpot();setDriving(false);if(spot)player.set(spot[0],0,spot[1]);car.vx=car.vz=car.w=car.u=0;car.roll=car.pitch=0;place(car);tell(car);}
  button.hidden=true;$('mechStamina').hidden=true;mark.visible=true;engineStop();
@@ -688,11 +757,11 @@ function reset(){
  lean=pitchLean=crouch=crouchV=dip=0;heading=null;stamina=100;tired=false;orbit=0;snap=true;mark.rotation.x=mark.rotation.z=0;
 }
 function hide(){leave();for(const o of cars){o.root.visible=false;o.shade.visible=false;}}
-function suspend(){mark.visible=true;mark.rotation.x=mark.rotation.z=0;if(driving)engineStop();}
-function resume(){if(driving){mark.visible=showDriver();engineStart();}snap=true;}
+function suspend(){mark.visible=true;mark.rotation.x=mark.rotation.z=0;if(aboard())engineStop();}
+function resume(){if(aboard()){mark.visible=showDriver();engineStart();}snap=true;}
 
 // ---------- Switching heroes on the spot ----------
-const swap=id=>{if(!c.active())return;c.hero(id);if(driving)mark.visible=showDriver();};
+const swap=id=>{if(!c.active())return;c.hero(id);haptic('pick');if(aboard())mark.visible=showDriver();};
 $('mechPrev').onclick=()=>{swap(c.heroId()-1);c.focus()};$('mechNext').onclick=()=>{swap(c.heroId()+1);c.focus()};
 addEventListener('keydown',e=>{const n=/^(Digit|Numpad)([1-7])$/.exec(e.code);if(n&&!e.repeat&&c.active()){e.preventDefault();swap(+n[2]-1)}});
 function minimap(g,mapX,mapZ){
@@ -703,25 +772,32 @@ const told={},round2=v=>Math.round(v*100)/100;
 function tell(o){told[o.name]=[o.name,round2(o.x),round2(o.z),round2(o.h)];c.onPark?.(told[o.name]);}
 const moved=()=>Object.values(told);
 const carNamed=n=>cars.find(o=>o.name===n);
-function parked(v){const o=Array.isArray(v)&&carNamed(v[0]);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-140,140),z:clamp(v[2],-140,140),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
-function ghost(id,name,x,z,h,steer,u,dt){  // a car somebody else is driving
+function parked(v){const o=Array.isArray(v)&&carNamed(v[0]);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-700,700),z:clamp(v[2],-700,700),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
+function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is driving
  const o=carNamed(name);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}
  for(const q of cars)if(q!==o&&q.taken===id)q.taken=null;
- o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:0,pitch:0});place(o);
- o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=steer*.5}if(o.helm)o.helm.rotation.z=-steer*3.7*.5;
+ o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:0,pitch:0});place(o);trail(o,sliding>0,sliding<0,Math.min(1,Math.abs(sliding)/7),dt);
+ o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=steer*.42}if(o.helm)o.helm.rotation.z=-steer*3.7*.5;
  return o;
 }
 function release(id){for(const o of cars)if(o.taken===id){o.taken=null;o.vx=o.vz=o.u=0}}
 const free=()=>cars.forEach(o=>o.taken=null);
-function passenger(o,root,rig,actor){  // puts another player's hero behind the wheel
+function passenger(o,root,rig,actor,seat=0){const [sx,sz]=SEATS[seat]||SEATS[0];  // puts another player's hero behind the wheel
  rig.visible=!!o.spec.seated;if(!o.spec.seated)return;
- actor.shade.visible=false;rig.position.set(0,0,0);sitPose(actor.joints,o.steer);o.root.updateMatrixWorld(true);
+ actor.shade.visible=false;rig.position.set(0,0,0);sitPose(actor.joints,o.steer,seat);o.root.updateMatrixWorld(true);
  root.rotation.set(o.pitch,o.h,o.roll);root.updateMatrixWorld();
- hip.set(0,actor.joints.hips.rest.y,0).applyQuaternion(root.quaternion);root.position.copy(seatAt.set(-.43,.80,-.02).applyMatrix4(o.shell.matrixWorld)).sub(hip);
+ hip.set(0,actor.joints.hips.rest.y,0).applyQuaternion(root.quaternion);root.position.copy(seatAt.set(sx,.80,sz).applyMatrix4(o.shell.matrixWorld)).sub(hip);
 }
 const strideRate=real=>Math.PI*2/(real<4.3?lerp(1.25,2.4,real/4.3):lerp(2.4,3.5,clamp((real-4.3)/3.9,0,1)));
-return mechApi={model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
+function go(x,z){  // jump to a place on the map, together with the car
+ if(riding){notify('Сначала выйди из машины');return false}
+ if(driving){let q=0;while(blocked(x+q,z+q)||onAnyCarBut(x+q,z+q))if((q+=1.2)>12)break;Object.assign(car,{x:x+q,z:z+q,vx:0,vz:0,w:0,u:0});for(const w of car.wheels)w.last=null;place(car);player.set(car.x,0,car.z)}
+ else{let q=0;while(!clear(x+q,z+q))if((q+=.7)>9)break;player.set(x+q,0,z+q);vel.set(0,0,0)}
+ snap=true;return true;
+}
+const onAnyCarBut=(x,z)=>cars.some(o=>o!==car&&o.root.visible&&onCar(x,z,1.4,o));
+return mechApi={go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
  lens:()=>55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1),
- get driving(){return driving},get stamina(){return stamina},get crouch(){return crouch}};
+ get driving(){return aboard()},get stamina(){return stamina},get crouch(){return crouch}};
 }
