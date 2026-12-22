@@ -552,23 +552,23 @@ button.onclick=()=>{toggle();c.focus()};
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&c.active()){e.preventDefault();toggle()}});
 
 // ---------- Walking ----------
-let lean=0,pitchLean=0,crouch=0,crouchV=0,dip=0,heading=null,fall=0,stamina=100,tired=false,stepIndex=0;
+let skates=0,onIce=false,lean=0,pitchLean=0,crouch=0,crouchV=0,dip=0,heading=null,fall=0,stamina=100,tired=false,stepIndex=0;
 function walk(dt,dir,running){
  const input=dir.lengthSq()>0;
  if(running&&input&&!tired){stamina=Math.max(0,stamina-(vel.length()>4.6?8.5:0)*dt);if(!stamina){tired=true;notify('Дыхание сбилось')}}
  else{stamina=Math.min(100,stamina+(input?11:22)*dt);if(stamina>30)tired=false}
  const run=running&&!tired,deep=WORLD.swim(player.x,player.z),icy=WORLD.frozen&&c.north.wet(player.x,player.z);if(deep>.45&&c.jump===0)c.vert=0;
  let speed=vel.length(),a=speed>.01?Math.atan2(vel.x,vel.z):mark.rotation.y,accel=0;
- const grounded=c.jump===0,top=lerp(run?8.2:4.3,run?2.7:1.7,deep);
+ const grounded=c.jump===0,top=icy?(run?10.4:6):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(icy&&!onIce){onIce=true;notify('На коньках · '+(PHONE?'джойстик до края':'Shift')+' — быстрее');burst(2400,.12,.3,'bandpass')}else if(!icy&&skates<.02)onIce=false;
  if(input){
   const want=Math.atan2(dir.x,dir.z),diff=angle(want-a),plant=grounded&&speed>2.6&&Math.abs(diff)>2.2;
   if(speed<1.2&&grounded)a=want;
-  else if(!plant){const rate=(grounded?lerp(13,4.6,clamp((speed-2)/6,0,1))*(icy?.22:lerp(1,.3,deep)):1.8),d=clamp(diff,-rate*dt,rate*dt);a+=d}
+  else if(!plant){const rate=(grounded?lerp(13,4.6,clamp((speed-2)/6,0,1))*(icy?.34:lerp(1,.3,deep)):1.8),d=clamp(diff,-rate*dt,rate*dt);a+=d}
   const target=plant?0:top*(1-.3*clamp((Math.abs(diff)-.6)/1.6,0,1));
   const limit=(target>speed?(speed<4.3?19:8.5):(plant?30:13))*(icy?.28:lerp(1,.3,deep));
   const next=grounded?speed+clamp(target-speed,-limit*dt,limit*dt):damp(speed,target,1,dt);
   accel=(next-speed)/Math.max(dt,.001);speed=next;
- }else if(grounded){const next=Math.max(0,speed-(icy?1.5:lerp(9,2.6,deep)+speed*.9)*dt);accel=(next-speed)/Math.max(dt,.001);speed=next;}
+ }else if(grounded){const next=Math.max(0,speed-(icy?1.1:lerp(9,2.6,deep)+speed*.9)*dt);accel=(next-speed)/Math.max(dt,.001);speed=next;}
  vel.set(Math.sin(a)*speed,0,Math.cos(a)*speed);
  const x0=player.x,z0=player.z;
  // Each axis is tested on its own, so the hero slides along a wall.
@@ -584,12 +584,12 @@ function walk(dt,dir,running){
  lean=damp(lean,grounded?clamp(-turnRate*speed*.0062,-.2,.2):0,8,dt);
  pitchLean=damp(pitchLean,grounded?clamp(accel*.0075,-.11,.12):0,7,dt);
  const cycle=real<4.3?lerp(1.25,2.4,real/4.3):lerp(2.4,3.5,clamp((real-4.3)/3.9,0,1));
- const dstride=grounded&&real>.15?real*dt*Math.PI*2/cycle:0;
- mechAnim={gait:grounded?clamp(real/3.1,0,1):0,dstride,crouch};
+ const dstride=skates>.4?(real>.4&&input?dt*(3+real*.26):0):grounded&&real>.15?real*dt*Math.PI*2/cycle:0;
+ mechAnim={gait:grounded?clamp(real/3.1,0,1):0,dstride,crouch};if(skates>.02)mechAnim.skate={k:skates,v:clamp(real/5,0,1),push:input?1:0};
  const lie=WORLD.float(swimmer,player.x,player.z,real,performance.now()/1000,dt);if(lie&&c.jump===0){mechAnim.swim=lie;swimNoise-=dt*(.35+real*.42);if(swimNoise<0){swimNoise=1;burst(1300,.05+real*.03,.32,'bandpass')}if(!swam&&lie.deep>.5){swam=true;burst(800,.32,.55,'bandpass');haptic('bump')}if(lie.deep>.5)return {moving:false,sprint:false}}else swam=false;
  const step=Math.floor((c.stride+dstride-Math.PI/2)/Math.PI);
  if(step!==stepIndex){stepIndex=step;const indoor=inHall(player.x,player.z);
-  if(dstride&&real>1)burst(indoor?900:560,(indoor?.11:.065)+Math.min(.07,real*.008),.085);}
+  if(dstride&&real>1&&skates>.4)burst(3100,.035+Math.min(.05,real*.005),.2,'bandpass');else if(dstride&&real>1)burst(indoor?900:560,(indoor?.11:.065)+Math.min(.07,real*.008),.085);}
  return {moving:real>.45,sprint:real>5.6};
 }
 const swimmer={};let swimNoise=0,swam=false;

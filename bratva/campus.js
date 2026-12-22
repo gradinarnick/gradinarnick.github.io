@@ -223,8 +223,11 @@ block(-24.5,-22,-5,3,5.6);roofOn(-24.5,-22,-5,3,5.6,1.5);face(-23.25,3,0).archWi
  for(const x of [-2,2]){f.box(copper,x,1.55,2.2,.16,2.8,.16);solid(x1+2.05,x1+2.35,zc+x-.15,zc+x+.15);}
  for(const g of [face(-43,z1,0),face(-43,z0,Math.PI),face(x0,zc,-Math.PI/2)])for(const x of [-4.8,-1.6,1.6,4.8])for(const y of [1.35,4.1,6.85])g.rectWin(x,y,1.2,1.5);
 }
-/* the low brick garage north of the lawn, behind the birches: brown roof on the satellite picture */
-{const x0=-20.4,x1=-12.6,z0=-73,z1=-53;box(orange,-16.5,1.5,-63,7.8,3,20);solid(x0,x1,z0,z1);roofOn(x0-.3,x1+.3,z0,z1,3,1.5,'z',mat('#6e4b41',{roughness:.7}));const f=face(x1,-63,Math.PI/2);for(let i=-2;i<=2;i++)f.box(mat('#5d6a63'),i*3.8,1.2,.05,2.8,2.4,.08);}
+/* the store and garage with the brown roof, where the satellite picture shows it: back by the НУК, its end to the paved yard */
+{const x0=-26.4,x1=-18,z0=-78.2,z1=-57.8,xc=(x0+x1)/2,zc=(z0+z1)/2,gate=mat('#5d6a63');box(orange,xc,1.6,zc,x1-x0,3.2,z1-z0);box(edge,xc,.2,zc,x1-x0+.14,.4,z1-z0+.14);solid(x0,x1,z0,z1);roofOn(x0-.3,x1+.3,z0,z1,3.2,1.6,'z',mat('#6e4b41',{roughness:.7}));
+ const f=face(x1,zc,Math.PI/2),e=face(xc,z1,0);for(let i=-2;i<=2;i++){f.box(gate,i*3.9,1.25,.05,2.8,2.5,.08);for(const y of [.7,1.3,1.9])f.box(edge,i*3.9,y,.1,2.8,.05,.03);}e.box(gate,0,1.35,.05,3.4,2.7,.08);for(const y of [.7,1.35,2])e.box(edge,0,y,.1,3.4,.05,.03);e.put(prism,orange,0,3.2,-.12,.24,1.58,x1-x0,Math.PI/2);}
+/* a grey plank shed behind the НУК (satellite picture) */
+{const x0=-52.6,x1=-45.8,z0=-62,z1=-51.6,xc=(x0+x1)/2,zc=(z0+z1)/2,wood=boards('#8d8a84');box(wood,xc,1.35,zc,x1-x0,2.7,z1-z0);solid(x0,x1,z0,z1);roofOn(x0-.25,x1+.25,z0-.2,z1+.2,2.7,1.5,'z',seam);const f=face(xc,z1,0),q=face(x1,zc,Math.PI/2);f.box(door,0,1.15,.05,1.7,2.3,.08);q.box(door,-2.4,1.05,.05,1,2.1,.08);q.rectWin(1.8,1.2,.9,.9);}
 
 const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.46,.46,.46);};
 /* ---------- Large L-shaped building across the eastern lane ---------- */
@@ -256,7 +259,7 @@ const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z
   for(let a=0;a<8;a++){const an=a*Math.PI/4+Math.PI/8;face(CX+Math.sin(an)*1.63,CZ+Math.cos(an)*1.63,an).archWin(0,h+6.5,.6,1.9);}
   put(cone8,silver,CX,h+10.3,CZ,5,2.2,5);put(cone8,silver,CX,h+13,CZ,2.2,6,2.2);put(cyl,iron,CX,h+16.6,CZ,.1,2,.1);box(iron,CX,h+16.9,CZ,.8,.08,.08);
   // glazed gable over the stairs to the church
-  {const f=face(X0,-88.6,-Math.PI/2);f.box(brickRed,0,1.15,2.1,5.6,2.3,4.2);f.box(dark,0,1.1,4.22,1.9,2,.08);f.box(white,0,2.35,2.1,5.9,.14,4.4);f.put(prism,glass,0,2.4,2.1,4.1,3.6,5.6,Math.PI/2);for(const k of [-1,1]){f.box(silver,k*1.45,4.15,2.1,.16,4.7,4.5,k*.66);f.box(white,k*1.45,4.15,4.2,.2,4.7,.14,k*.66);}for(const x of [-1.6,0,1.6])f.box(white,x,2.4+(1.8-Math.abs(x)*.64),4.17,.09,3.6-Math.abs(x)*1.28,.06);solid(X0-4.2,X0,-91.4,-85.8);}
+  {const f=face(X0,-88.6,-Math.PI/2);f.box(brickRed,0,1.15,1.35,5.6,2.3,2.7);f.box(dark,0,1.1,2.72,1.9,2,.08);f.box(white,0,2.35,1.35,5.9,.14,2.9);f.put(prism,glass,0,2.4,1.35,2.6,3.6,5.6,Math.PI/2);for(const k of [-1,1]){f.box(silver,k*1.45,4.15,1.35,.16,4.7,3,k*.66);f.box(white,k*1.45,4.15,2.7,.2,4.7,.14,k*.66);}for(const x of [-1.6,0,1.6])f.box(white,x,2.4+(1.8-Math.abs(x)*.64),2.67,.09,3.6-Math.abs(x)*1.28,.06);solid(X0-2.7,X0,-91.4,-85.8);}
  }
  // eastern wing
  block(71,94,-96,-84,11);roofOn(71,94,-96,-84,11,4.2);
@@ -267,19 +270,22 @@ const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z
 /* ---------- Ground: streets, plaza, garden paths ---------- */
 const strip=(m,x0,x1,z0,z1,y)=>box(m,(x0+x1)/2,y-.03,(z0+z1)/2,x1-x0,.06,z1-z0);
 // map data: [x1,z1,x2,z2,width]
-const roads=[[-130,56,130,56,7.5],[-62,56,-62,-130,6],[42,56,42,-130,5.5],[-62,-14,42,-14,4],[11,-14,11,-78,4.6],[11,-78,42,-78,4.6],
- [0,32,0,8,4.6],[-46,11,32,11,2.6],[-44,26.6,34,26.6,2],[30,26.6,30,-12,2],[-22,-14,-22,-75,2.2],[-30,-75.6,-22,-75.6,2.2]];
-for(const [i,[a,b,c,d,w]] of roads.entries()){
- const len=Math.hypot(c-a,d-b),ry=Math.atan2(c-a,d-b),x=(a+c)/2,z=(b+d)/2,m=i<3?asphalt:i<6?concrete:pave,y=.03+i*.0012;
- if(m===pave){const pm=paving(w,len);pm.color.set('#eadfd2');box(pm,x,y-.03,z,w,.06,len,ry);for(const k of [-1,1])box(rose,x+k*Math.cos(ry)*(w/2-.11),y+.004,z-k*Math.sin(ry)*(w/2-.11),.22,.01,len,ry);}
- else{box(m,x,y-.03,z,w,.06,len,ry);if(i>=3)for(const k of [-1,1])box(curb,x+k*Math.cos(ry)*(w/2),y,z-k*Math.sin(ry)*(w/2),.18,.1,len,ry);}
+const roads=[[-130,56,130,56,7.5],[-62,56,-62,-130,6],[42,56,42,-130,5.5],[-62,-14,42,-14,4],[11,-14,11,-86.3,4.6],[11,-78,42,-78,4.6],
+ [-21,-14,-21,-57.6,8],[-13.2,-53.6,-13.2,-87.4,7.4],[-13.2,-84,11,-84,4.6],
+ [0,32,0,8,4.6],[-46,11,32,11,2.6],[-44,26.6,34,26.6,2],[30,26.6,30,-12,2]],LANES=9;
+// kerbs and edgings are laid in short pieces and left out where another lane or path crosses
+const covered=(x,z,me,m=.12)=>roads.some(([a,b,c,d,w],i)=>{if(i===me)return false;const u=c-a,v=d-b,L=Math.hypot(u,v),t=((x-a)*u+(z-b)*v)/L,q=Math.abs((x-a)*v-(z-b)*u)/L,o=i<3?.05:0;return t>-o&&t<L+o&&q<w/2+m;});
+for(const [i,[a,b,c,d,w]] of roads.entries()){if(i<3)continue;
+ const len=Math.hypot(c-a,d-b),ry=Math.atan2(c-a,d-b),x=(a+c)/2,z=(b+d)/2,lane=i<LANES,y=lane?.034:.036+(i-LANES)*.006,ux=(c-a)/len,uz=(d-b)/len;
+ if(lane)box(concrete,x,y-.03,z,w,.06,len,ry);else{const pm=paving(w,len);pm.color.set('#eadfd2');box(pm,x,y-.03,z,w,.06,len,ry);}
+ const [m,e,h,cy]=lane?[curb,.18,.1,.034]:[rose,.22,.01,y+.004],off=lane?w/2:w/2-.11,n=Math.max(1,Math.round(len/(lane?1.2:.65)));
+ for(const k of [-1,1]){const px=k*Math.cos(ry)*off,pz=-k*Math.sin(ry)*off;let from=-1;for(let q=0;q<=n;q++){const t=(q+.5)*len/n,free=q<n&&!covered(a+ux*t+px,b+uz*t+pz,i);if(free&&from<0)from=q;if(!free&&from>=0){const l=(q-from)*len/n,t0=(q+from)/2*len/n;box(m,a+ux*t0+px,cy,b+uz*t0+pz,e,h,l,ry);from=-1;}}}
 }
-for(let x=-124;x<=124;x+=8)strip(curb,x,x+3.4,55.94,56.06,.045);
 strip(plazaPave,-30,28,32,51,.048);
 for(let i=0;i<5;i++)for(let j=0;j<3;j++)strip(rose,8+i*4,11+i*4,33.5+j*4,36.5+j*4,.052);
 for(const [x,z,w] of [[-18,44,11],[-2,39,9],[17,47,10]]){strip(curb,x-w/2-.2,x+w/2+.2,z-1.2,z+1.2,.07);strip(soil,x-w/2,x+w/2,z-1,z+1,.085);for(const k of [-.3,0,.3])thuja(x+k*w,z,1.7,.75);}
 // lattice of garden paths
-for(const k of [-1,1]){for(const x of [9,19])strip(pave,k*x-.65,k*x+.65,11,26.6,.05);strip(pave,k>0?2.3:-24,k>0?27:-2.3,18.1,19.4,.052);}
+for(const k of [-1,1]){for(const x of [9,19])strip(pave,k*x-.65,k*x+.65,12.3,25.6,.033);strip(pave,k>0?2.3:-24,k>0?27:-2.3,18.1,19.4,.037);}
 strip(rose,-2.3,2.3,25.5,25.9,.06);strip(rose,-2.3,2.3,12.7,13.1,.06);
 
 /* ---------- Front fence with posts, lamps, benches ---------- */
@@ -291,12 +297,12 @@ function fenceRun(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(
  for(const y of [.32,1.3])box(postRed,mx,y,mz,L,.07,.07,ry);box(edge,mx,.08,mz,L,.16,.34,ry);
  const step=PHONE?.36:.24;for(let q=step;q<L;q+=step){const u=q%l/l,h=1.62-.32*Math.sin(u*Math.PI);box(postRed,x0+ux*q,h/2+.12,z0+uz*q,.045,h,.045);}
  solid(Math.min(x0,x1)-.12,Math.max(x0,x1)+.12,Math.min(z0,z1)-.12,Math.max(z0,z1)+.12);}
-for(const r of [[-54,FZ,-3.4,FZ],[3.4,FZ,37.4,FZ],[37.4,FZ,37.4,-11.2],[-54,FZ,-54,-11.2],[-54,-16.8,-54,-78.4],[-54,-78.4,-16.5,-78.4],[-16.5,-78.4,-16.5,-73],[-12.6,-72.5,8,-72.5]])fenceRun(...r);
+for(const r of [[-54,FZ,-3.4,FZ],[3.4,FZ,37.4,FZ],[37.4,FZ,37.4,-11.2],[-54,FZ,-54,-11.2],[-54,-16.8,-54,-78.4],[-54,-78.4,-26.6,-78.4]])fenceRun(...r);
 for(const k of [-1,1]){box(postRed,k*3.4,1.35,FZ,.55,2.7,.55);box(white,k*3.4,2.75,FZ,.72,.14,.72);put(blob,glow,k*3.4,3.05,FZ,.48,.48,.48);solid(k*3.4-.3,k*3.4+.3,FZ-.3,FZ+.3);
  for(let z=29.6;z<31.4;z+=.24)box(postRed,k*4.1,.8,z,.05,1.5,.05);} // open gate leaves
 function lamp(x,z){put(cyl,postRed,x,1.55,z,.11,3.1,.11);box(lampDark,x,3.13,z,.34,.07,.34);box(glow,x,3.34,z,.26,.36,.26);put(cone4,lampDark,x,3.65,z,.55,.26,.55,Math.PI/4);for(const a of [-1,1])for(const b of [-1,1])box(lampDark,x+a*.14,3.34,z+b*.14,.025,.38,.025);}
 for(const [x,z] of [[-4.6,13],[4.6,13],[-4.6,23.5],[4.6,23.5],[-14,12.7],[14,12.7],[-24,25],[24,25]])lamp(x,z);
-for(const [x,z] of [[-7,-20],[-30,-22],[3,-55],[25,-22]]){put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.5,.5,.5);}
+for(const [x,z] of [[-7,-18.2],[-30,-22],[8.2,-50],[25,-22]]){put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.5,.5,.5);}
 for(const [x,z] of [[-13.5,25.2],[13.5,25.2],[-14,-33.2]]){box(door,x,.46,z,1.7,.1,.45);box(door,x,.82,z+.22,1.7,.34,.07);for(const k of [-.7,.7])box(lampDark,x+k,.23,z,.08,.46,.4);}
 
 /* ---------- Greenery ---------- */
@@ -315,26 +321,27 @@ const aoMap=tex(96,96,g=>{const gr=g.createRadialGradient(48,48,1,48,48,48);gr.a
 const ao=new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false});
 function tree(x,z,h,i=1,solidTree=true){trees.push([x,z,h,i]);const w=h*[.32,.6,.83][i];put(plane,ao,x,.075,z,h*.75,h*.55,1,0,-Math.PI/2);for(let j=0;j<3;j++)put(plane,vegetation[i],x,h*.489,z,w,h,1,j*Math.PI/3+rand());if(solidTree)solid(x-.28,x+.28,z-.28,z+.28);}
 // big crowns seen on the photos: between the front blocks, by the tower, along the back yard
-for(const [x,z,q] of [[44.7,-101.5,8.5],[46.8,-106.6,9.5],[52.4,-108.4,8]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
+for(const [x,z,q] of [[46.6,-99,8.5],[46.8,-104.6,9.5],[50.2,-108.2,8]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
 tree(-39,21,9.5,2);tree(-50,17,8,2);
-// the courtyard after the photograph and the satellite picture: an open lawn before the НУК, weeping birches and firs only in its northern half,
-// one tall spruce by the main building, two thujas beside the porch
-for(const [x,z,q] of [[-7,-44.5,13],[-3.5,-47,14],[1.5,-45.5,12.5],[-8.5,-50,14],[-1,-53,15],[5,-50.5,13],[-6,-58,14],[1.5,-61,15],[6,-66,13]])tree(x,z,q,1);
-for(const [x,z,q] of [[4.5,-57,13],[-7.5,-65,12],[-9.5,-19.6,11.5]])spruce(x,z,q);
-for(const z of [-37.6,-26.4])thuja(-33.6,z,3.6,1.7);shrub(8,-22,2.6);
+// the courtyard after the photograph and the satellite picture: a paved yard before the НУК, an open lawn round the fountain,
+// one grove of tall birches between the two lanes in the north, three spruces behind the main building
+for(const [x,z,q] of [[-6.6,-60,14],[-3.4,-66.5,15],[-6.4,-73.5,13],[-1,-78,13],[4.4,-73.6,14],[5.8,-65.6,15],[2.4,-60.4,14],[-2.4,-56,14],[-9,-52,13],[-11.6,-46.4,12.5],[-3.6,-49.6,14],[3.4,-52.8,13],[2,-46,12.5]])tree(x,z,q,1);
+for(const [x,z,q] of [[-9.5,-19.4,11.5],[.4,-19.3,12],[6.4,-18.9,10.5]])spruce(x,z,q);
+for(const z of [-37.6,-26.4])thuja(-33.6,z,3.6,1.7);
 // a short alley of clipped lindens by the tower, round trees in the courtyard
 function linden(x,z,h,w=h*.62,white=true){trees.push([x,z,h,1]);put(cyl,trunk,x,h*.24,z,.24,h*.48,.24);if(white)put(cyl,whiteTrunk,x,.5,z,.27,1,.27);put(plane,ao,x,.075,z,w*1.5,w*1.3,1,0,-Math.PI/2);put(blob,bushCore,x,h*.66,z,w*.72,h*.5,w*.72,rand()*6);for(let i=0;i<3;i++)put(bushGeo,i?bush:hosta,x+Math.cos(i*2.1)*w*.1,h*(.62+i*.05),z+Math.sin(i*2.1)*w*.1,w*1.1,h*.62,w*1.1,rand()*6);solid(x-.2,x+.2,z-.2,z+.2);}
 for(let i=0;i<5;i++)linden(33.4,22-i*5.6,4.4+rand()*.5);
-for(let i=0;i<4;i++)tree(-71-rand()*4,30-i*42,8+rand()*3,2,false);
+// the row along the road, one small tree every four and a half metres
+for(let i=0;i<13;i++)linden(37.7,-18.4-i*4.45,3.3+rand()*.5,2.1);
 
-put(blob,concrete,-15.5,.75,11.8,2.1,1.9,1.7,.5,.2,.1);solid(-16.4,-14.6,11,12.6);
+put(blob,concrete,-15.5,.75,14.9,2.1,1.9,1.7,.5,.2,.1);solid(-16.4,-14.6,14.1,15.7);
 
 /* ---------- Courtyard: fountain, paved square, path, benches ---------- */
 const FX=0,FY=-32,fountain=(()=>{
  const stone=mat('#8f8577',{map:concrete.map,roughness:.8}),bronze=mat('#4a3d2c',{metalness:.35,roughness:.5}),rosePave=paving(12,12);rosePave.color.set('#d9a99a');const walk=paving(3.4,9);walk.color.set('#d9a99a');const walk2=paving(28,3);walk2.color.set('#d9a99a');
  const flat=(m,x0,x1,z0,z1,y)=>{if(z1<z0)[z0,z1]=[z1,z0];const o=mesh(new T.PlaneGeometry(x1-x0,z1-z0),m,(x0+x1)/2,y,(z0+z1)/2);o.rotation.x=-Math.PI/2;o.userData.noCast=true;};
- flat(rosePave,FX-6,FX+6,FY-6,FY+6,.056);flat(walk2,-35.8,FX-6,FY-1.5,FY+1.5,.054);flat(walk2,FX+6,8.6,FY-1.5,FY+1.5,.054);
- for(const k of [-1,1]){box(curb,FX,.06,FY+k*6.1,12.4,.13,.2);for(const q of [-1,1])box(curb,FX+k*6.1,.06,FY+q*3.85,.2,.13,4.5);for(const [a,b] of [[-35.8,FX-6.1],[FX+6.1,8.6]])box(curb,(a+b)/2,.05,FY+k*1.6,Math.abs(a-b),.11,.18);}
+ flat(rosePave,FX-6,FX+6,FY-6,FY+6,.056);flat(walk2,-35.8,-25.1,FY-1.5,FY+1.5,.054);flat(walk2,-16.9,FX-6,FY-1.5,FY+1.5,.054);flat(walk2,FX+6,8.6,FY-1.5,FY+1.5,.054);
+ for(const k of [-1,1]){box(curb,FX,.06,FY+k*6.1,12.4,.13,.2);for(const q of [-1,1])box(curb,FX+k*6.1,.06,FY+q*3.85,.2,.13,4.5);for(const [a,b] of [[-35.8,-25.1],[-16.9,FX-6.1],[FX+6.1,8.6]])box(curb,(a+b)/2,.05,FY+k*1.6,Math.abs(a-b),.11,.18);}
  const turned=(pts,m,seg=36)=>mesh(lathe(pts,seg),m,FX,.05,FY);
  turned([[2.75,0],[2.75,.5],[2.85,.52],[2.85,.62],[2.4,.62],[2.4,.2],[0,.2]],stone);
  turned([[.62,.2],[.62,.34],[.34,.45],[.24,.8],[.3,1.02],[.2,1.12],[.42,1.18],[1.02,1.36],[1.2,1.5],[1.24,1.55],[1.12,1.52],[.2,1.36],[.16,1.5],[.2,1.9],[.13,2.02],[.3,2.08],[.66,2.2],[.78,2.31],[.7,2.3],[.13,2.18],[.1,2.5],[.13,2.66],[.36,2.76],[.42,2.84],[.36,2.82],[.07,2.78],[.05,3.05],[0,3.1]],bronze);
@@ -410,7 +417,7 @@ sign('ГЛАВНЫЙ КОРПУС',0,7.14,9.3,4.6,.5);
 const metas=[{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
 const pins=metas.map(o=>{const r=mesh(new T.TorusGeometry(.46,.036,8,34),new T.MeshBasicMaterial({color:'#e7b76a'}),o.x,.105,o.z);r.rotation.x=-Math.PI/2;const pin=mesh(new T.OctahedronGeometry(.21),new T.MeshBasicMaterial({color:'#efc16e'}),o.x,.83,o.z);return {ring:r,pin};});
 
-const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}
+const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(north.colored.has(m)){const w=new T.Color('white');for(let i=0;i<a.length;i++)o.setColorAt(i,w);}if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}
 const blocked=(x,z)=>north.blocked(x,z)||z>-140&&Math.abs(x)<80&&collide.some(([a,b,c,d])=>x>=a-.3&&x<=b+.3&&z>=c-.3&&z<=d+.3);
 function frame(t,camera,overview,everything){const near=Math.hypot(camera.position.x,camera.position.z+30)<400;for(const o of own)o.visible=near;fountain(t,camera.position.x,camera.position.z);north.frameStep(t,camera,overview,everything);}
 return {roads,collide,metas,pins,blocked,trees,readyTrees,north,frame,noShadow:ao};

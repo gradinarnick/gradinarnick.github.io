@@ -599,6 +599,17 @@ function bindMark(group,list,id){
  if(data.collar)klausCollar(joints,geo,data.shirt);if(group!==body)group.scale.setScalar(data.tall||1);
  actors.set(group,{model,joints,sole:data.sole,shade,solid:data.solid});
 }
+// Skates: a boot frame and a blade under each foot, put on by themselves on the ice.
+let bladeG=null;const bladeM=()=>bladeM.m??=new T.MeshStandardMaterial({color:'#c9d0d6',metalness:.85,roughness:.25});
+function skatePose(a,k,v,push){
+ const j=a.joints;if(!a.blades){if(!bladeG){const parts=[[.013,.034,.31,0,-.03,.055],[.03,.03,.03,0,-.004,-.05],[.03,.03,.03,0,-.004,.14]];const pos=[],nor=[],ix=[];for(const [w,h,d,x,y,z] of parts){const g=new T.BoxGeometry(w,h,d);g.translate(x,y,z);const o=pos.length/3;pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);ix.push(...[...g.index.array].map(q=>q+o))}bladeG=new T.BufferGeometry();bladeG.setAttribute('position',new T.Float32BufferAttribute(pos,3));bladeG.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bladeG.setIndex(ix)}
+  a.blades=[-1,1].map(s=>{const m=new T.Mesh(bladeG,bladeM());m.position.set(0,-j['foot'+s].rest.y+.0,0);j['foot'+s].add(m);return m})}
+ for(const m of a.blades)m.visible=k>.35;if(k<.01)return;
+ const p=Math.sin(stride),b=k*(.35+.65*v),set=(o,x,y,z)=>{o.rotation.x=mix(o.rotation.x,x,k);if(y!==null)o.rotation.y=mix(o.rotation.y,y,k);if(z!==null)o.rotation.z=mix(o.rotation.z,z,k)};
+ set(j.hips,0,.1*p*v*push,-.07*p*v*push);set(j.spine,.1+.26*b,-.1*p*v*push,.05*p*v*push);set(j.chest,.05+.14*b,-.12*p*v*push,0);j.neck.rotation.x=mix(j.neck.rotation.x,-.16*b,k);j.head.rotation.x=mix(j.head.rotation.x,-.14*b,k);
+ for(const s of [-1,1]){const w=Math.max(0,s*p)*v*push,g=Math.max(0,-s*p)*v*push,leg=-.16-.42*b+.62*w-.1*g,knee=.3+.52*b-.44*w+.12*g;set(j['leg'+s],leg,s*.22*w,s*(.42*w+.02));j['knee'+s].rotation.x=mix(j['knee'+s].rotation.x,knee,k);j['foot'+s].rotation.x=mix(j['foot'+s].rotation.x,-leg-knee+.25*w-.36*b*.0,k);
+  set(j['arm'+s],.18*b-s*.62*p*v*push,0,s*(.14+.3*b));set(j['elbow'+s],-.35-.3*b,null,null)}
+}
 function animateActor(group,time,air,swing,fighter){
  const {model,joints:j,sole,shade}=actors.get(group),idle=1-gait,breath=Math.sin(time*2.36)*idle;
  shade.visible=!choosing&&!(mechAnim?.swim?.deep>.3)&&!(Math.abs(group.parent.position.x)<4&&group.parent.position.z<6&&group.parent.position.z>-6);
@@ -624,10 +635,11 @@ function animateActor(group,time,air,swing,fighter){
  j['foot'+s].rotation.x=fighter?0:-leg-knee+gait*(-.19*f+.24*recovery+.18*runBlend);
  }
  if(fighter?.shape)movesApplyPose(j,fighter.shape);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
+ const skate=!fighter&&!choosing&&mechAnim?.skate,own=actors.get(group);if(skate)skatePose(own,skate.k*(1-air*.5),skate.v,skate.push);else if(own.blades)for(const m of own.blades)m.visible=false;
  group.updateWorldMatrix(true,false);group.updateMatrixWorld(true);
  const v=new T.Vector3();let bottom=2;
  for(const i of sole){v.fromBufferAttribute(model.geometry.attributes.position,i);model.applyBoneTransform(i,v);bottom=Math.min(bottom,v.y)}
- group.position.y=.074-Math.min(.12,bottom)*group.scale.y*(1-air)+air*.02;if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
+ group.position.y=.074-Math.min(.12,bottom)*group.scale.y*(1-air)+air*.02+(skate?.047*skate.k*(1-air):0);if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
 }
 
 let stride=0,gait=0,runBlend=0;
@@ -2989,7 +3001,8 @@ async function netStart(){
  if(heroNeeded())return;
  NET.busy=true;$('netBtn').textContent='Подключаюсь…';
  try{
-  NET.bus=await netOpen(NET.room,{n:NET.name,h:selected},{join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
+  const common=/^bratva(-\d+)?$/.test(NET.room),open=()=>netOpen(NET.room,{n:NET.name,h:selected},{join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
+  for(let n=1;;n++)try{NET.bus=await open();break}catch(e){if(!e.full||!common||n>30)throw e;NET.room=n>0?'bratva-'+(n+1):NET.room}   // the common campus is full: the next one opens
   NET.on=true;document.body.classList.add('online');$('netBtn').textContent='По сети';openPick();
  }catch(e){$('netBtn').textContent=(e.message||'Не получилось')+'. Ещё раз';NET.bus=null}
  NET.busy=false;netPanel();
@@ -3068,7 +3081,7 @@ function netPeople(dt){
   const joints=actors.get(p.rig).joints;p.root.rotation.set(0,turn,0);p.root.position.set(x,up+floor,z);p.rig.rotation.set(0,0,0);
   p.shadow.visible=!driving;p.shadow.position.y=.104-up;
   const was=[stride,gait,runBlend,mechAnim];stride=p.stride;gait=p.gait;runBlend=p.run;
-  const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};const lie=driving||fight?null:WORLD.float(p,x,z,real,t+p.hero%9,dt);if(lie)mechAnim.swim=lie;
+  const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};const lie=driving||fight?null:WORLD.float(p,x,z,real,t+p.hero%9,dt);if(lie)mechAnim.swim=lie;const ice=!driving&&!fight&&WORLD.frozen&&campus.north.wet(x,z);p.ice=mix(p.ice||0,ice?1:0,1-Math.exp(-6*dt));if(p.ice>.02){mechAnim.skate={k:p.ice,v:Math.min(1,real/5),push:1};if(p.ice>.4)mechAnim.dstride=real>.4?dt*(3+real*.26):0}
   const act=typeof b[7]==='string'&&!ride?b[7]:'';
   pose(dt,real>.45,real>5.6,up,t+p.hero%9*1.7,fight?{act:0,duration:1,move:0,guard:false,stun:0,shape:netShape(p,act,dt)}:null,[],p.rig);
   p.stride=stride;p.gait=gait;p.run=runBlend;[stride,gait,runBlend,mechAnim]=was;
@@ -3779,7 +3792,7 @@ rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
 }
 window.__race={start:rcStart,track:rcTrack,defs:RC_DEFS,menu:rcMenu,result:()=>rcResult(),leave:()=>rcFinish(),get now(){return RC},pilot(v=true){if(RC)RC.pilot=v}};   // for the tests
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=37;
+const UI_VERSION=38;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
