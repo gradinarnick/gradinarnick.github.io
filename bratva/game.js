@@ -1,12 +1,12 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id), host=$('game'), T=THREE;
-let renderer;try{renderer=new T.WebGLRenderer({antialias:!(PHONE&&devicePixelRatio>1.9),powerPreference:PHONE?'high-performance':'low-power'});}catch{renderer=new CampusCanvasRenderer(T);}
-renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.6:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
+let renderer;try{renderer=new T.WebGLRenderer({antialias:!(PHONE&&devicePixelRatio>1.9),powerPreference:'low-power'});}catch{renderer=new CampusCanvasRenderer(T);}
+renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
 host.appendChild(renderer.domElement);renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Трёхмерная сцена кампуса');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(53,1,.1,230), sky=new T.Color('#a5cee5');
 scene.background=sky;scene.fog=new T.Fog(sky,121,246);scene.add(new T.HemisphereLight('#c4dcff','#b78a68',1.13));const sun=new T.DirectionalLight('#ffdeb4',2.73);sun.position.set(-36,60,41);scene.add(sun);
 let seed=31;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const a=new T.CanvasTexture(c);a.colorSpace=T.SRGBColorSpace;a.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return a;}
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const a=new T.CanvasTexture(c);a.colorSpace=T.SRGBColorSpace;a.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),PHONE?3:8);return a;}
 const brick=tex(256,192,(g,w,h)=>{g.fillStyle='#77483b';g.fillRect(0,0,w,h);for(let j=0;j<16;j++)for(let i=-1;i<9;i++){let v=100+Math.floor(rand()*38),x=i*32+(j%2)*16;g.fillStyle='rgb('+[v+12,Math.floor(v*.42),Math.floor(v*.32)]+')';g.fillRect(x,j*12,31,11);}for(let i=0;i<20000;i++){let a=rand();g.fillStyle=a>.5?'#ffffff09':'#20100d20';g.fillRect(rand()*w,rand()*h,1,1);}});brick.wrapS=brick.wrapT=T.RepeatWrapping;
 function noise(base,tints){return tex(144,144,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<10000;i++){g.fillStyle=tints[Math.floor(rand()*tints.length)];g.fillRect(rand()*w,rand()*h,rand()*2+.5,rand()*2+.5);}});}
 const grass=noise('#67744d',['#788a5677','#a4a46e69','#43583880','#3148285c']),stone=noise('#bcaa92',['#8f877060','#e8dfca5f','#6b615638']);for(const t of [grass,stone])t.wrapS=t.wrapT=T.RepeatWrapping;grass.repeat.set(57,57);
@@ -64,7 +64,7 @@ groundReady.then(()=>{if(renderer.texCache){renderer.texCache=new WeakMap();rend
 if(typeof mechTrees!=='undefined')mechTrees.push(...campus.trees); // [x,z,height,kind] for car and camera collision
 camera.far=520;camera.updateProjectionMatrix();
 if(renderer.shadowMap){
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=PHONE?T.PCFShadowMap:T.PCFSoftShadowMap;
  sun.castShadow=true;sun.position.set(-84,66,66);sun.target.position.set(0,0,-16);scene.add(sun.target);
  Object.assign(sun.shadow.camera,{left:-108,right:108,top:92,bottom:-92,near:1,far:300});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);
@@ -3322,7 +3322,7 @@ const mech=mechInit({T,scene,host,$,keys,player,vel,mark,shadow,collide,batch,no
  active:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden});
 phoneInit.jump=()=>{if(jump===0)vert=5.9};phoneInit.air=()=>jump;
 phoneInit({renderer,resize,keys,driving:()=>mech.driving,riding:()=>!!mech.riding,drift:()=>mech.drift,tap:code=>movesTap(code),hold:(code,on)=>on?heldFight.add(code):heldFight.delete(code),redraw:()=>renderer.render(scene,camera)});
-function loop(now){requestAnimationFrame(loop);phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.042);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){showcase(dt);return}if(duel){stepDuel(dt);return}
+function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){showcase(dt);return}if(duel){stepDuel(dt);return}
  let moving=false,sprint=false;if(started){front.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));delta.set(0,0,0);
  const held=(a,b)=>keys.has(a)||keys.has(b);
  if(held('KeyW','ArrowUp'))delta.add(front);if(held('KeyS','ArrowDown'))delta.sub(front);if(held('KeyD','ArrowRight'))delta.add(right);if(held('KeyA','ArrowLeft'))delta.sub(right);
@@ -3344,7 +3344,7 @@ function loop(now){requestAnimationFrame(loop);phoneFrame(now);if(phonePaused&&!
  if(overview){
  if(player.z>-130){camera.position.set(-128,112,66);camera.lookAt(4,0,-24)}else{camera.position.set(player.x+92,96,player.z+98);camera.lookAt(player.x,0,player.z)}
  }else{camera.position.copy(camPos);camera.position.y+=floorY;tmp.copy(aim);tmp.y+=floorY;camera.lookAt(tmp)}
- scene.fog.near=overview?250:60;scene.fog.far=overview?520:235;document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
+ scene.fog.near=overview?250:phoneFar()*.255;scene.fog.far=overview?520:phoneFar();document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
  if(window.__free){const f=window.__free;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}
  stage(player.x,player.z,t);
  renderer.render(scene,camera);if(Math.floor(t*15)!==Math.floor((t-dt)*15))minimap();}

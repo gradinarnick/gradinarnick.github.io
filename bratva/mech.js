@@ -50,7 +50,7 @@ let revs=0;
 function engineTune(speed,throttle,slide,hybrid){
  if(!engine||phoneCfg.engine===0)return;
  // five gears: the revs climb inside a gear and fall when it changes
- const n=audio.currentTime,u=Math.abs(speed),G=[0,7,14,22,31,46],g=Math.max(0,G.findIndex((v,i)=>i&&u<v)-1),k=clamp((u-G[g])/(G[g+1]-G[g]),0,1.05),want=u<.3?.12+throttle*.25:.28+.62*k+throttle*.1;
+ const n=audio.currentTime,u=Math.abs(speed),G=[0,5,10,15.5,21.5,31],g=Math.max(0,G.findIndex((v,i)=>i&&u<v)-1),k=clamp((u-G[g])/(G[g+1]-G[g]),0,1.05),want=u<.3?.12+throttle*.25:.28+.62*k+throttle*.1;
  revs+=(want-revs)*.22;const shake=1+.012*Math.sin(n*31)+.01*Math.sin(n*47);
  const hz=(34+revs*(hybrid?88:112))*shake;
  engine.o1.frequency.setTargetAtTime(hz,n,.03);engine.o2.frequency.setTargetAtTime(hz*.5,n,.03);
@@ -312,15 +312,15 @@ function turbineWheel(wheel,s,r){
  part(new T.ShapeGeometry(star),silver,s*.17,0,0,wheel).rotation.y=s*Math.PI/2;
 }
 const SPECS={
- yellow:{title:'Шмель',build:yellowBody,color:'#ffc23b',side:1,half:2.22,wheelbase:2.72,axle:1.36,drive:17,vmax:54,brake:24,reverse:10,grip:7.5,lat:11,low:.6,high:.17,roll:.0075,yaw:9},
- blue:{title:'Альфа-Братва',build:shell=>blueBody(shell),color:'#4d8dff',side:-1,half:2.34,wheelbase:2.8,axles:[1.28,-1.52],r:.385,drive:13,vmax:43,brake:21,reverse:8.5,grip:9,lat:9.5,low:.55,high:.15,roll:.0095,yaw:7,hybrid:true,seated:true}
+ yellow:{title:'Шмель',build:yellowBody,color:'#ffc23b',side:1,half:2.22,wheelbase:2.72,axle:1.36,drive:6.4,vmax:27.8,brake:15,reverse:6,grip:11,lat:14,low:.6,high:.17,roll:.0075,yaw:9},
+ blue:{title:'Альфа-Братва',build:shell=>blueBody(shell),color:'#4d8dff',side:-1,half:2.34,wheelbase:2.8,axles:[1.28,-1.52],r:.385,drive:5.6,vmax:27.8,brake:14,reverse:6,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7,hybrid:true,seated:true}
 };
 SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(shell,['#cfd4da','#eef1f4','#101214']),color:'#ffffff'};
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
 const shapeCar=k=>shell=>{const g=c.north.carGeo.bare(k),m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,color:SPECS[k].paint||'#8d9296',roughness:.3,metalness:.35,side:T.DoubleSide}));m.position.y=.02;shell.add(m);return {}},
- common={build:null,side:-1,r:.37,wheelbase:2.8,grip:9,lat:9.5,low:.55,high:.15,roll:.0095,yaw:7,color:'#dfe4e8',drive:12,vmax:41,brake:20,reverse:8};
-Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:12.5},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:13,vmax:38,roll:.013},
- van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:9.5,vmax:35,brake:16,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:10,vmax:36,brake:17,yaw:5.5,roll:.013}});
+ common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:5.4,vmax:27.8,brake:14,reverse:6};
+Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:5.3},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:5.2,vmax:26.4,roll:.013},
+ van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:4.2,vmax:23.6,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:4.3,vmax:23.6,brake:12,yaw:5.5,roll:.013}});
 const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','white','dark'];
 for(const k of KINDS.slice(2)){SPECS[k].build=shapeCar(k)}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
@@ -398,8 +398,9 @@ function collideCar(){
 function drive(dt){
  const held=(a,b)=>keys.has(a)||keys.has(b);
  const K=car.spec,up=held('KeyW','ArrowUp'),down=held('KeyS','ArrowDown'),hand=keys.has('Space');
- const soft=phoneCfg.steer||1,lever=phoneStick.wheel,turn=((held('KeyA','ArrowLeft')?1:0)-(held('KeyD','ArrowRight')?1:0)||-(lever||0))*Math.min(1.25,.5+.5*soft);
- car.steer=damp(car.steer,turn,(turn?6.5:10)*(.6+.4*soft),dt);
+ const soft=phoneCfg.steer||1,lever=Math.sign(phoneStick.wheel)*Math.pow(Math.abs(phoneStick.wheel),1.45),fast=clamp(Math.abs(car.u)/27,0,1),turn=((held('KeyA','ArrowLeft')?1:0)-(held('KeyD','ArrowRight')?1:0)||-(lever||0))*Math.min(1.25,.5+.5*soft);
+ car.steer=damp(car.steer,turn,(turn?6.5-2.6*fast:11)*(.6+.4*soft),dt);
+ car.gas=up?damp(car.gas||0,1,1.7,dt):0;   // the engine takes the pedal gradually
  const u0=car.u;let throttle=0;
  for(let step=0;step<3;step++){
   const h=dt/3,fx=Math.sin(car.h),fz=Math.cos(car.h),sx=fz,sz=-fx;
@@ -410,12 +411,14 @@ function drive(dt){
    const goal=clamp(car.steer*(hand?1.08:up?.8:.42),-1.1,1.1),was=car.h;
    beta=damp(beta,goal,Math.abs(goal)>Math.abs(beta)||goal*beta<0?3.5:2.4,h);
    way+=clamp((Math.sin(beta)*13+car.steer*5)/Math.max(V,6),-1.7,1.7)*h;
-   const scrub=Math.abs(Math.sin(beta)),gain=(up?K.drive*1.25*Math.max(0,1-Math.pow(V/(K.vmax*.95),2)):-1.3)-scrub*(up?5:3.4)-(down?K.brake*.75:0)-(hand?3.5:0);
+   const scrub=Math.abs(Math.sin(beta)),gain=(up?K.drive*1.35*Math.max(0,1-Math.pow(V/(K.vmax*.8),3)):-1.3)-scrub*(up?3:3.4)-(down?K.brake*.75:0)-(hand?3.5:0);
    const V2=Math.max(0,V+gain*h);throttle=up?1:.2;
    car.h=angle(way+beta);car.w=angle(car.h-was)/h;car.vx=Math.sin(way)*V2;car.vz=Math.cos(way)*V2;car.x+=car.vx*h;car.z+=car.vz*h;collideCar();continue;
   }
   let a=0;throttle=0;
-  if(up){if(u<-.4)a=K.brake;else{a=K.drive*Math.max(0,1-Math.pow(Math.max(0,u)/K.vmax,2));throttle=1}}
+  if(up){if(u<-.4)a=K.brake;else{const f=Math.max(0,u);a=(K.drive*(1-Math.pow(f/K.vmax,3))+.11*f)*(.35+.65*car.gas);throttle=1;
+    // in a sharp turn the car slows down by itself to a speed at which it can make it
+    const bend=lerp(K.vmax,12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
   if(down){if(u>.4)a=-K.brake;else{a=u>-K.reverse?-5:0;throttle=.6}}
   if(hand&&Math.abs(u)>.05)a-=Math.sign(u)*5.5;
   u+=a*h;
