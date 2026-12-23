@@ -1,0 +1,87 @@
+{
+  "name": "bratva-zaokski",
+  "productName": "Братва",
+  "version": "1.0.0",
+  "description": "Братва: Заокский",
+  "author": "gradinarnick",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "mac": "electron-builder --mac --publish never",
+    "win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "zaokski.bratva.desktop",
+    "files": [
+      "main.js",
+      "offline.html"
+    ],
+    "electronLanguages": [
+      "ru",
+      "en",
+      "en-US"
+    ],
+    "protocols": [
+      {
+        "name": "Братва",
+        "schemes": [
+          "bratva"
+        ]
+      }
+    ],
+    "afterPack": "./sign.js",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.games",
+      "icon": "build/icon-mac.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Bratva-Mac.dmg",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Микрофон нужен для разговора с друзьями в игре.",
+        "NSCameraUsageDescription": "Камера нужна, чтобы сделать своего героя по фото."
+      }
+    },
+    "dmg": {
+      "title": "Братва",
+      "sign": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon-win.png",
+      "artifactName": "Bratva-Windows.exe",
+      "executableName": "Bratva"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Братва",
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "ru_RU"
+      ],
+      "language": "1049"
+    }
+  }
+}

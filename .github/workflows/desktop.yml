@@ -1,0 +1,73 @@
+name: Desktop
+# Программа для Mac (.dmg) и Windows (.exe). Сама игра грузится с сайта, поэтому пересобирать нужно только при изменении самой программы.
+on:
+  push:
+    branches: [desktop]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, run: mac, file: Bratva-Mac.dmg }
+          - { os: windows-latest, run: win, file: Bratva-Windows.exe }
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run ${{ matrix.run }}
+      - name: Check the Mac program
+        if: matrix.run == 'mac'
+        run: |
+          hdiutil attach dist/Bratva-Mac.dmg -mountpoint /tmp/dmg -nobrowse
+          codesign --verify --deep --strict -v "/tmp/dmg/Братва.app"
+          lipo -archs "/tmp/dmg/Братва.app/Contents/MacOS/Братва"
+          cp -R "/tmp/dmg/Братва.app" /tmp/ && ("/tmp/Братва.app/Contents/MacOS/Братва" & P=$!; sleep 25; kill -0 $P && echo STARTED; screencapture -x shot-mac.png || true; kill $P)
+      - name: Check the Windows program
+        if: matrix.run == 'win'
+        shell: pwsh
+        run: |
+          Start-Process dist/Bratva-Windows.exe -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          $e = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter "*.exe" | Where-Object { $_.Name -notmatch 'Uninstall|elevate' } | Select-Object -First 1
+          $e.FullName
+          $p = Start-Process $e.FullName -PassThru; Start-Sleep 25
+          if ($p.HasExited) { exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/shot-win.png")
+          "STARTED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.run }}
+          path: |
+            dist/${{ matrix.file }}
+            shot-*.png
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: all }
+      - run: mkdir f && find all -type f -exec mv {} f/ \; && ls -la f
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-app
+          target_commitish: desktop
+          name: Братва для Mac и Windows
+          body: "Mac: Bratva-Mac.dmg. Windows: Bratva-Windows.exe. Игра внутри обновляется сама."
+          files: f/Bratva-*
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-check
+          target_commitish: desktop
+          prerelease: true
+          make_latest: "false"
+          name: Проверка запуска
+          body: "Снимки экрана с проверки сборки."
+          files: f/shot-*.png
