@@ -401,6 +401,7 @@ body:not(.online) #sayOpen,.online #netJoin,.choosing #dock,.aerial #dock,.close
 /* the version is always readable on the first screen, over the entrance too */
 #version{z-index:60!important;right:max(16px,env(safe-area-inset-right))!important;font-size:15px!important;font-weight:650;color:#ffffffd0!important;background:#0d0f1290;border-radius:10px;padding:5px 10px}
 #me .supnote{margin:0;display:grid;gap:9px;font-size:16px;line-height:1.45;color:var(--dim);max-width:34em}#me .supnote b{font-size:21px;font-weight:800;color:#fff}
+.fighting #talk{bottom:84px}
 /* instrument while driving (dash.js) */
 #mechSpeed{display:none!important}
 #dash{position:fixed;z-index:7;right:18px;bottom:18px;width:212px;height:212px;pointer-events:none;user-select:none;-webkit-user-select:none;font-family:Golos,sans-serif}
@@ -507,7 +508,7 @@ body.dashed:not(.phone) .actions{right:248px!important}
 #load div{width:min(70vw,340px);height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}#load i{display:block;height:100%;width:2%;background:#f3f4f6;transition:width .3s}</style>
 <div id="load"><b>БРАТВА</b><div><i id="loadBar"></i></div><p id="loadText">Загружаю кампус и героев</p></div>
 <script>
-const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 29114, "ccce763d"], ["music.js", 4741, "c5da0372"], ["netbus.js", 8342, "89763bd8"], ["heads.js", 13291, "d5b132b1"], ["wardrobe.js", 20581, "76377490"], ["facebase.js", 33621, "7d158001"], ["cars.js", 33204, "cdd6f397"], ["engines.js", 6118, "61136cba"], ["world.js", 43051, "0a0f9380"], ["mech.js", 79039, "bca78a77"], ["town.js", 296227, "e637ca2d"], ["north.js", 91270, "83882678"], ["campus.js", 46956, "d34dc0f4"], ["game.js", 868714, "01fc774d"]];
+const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 29114, "ccce763d"], ["music.js", 4741, "c5da0372"], ["netbus.js", 8342, "89763bd8"], ["heads.js", 13291, "d5b132b1"], ["wardrobe.js", 20581, "76377490"], ["facebase.js", 33621, "7d158001"], ["cars.js", 33204, "cdd6f397"], ["engines.js", 6118, "61136cba"], ["world.js", 43051, "0a0f9380"], ["mech.js", 79039, "bca78a77"], ["town.js", 296227, "e637ca2d"], ["north.js", 91270, "83882678"], ["campus.js", 46956, "d34dc0f4"], ["game.js", 870616, "fb83a736"]];
 (()=>{const bar=document.getElementById('loadBar'),text=document.getElementById('loadText'),total=FILES.reduce((s,f)=>s+f[1],0);let got=0,failed=false;
 const fail=()=>{if(failed)return;failed=true;text.textContent='Не удалось загрузить игру. Проверь интернет и обнови страницу.'};
 addEventListener('error',e=>{if(e.message&&!document.getElementById('load').hidden)fail()});
