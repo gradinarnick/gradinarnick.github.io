@@ -173,7 +173,7 @@ function material(){if(mat)return mat;
  const env=new T.CanvasTexture(c);env.colorSpace=T.SRGBColorSpace;env.mapping=T.EquirectangularReflectionMapping;
  mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:0,envMap:env,envMapIntensity:1.25});
  mat.onBeforeCompile=s=>{s.vertexShader='attribute float fin;varying float vFin;\n'+s.vertexShader.replace('#include <color_vertex>','vFin=fin;vColor=color;\n#ifdef USE_INSTANCING_COLOR\nif(fin>.5&&fin<1.5)vColor*=instanceColor.xyz;\n#endif');
-  s.fragmentShader='varying float vFin;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','int fk=int(vFin+.5);float roughnessFactor=fk==0?.78:fk==1?.13:fk==2?.06:fk==3?.24:fk==5?.03:.3;').replace('#include <metalnessmap_fragment>','float metalnessFactor=fk==1?.28:fk==3?.9:fk==5?1.:fk==2?.35:0.;').replace('#include <emissivemap_fragment>','if(fk==4)totalEmissiveRadiance+=diffuseColor.rgb*.55;')};
+  s.fragmentShader='varying float vFin;\n'+s.fragmentShader.replace('lie*cling*out1','lie*cling*out1*step(.5,vFin)*step(vFin,1.5)').replace('#include <roughnessmap_fragment>','int fk=int(vFin+.5);float roughnessFactor=fk==0?.78:fk==1?.13:fk==2?.06:fk==3?.24:fk==5?.03:.3;').replace('#include <metalnessmap_fragment>','float metalnessFactor=fk==1?.28:fk==3?.9:fk==5?1.:fk==2?.35:0.;').replace('#include <emissivemap_fragment>','if(fk==4)totalEmissiveRadiance+=diffuseColor.rgb*.55;')};
  mat.customProgramCacheKey=()=>'bratva-cars';return mat}
 const cache={};
 const parked=k=>cache[k]??=build(k,{fine:1,step:.34,archs:7,wheels:true}),full=(k,lite)=>cache['+'+k]??=build(k,lite?{open:true,fine:2,step:.11,archs:14}:{open:true,fine:3,step:.085,archs:18}),glass=(k,lite)=>full(k,lite).userData.glass;

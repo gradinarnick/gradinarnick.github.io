@@ -92,7 +92,7 @@ const skyMap=(()=>{const n=document.createElement('canvas');n.width=256;n.height
  const t=new T.CanvasTexture(n);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;return t})();
 const glass=new T.MeshStandardMaterial({color:'#1b2a33',roughness:.12,metalness:.5,envMap:skyMap,envMapIntensity:.8}),
  clearGlass=new T.MeshStandardMaterial({color:'#9fc4d6',roughness:.05,metalness:.3,envMap:skyMap,transparent:true,opacity:.24,depthWrite:false}),
- rubber=new T.MeshStandardMaterial({color:'#17181a',roughness:.95}),black=new T.MeshStandardMaterial({color:'#24262a',roughness:.6}),
+ rubber=new T.MeshStandardMaterial({color:'#17181a',roughness:.95}),black=Object.assign(new T.MeshStandardMaterial({color:'#24262a',roughness:.6}),{userData:{dry:true}}),
  steel=new T.MeshStandardMaterial({color:'#b9bdc2',roughness:.3,metalness:.7,envMap:skyMap,envMapIntensity:.6}),ivory=new T.MeshStandardMaterial({color:'#efe6d2',roughness:.55}),
  cloth=new T.MeshStandardMaterial({color:'#565b63',roughness:1}),
  lampF=new T.MeshStandardMaterial({color:'#fff6d6',emissive:'#ffe9a8',emissiveIntensity:.55}),lampR=new T.MeshStandardMaterial({color:'#8d1712',emissive:'#ff2414',emissiveIntensity:.22}),
@@ -706,13 +706,14 @@ function person(route,t,coat,legs,hair,skin,pace){
 }
 function stepPerson(p,dt){
  p.down=Math.max(0,(p.down||0)-dt);p.stun=Math.max(0,(p.stun||0)-dt);p.scare=Math.max(0,(p.scare||0)-dt);
+ if(p.free&&dt&&p.free(p,dt))return;const chat=p.stop>performance.now();
  const spot=(at,off)=>[p.ax+p.dx*at+p.dz*(p.lane*p.dir+off),p.az+p.dz*at-p.dx*(p.lane*p.dir+off)];
  let [x,z]=spot(p.at,p.off),go=1,dodge=0;
  const threat=driving&&Math.hypot(car.vx,car.vz)>1&&Math.hypot(car.x-x,car.z-z)<6.5;
  if(threat){const side=(x-car.x)*p.dz-(z-car.z)*p.dx;dodge=side>=0?2.1:-2.1;}
  else if(Math.hypot(player.x-x,player.z-z)<1&&!driving)go=0;
  else if(!driving){const o=cars.find(o=>o.root.visible&&onCar(...spot(p.at+p.dir,0),.3,o));if(o)dodge=1.6*(carLocal(x,z,o)[0]>0?1:-1);}
- if(p.down||p.stun)go=0;
+ if(p.down||p.stun||chat)go=0;
  if(dt){
   const off=damp(p.off,dodge,dodge?6:1.6,dt),[ox,oz]=spot(p.at,off);
   if(!blocked(ox,oz)||onAnyCar(ox,oz,.3))p.off=off;
@@ -722,7 +723,7 @@ function stepPerson(p,dt){
   [x,z]=spot(p.at,p.off);
  }
  p.x=x;p.z=z;p.g.position.set(x,.03+Math.abs(Math.cos(p.phase))*.025*go,z);
- const face=Math.atan2(p.dx*p.dir,p.dz*p.dir);p.g.rotation.y+=angle(face-p.g.rotation.y)*(dt?1-Math.exp(-8*dt):1);
+ const face=chat?Math.atan2(player.x-x,player.z-z):Math.atan2(p.dx*p.dir,p.dz*p.dir);p.g.rotation.y+=angle(face-p.g.rotation.y)*(dt?1-Math.exp(-8*dt):1);
  {p.fall=damp(p.fall||0,p.down>.5?1:0,p.down>.5?11:6,dt);p.g.rotation.order='YXZ';if(p.down)p.g.rotation.y=p.face+Math.PI;p.g.rotation.x=-1.45*p.fall-(p.stun?.28:0);p.g.position.y+=.16*p.fall}
  for(const l of p.limbs){const sw=Math.sin(p.phase)*l.s*.46*go;l.leg.rotation.x=sw;l.arm.rotation.x=-sw*.7;l.arm.rotation.z=l.s*.07;}
  p.shade.position.set(x,.1,z);
@@ -885,7 +886,7 @@ const onAnyCarBut=(x,z)=>cars.some(o=>o!==car&&o.root.visible&&onCar(x,z,1.4,o))
 function raceIn(name,x,z,h){if(riding)rideStop('');if(driving)leave();const o=carNamed(name);if(!o)return null;Object.assign(o,{x,z,h,vx:0,vz:0,u:0,w:0,steer:0,gas:0,roll:0,pitch:0,slide:0,taken:null});for(const w of o.wheels)w.last=null;o.root.visible=true;place(o);car=o;setDriving(true);points=0;setDrift(false);c.jumpReset();vel.set(0,0,0);player.set(x,0,z);c.yaw=angle(h+Math.PI);orbit=0;snap=true;return o}
 function raceOut(x,z){if(driving)setDriving(false);car.vx=car.vz=car.u=car.w=0;const o=car;car=cars[0];if(CALLED.test(o.name)){c.onDrop?.(o.name);drop(o)}player.set(x,0,z);vel.set(0,0,0);snap=true}
 const raceSnap=()=>{snap=true;place(car);for(const w of car.wheels)w.last=null};
-return mechApi={get onIce(){return onIce&&!aboard()},get iceBoost(){return iceBoost},icePush,glideOff(){glideSound(0,0,.1)},get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
+return mechApi={get onIce(){return onIce&&!aboard()},get iceBoost(){return iceBoost},icePush,glideOff(){glideSound(0,0,.1)},get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}else if(riding)rideStop('')},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
  view:nextView,get inside(){return indoors()},get firstPerson(){return !aboard()&&viewOf()===0},get gauge(){return gauge},get points(){return points},
  lens:()=>indoors()?66:55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1)+(mechRace?.fov||0),
  get driving(){return aboard()},get stamina(){return stamina},get crouch(){return crouch}};

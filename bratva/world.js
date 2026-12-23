@@ -115,7 +115,7 @@ const glows=new Set(),skip=new Set(),blades=[];for(const g of c.skip())g.travers
 if(GL){
  const road=new Set([north.asphalt,...(north.roadMats||[])]),slab=north.roadMats.at(-1).map.image,leafy=north.greenery.filter(g=>g[1]==='leaf').forEach(([m])=>{m.defines={...m.defines,CARD:''};m.needsUpdate=true}),frost=new Set(north.greenery.filter(g=>g[1]==='bush'||g[1]==='fir').map(g=>g[0])),seen=new Set();
  glass.defines={...glass.defines,LITWIN:''};
- scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||skip.has(o))return;if(o.material.isMeshLambertMaterial&&o.geometry.attributes.position.count>9000)blades.push(o);for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||seen.has(m)||m===glass||m===north.water)continue;if(m.emissive.getHexString()==='ffd99a')glows.add(m);if(m.emissive.getHex()>0)continue;seen.add(m);
+ scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||skip.has(o))return;if(o.material.isMeshLambertMaterial&&o.geometry.attributes.position.count>9000)blades.push(o);for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||seen.has(m)||m===glass||m===north.water||m.userData.dry)continue;if(m.emissive.getHexString()==='ffd99a')glows.add(m);if(m.emissive.getHex()>0)continue;seen.add(m);
   m.defines={...m.defines,SNOW:''};if(road.has(m)||m.map&&m.map.image===slab)m.defines.ROAD='';if(frost.has(m)||m.map&&m.map.repeat.x===3&&m.roughness===1&&!m.alphaTest)m.defines.FROST='';if(m===grassMesh.material)m.defines.LEAVES='';m.needsUpdate=true}});
 }
 // colour of the greenery: multiplied over its own picture

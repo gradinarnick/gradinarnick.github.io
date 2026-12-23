@@ -4021,7 +4021,7 @@ const NET={on:false,bus:null,players:new Map(),name:'',room:'',ask:null,asked:nu
 const netEl={};
 {const box=document.createElement('div');box.id='net';box.innerHTML=`
 <button id="netCount" hidden></button><button id="netFight" hidden></button><button id="netEye" hidden></button>
-<div id="netAsk" hidden><b></b><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
+<div id="netAsk" hidden><b></b><small></small><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
 <div id="netPanel" hidden><div class="box"><header><nav><button data-n="who"><i class="ti i-people"></i>Игроки</button><button data-n="all"><i class="ti i-chat"></i>Общий чат</button><button data-n="own"><i class="ti i-phone"></i>Личное</button><button data-n="place"><i class="ti i-room"></i>Комната</button></nav><button data-n="close" class="ib i-close" aria-label="Закрыть" title="Закрыть"></button></header>
 <section data-tab="who"><div class="voice"><p></p><button data-n="mic"></button></div><div id="netList"></div></section>
 <section data-tab="talk"><div id="talkWith"></div><form id="talkForm"><input id="talkText" maxlength="140" autocomplete="off" enterkeyhint="send"><button class="ib i-send" aria-label="Отправить"></button></form><div id="talkFast"></div><div id="talkLog" aria-live="polite"></div></section>
@@ -4172,18 +4172,21 @@ const netFree=p=>p&&!p.busy&&NET.on&&!duel&&!choosing&&started;
 function netInvite(id){
  const p=NET.players.get(id);if(!p||duel||choosing)return;
  if(p.busy){notify(p.name+' сейчас занят');return}
- netEl.netPanel.hidden=true;arenaAsk('Бой с '+p.name+': где?',a=>{if(!NET.players.has(id)||duel||choosing)return;NET.asked={id,arena:a.k,until:performance.now()+33000};NET.bus.send(id,{k:'ask',a:a.k,u:supWant()});notify('Жду ответа: '+p.name)});
+ netEl.netPanel.hidden=true;arenaAsk('Бой с '+p.name+': где?',a=>{if(!NET.players.has(id)||duel||choosing)return;const now=performance.now();NET.asked={id,arena:a.k,from:now,sent:now,until:now+41000};NET.bus.send(id,{k:'ask',a:a.k,u:supWant()});askLook()});
 }
 function netMessage(id,m){
  const p=NET.players.get(id);if(!p||!m||typeof m!=='object')return;
  if(m.k==='ask'){
-  if(duel||choosing||!started||NET.ask||mech.driving||raceBusy()){NET.bus.send(id,{k:'no',busy:1});return}
+  if(NET.ask?.id===id){NET.bus.send(id,{k:'askgot'});return}   // the same challenge once more
+  if(duel||choosing||!started||NET.ask||raceBusy()){NET.bus.send(id,{k:'no',busy:duel?2:choosing||!started?3:raceBusy()?4:1});notify(p.name+' вызывал тебя на бой');return}
   p.sup=supClean(m.u);if(NET.asked?.id===id){if(NET.bus.id<id)netBegin(id,0);return}   // both pressed at once
-  NET.ask={id,until:performance.now()+30000};netEl.netAsk.firstElementChild.textContent=p.name+' вызывает тебя на бой. '+arenaOf(m.a).n;netEl.netAsk.hidden=false;haptic('call')
+  NET.ask={id,until:performance.now()+42000};NET.bus.send(id,{k:'askgot'});netEl.netAsk.firstElementChild.textContent=p.name+' вызывает тебя на бой';netEl.netAsk.querySelector('small').textContent='Место: '+arenaOf(m.a).n;netEl.netAsk.hidden=false;haptic('call');callTone('in')
  }else if(m.k==='sea'){   // one season for the whole room: the last change wins, else that of whoever came first
   worldGot(m);
  }else if(m.k==='yes'){p.sup=supClean(m.u);if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
- else if(m.k==='no'){if(NET.asked?.id===id){NET.asked=null;notify(m.busy?p.name+' занят':p.name+' отказался')}}
+ else if(m.k==='no'){if(NET.asked?.id===id){NET.asked=null;askLook();notify(p.name+(!m.busy?' отказался':m.busy===2?' сейчас дерётся':m.busy===3?' сейчас в меню':m.busy===4?' сейчас в гонке':' сейчас занят'))}}
+ else if(m.k==='askgot'){if(NET.asked?.id===id){NET.asked.got=true;askLook()}}
+ else if(m.k==='askoff'){if(NET.ask?.id===id){NET.ask=null;netEl.netAsk.hidden=true;notify(p.name+' передумал')}}
  else if(m.k==='go'){
   const h=[netHero(p,netNum(m.h?.[0]|0,0,DOG_ID)),netNum(m.h?.[1]|0,0,DOG_ID)];   // [the other one, me]
   if(duel?.net?.peer===id||!duel&&!choosing&&started&&(NET.yes===id||NET.asked?.id===id))netEnter(id,1,h,m.m|0,m.a,supClean(m.u));else NET.bus.send(id,{k:'bye'})}
@@ -4211,11 +4214,19 @@ function netMessage(id,m){
 }
 netEl.netAsk.onclick=e=>{const a=e.target.dataset?.a;if(!a||!NET.ask)return;const id=NET.ask.id;NET.ask=null;netEl.netAsk.hidden=true;NET.yes=a==='yes'?id:null;NET.bus.send(id,{k:a,u:supWant()})};
 
+/* ---- I have challenged somebody: a line that waits, with the time and a way back ---- */
+const askEl2=document.createElement('div');askEl2.id='asking';askEl2.hidden=true;askEl2.innerHTML='<i></i><div><b></b><small></small></div><button></button>';document.body.append(askEl2);
+function askLook(){const a=NET.asked,r=rcAsked,o=a||r,p=o&&NET.players.get(o.id),now=performance.now();if(askEl2.hidden===!!p)askEl2.hidden=!p;if(!p)return;const kind=a?'s-fight':'s-flag';if(askEl2.firstChild.className!=='bi '+kind)askEl2.firstChild.className='bi '+kind;
+ const t=(a?'Бой с ':'Гонка с ')+p.name,s=callClock(now-o.from)+' · '+(o.got?'Вызов у него на экране, жду ответа':'Отправляю вызов'),[b,q]=askEl2.children[1].children;if(b.textContent!==t)b.textContent=t;if(q.textContent!==s)q.textContent=s}
+askEl2.lastChild.onclick=()=>{const a=NET.asked,r=rcAsked;if(a){NET.bus.send(a.id,{k:'askoff'});NET.asked=null}else if(r){NET.bus.send(r.id,{k:'raceoff'});rcAsked=null}askLook()};
+// a letter may get lost: until he has got it, it goes again
+function askStep(now){const a=NET.asked,r=rcAsked;if(a&&!a.got&&now-a.sent>4000){a.sent=now;NET.bus.send(a.id,{k:'ask',a:a.arena,u:supWant()})}if(r&&!r.got&&now-r.sent>4000){r.sent=now;NET.bus.send(r.id,rcLetter(r))}if(a||r||!askEl2.hidden)askLook()}
+
 /* ---- a fight ---- */
 function netBegin(id,mid){const p=NET.players.get(id);if(!p)return;const h=[selected,p.hero],a=mid&&duel?.net?ARENA.k:NET.asked?.arena||'square';NET.bus.send(id,{k:'go',m:mid,h:h.map(v=>v>=100?ME_ID:v),a,u:supWant()});netEnter(id,0,h,mid,a,p.sup)}
 function netEnter(id,side,h,mid,arena,sup){
  const p=NET.players.get(id);NET.ask=NET.asked=null;NET.yes=null;netEl.netAsk.hidden=netEl.netPanel.hidden=meetEl.hidden=true;document.body.classList.remove('netpanel');$('padPanel')?.querySelector('[data-do=close]')?.click();
- if(mech.driving)mech.toggleOut();
+ if(mech.driving||mech.riding)mech.toggleOut();
  cup=null;picks=[h[0],h[1]];arenaNext=arenaOf(arena);enterDuel(true);duel.kinds=side?[sup,supWant()]:[supWant(),sup];window.bratvaSide=side;
  duel.net={side,peer:id,mid,held:new Set(),taps:new Set(),queue:[],got:0,mySeq:0,mine:[],seq:0,last:0,snap:null,heard:performance.now(),events:[],eventId:0,eventGot:0,sent:0};
  for(const i of [0,1])$('label'+i).textContent=nickFight(i);
@@ -4407,7 +4418,7 @@ function netFrame(dt){
  if(!choosing)netPeople(dt);
  worldStep();
  if(NET.ask&&now>NET.ask.until){NET.bus.send(NET.ask.id,{k:'no'});NET.ask=null;netEl.netAsk.hidden=true}
- if(NET.asked&&now>NET.asked.until){NET.asked=null;notify('Нет ответа')}
+ if(NET.asked&&now>NET.asked.until){NET.bus.send(NET.asked.id,{k:'askoff'});NET.asked=null;notify('Нет ответа')}askStep(now);
  const roam=started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden;
  let close=null,best=3.4;if(roam&&!mech.driving&&!NET.ask)for(const p of NET.players.values())if(!p.busy&&!p.away&&p.buf.length&&p.buf.at(-1).length<9){const q=Math.hypot(p.buf.at(-1)[1]-player.x,p.buf.at(-1)[2]-player.z);if(q<best){best=q;close=p}}
  NET.close=close?.id;const label=close?(NET.asked?.id===close.id?'Жду ответа…':close.name):'';
@@ -4416,7 +4427,8 @@ function netFrame(dt){
 }
 // beside another player: his name and three small buttons
 const uiIcon=(b,icon,name)=>{b.className='ib i-'+icon;b.textContent='';b.title=name;b.setAttribute('aria-label',name);return b};
-const meetEl=document.createElement('div');meetEl.id='meet';meetEl.hidden=true;{const b=document.createElement('b'),say=document.createElement('button');uiIcon(netEl.netFight,'fight','Вызвать на бой'+(PHONE?'':' · G'));netEl.netFight.hidden=false;uiIcon(say,'chat','Написать лично');say.onclick=()=>NET.close&&sayShow(true,NET.close);meetEl.append(b,netEl.netFight,say);document.body.append(meetEl)}
+const capBtn=(b,icon,text,key='')=>{uiIcon(b,icon,text+(PHONE||!key?'':' · '+key));b.classList.add('cap');b.dataset.t=text;return b};   // a picture and the word
+const meetEl=document.createElement('div');meetEl.id='meet';meetEl.className='meet';meetEl.hidden=true;{const b=document.createElement('b'),say=document.createElement('button');capBtn(netEl.netFight,'fight','На бой','G');uiIcon(askEl2.lastChild,'close','Отменить вызов');netEl.netFight.hidden=false;uiIcon(say,'chat','Написать лично');say.onclick=()=>NET.close&&sayShow(true,NET.close);meetEl.append(b,netEl.netFight,say);document.body.append(meetEl)}
 netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
 const netShut=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');netEl.talkText.blur();if(!PHONE)renderer.domElement.focus()};
@@ -4436,7 +4448,7 @@ function netPanel(){
  const P=netEl.netPanel,talk=SAY.tab==='all'||SAY.tab==='own';for(const b of P.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.n===SAY.tab);for(const s of P.querySelectorAll('section'))s.hidden=s.dataset.tab!==(talk?'talk':SAY.tab);if(P.hidden)return;
  netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle();
  ownerMails();const mic=P.querySelector('[data-n=mic]');mic.textContent=VOICE.on?'Выключить микрофон':'Включить микрофон';mic.classList.toggle('main',!VOICE.on);P.querySelector('.voice p').textContent=!NET.players.size?'Пока ты один. Ссылка для друзей во вкладке «Комната».':VOICE.call?'Ты в личном разговоре: '+(NET.players.get(VOICE.call)?.name||'')+'. Остальные тебя не слышат.':'Голос рядом слышат все. Далеко: звони лично.';
- netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'')+(VOICE.call===p.id?' · говорит с тобой':performance.now()-(p.telAt||-1e9)<16000?' · говорит по телефону':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);uiIcon(go,'fight','Вызвать на бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>netOpenTab('own',p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(callRow(p),say,go,raceRow(p),voiceRow(p));if(ownerIs()){const u=uidOf(p.id),k=document.createElement('button');uiIcon(k,'own','Управлять игроком');k.classList.add('s-user');k.onclick=()=>{netShut();ownerOpen('here',u)};w.append(k);if(OWNER.mail[u]){const m=document.createElement('small');m.className='mail';m.textContent=OWNER.mail[u];row.classList.add('hasmail');row.append(b,s,m,w);return row}}row.append(b,s,w);return row}));
+ netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'')+(VOICE.call===p.id?' · говорит с тобой':performance.now()-(p.telAt||-1e9)<16000?' · говорит по телефону':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);capBtn(go,'fight','На бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>netOpenTab('own',p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(go,raceRow(p),callRow(p),say,voiceRow(p));if(ownerIs()){const u=uidOf(p.id),k=document.createElement('button');uiIcon(k,'own','Управлять игроком');k.classList.add('s-user');k.onclick=()=>{netShut();ownerOpen('here',u)};w.append(k);if(OWNER.mail[u]){const m=document.createElement('small');m.className='mail';m.textContent=OWNER.mail[u];row.classList.add('hasmail');row.append(b,s,m,w);return row}}row.append(b,s,w);return row}));
  if(talk)talkDraw();
  P.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;P.querySelector('[data-n=room]').textContent='Другая комната';P.querySelector('[data-n=owner]').hidden=!modIs();
 }
@@ -4637,7 +4649,8 @@ function lifeStrike(){
  if(NET.on)for(const p of NET.players.values()){if(p.x===undefined||p.busy||p.away||!p.root?.visible||p.buf.at(-1)?.length>8)continue;const d=near(p.x,p.z);if(d<best){best=d;who=p;man=null}}
  for(const p of mech.people){if(p.down>0)continue;const d=near(p.x,p.z);if(d<best){best=d;man=p;who=null}}
  if(!who&&!man)return;const big=HIT.n===2,x=(who||man).x,z=(who||man).z;mark.rotation.y=Math.atan2(x-player.x,z-player.z);movesSfx.hit(big?1.2:.8);haptic(big?'heavy':'hit');movesPuff(x-fx*.2,1.45,z-fz*.2,'white',big?8:4,1.4,.022,4,.25);
- if(man){man.hits=(man.hits||0)+1;if(big||man.hits>2){man.down=2.6;man.hits=0;man.face=f}else man.stun=.5;man.scare=6;if(!(performance.now()-(HIT.fine||0)<4000)){HIT.fine=performance.now();lifeAdd(-5,0,'Ударил прохожего')}}
+ if(man&&npcStruck(man,big))return;
+ if(man){man.angry=performance.now();man.hits=(man.hits||0)+1;if(big||man.hits>2){man.down=2.6;man.hits=0;man.face=f}else man.stun=.5;man.scare=6;if(!(performance.now()-(HIT.fine||0)<4000)){HIT.fine=performance.now();lifeAdd(-5,0,'Ударил прохожего')}}
  else{NET.bus.send(who.id,{k:'hit',n:HIT.n});const back=performance.now()-(HIT.from.get(who.id)||-1e9)<25000;if(!back&&performance.now()-(HIT.sent.get(who.id)||-1e9)>8000){HIT.sent.set(who.id,performance.now());lifeAdd(-1,0,'Начал драку')}}}
 function lifeHurt(p,m){
  const now=performance.now();if(!lifeRoam()||HIT.down||now<HIT.safe||p.x===undefined||Math.hypot(p.x-player.x,p.z-player.z)>3.4||now-(p.hitAt||0)<220)return;p.hitAt=now;HIT.from.set(p.id,now);lifeAudio();movesSfx.hit(.9);haptic('hurt');JOB.sweep=0;
@@ -4651,6 +4664,7 @@ const lifeAct=()=>HIT.down?'down':TRICK.k?TRICK.k:performance.now()<HIT.until?HI
 let lifeWait=0,lifePrize=null;
 function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
+ npcStep();
  const now=performance.now(),roam=lifeRoam();
  lifeDuel();
  // working time: only while he moves or sweeps, a pause longer than ten seconds does not count
@@ -4854,8 +4868,8 @@ function voiceStep(dt){
 function voiceHeard(p,m){p.heard=performance.now();p.way=m.w==='pack'?'pack':'rtc';p.talk=0;if(!p.told&&VOICE.on&&p.sending){p.told=true;if(VOICE.call!==p.id)notify(p.name+' тебя слышит')}}
 
 /* a private talk: the plate always tells what is going on now, with the time, both voices and the reason when something is wrong */
-const callEl=document.createElement('div');callEl.id='call';callEl.hidden=true;callEl.innerHTML='<i class="who"></i><div><b></b><small></small></div><i class="lv me" title="Твой голос"><u></u><u></u><u></u></i><i class="lv him"><u></u><u></u><u></u></i><button data-a="yes"></button><button data-a="mute"></button><button data-a="end"></button>';document.body.append(callEl);
-const callBt=k=>callEl.querySelector('[data-a='+k+']');uiIcon(callBt('yes'),'phone','Ответить');uiIcon(callBt('end'),'hang','Закончить');uiIcon(callBt('mute'),'mic','Выключить свой микрофон');
+const callEl=document.createElement('div');callEl.id='call';callEl.hidden=true;callEl.innerHTML='<button data-a="small"></button><i class="who"></i><div><b></b><small></small></div><i class="lv me" title="Твой голос"><u></u><u></u><u></u></i><i class="lv him"><u></u><u></u><u></u></i><button data-a="yes"></button><button data-a="mute"></button><button data-a="end"></button>';document.body.append(callEl);
+const callBt=k=>callEl.querySelector('[data-a='+k+']');uiIcon(callBt('yes'),'phone','Ответить');uiIcon(callBt('end'),'hang','Закончить');uiIcon(callBt('mute'),'mic','Выключить свой микрофон');uiIcon(callBt('small'),'small','Свернуть');callBt('small').classList.add('s-small');let callBig=true,callFold=0;const callSize=v=>{callBig=v;callEl.classList.toggle('big',v)};
 // quiet tones: he is called, I am waiting, we are joined, it is over
 function callTone(kind){const c=voCtx();if(!c)return;const t0=c.currentTime+.02;for(const [f,t,l,v] of {in:[[660,0,.16,.11],[880,.2,.16,.11],[660,.4,.16,.11],[880,.6,.2,.11]],wait:[[425,0,.9,.05]],yes:[[520,0,.09,.09],[780,.1,.16,.09]],end:[[520,0,.1,.08],[390,.12,.18,.08]]}[kind]){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0+t);g.gain.linearRampToValueAtTime(v,t0+t+.02);g.gain.setValueAtTime(v,t0+t+l-.04);g.gain.linearRampToValueAtTime(0,t0+t+l);o.connect(g).connect(c.destination);o.start(t0+t);o.stop(t0+t+l+.02)}}
 const callId=()=>VOICE.call||VOICE.wait?.id||VOICE.ask?.id,callClock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -4868,12 +4882,12 @@ function callNote(p,now){
 function callDraw(now=performance.now()){const p=NET.players.get(callId());if(!p)return;const q=callEl.querySelector('small'),t=(VOICE.call?callClock(now-VOICE.since)+' · ':VOICE.wait?callClock(now-VOICE.wait.from)+' · ':'')+callNote(p,now);if(q.textContent!==t)q.textContent=t;
  callEl.style.setProperty('--me',VOICE.hold?0:Math.min(1,VOICE.level*9).toFixed(2));callEl.style.setProperty('--him',now-(p.loud||-1e9)<500?Math.min(1,.25+(p.lv||0)*6).toFixed(2):0);callEl.classList.toggle('hears',now-(p.loud||-1e9)<600)}
 let callOn=false;
-function callLook(){const id=callId(),p=NET.players.get(id);callEl.hidden=!p;document.body.classList.toggle('calling',!!p);callEl.className=VOICE.call?'live':VOICE.wait?'wait':'ask';
+function callLook(){const id=callId(),p=NET.players.get(id);if(callEl.hidden&&p){callBig=true;callFold=0}callEl.hidden=!p;document.body.classList.toggle('calling',!!p);callEl.className=(VOICE.call?'live':VOICE.wait?'wait':'ask')+(callBig?' big':'');
  if(!!VOICE.call!==callOn){callOn=!!VOICE.call;try{musicBox.volume()}catch{}callTell()}
  if(p){callEl.querySelector('b').textContent=p.name;const u=portraitUrl?.[p.hero]||$('disc').querySelectorAll('img')[p.hero]?.src;callEl.querySelector('.who').style.backgroundImage=u?'url('+u+')':'';callBt('yes').hidden=!VOICE.ask;callBt('mute').hidden=!VOICE.call;const m=callBt('mute');uiIcon(m,VOICE.hold?'mute':'mic',VOICE.hold?'Включить свой микрофон':'Выключить свой микрофон');m.classList.toggle('off',VOICE.hold);callDraw()}
  if(NET.on&&!netEl.netPanel.hidden)netPanel()}
 const callTell=()=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'tel',v:VOICE.call?1:0})};
-function callJoin(id){VOICE.ask=VOICE.wait=null;VOICE.call=id;VOICE.since=performance.now();VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;const p=NET.players.get(id);if(p){p.hold=false;p.talk=0;p.heard=0;p.loud=0}for(const q of NET.players.values())q.told=false;haptic('good');callTone('yes');callLook()}
+function callJoin(id){VOICE.ask=VOICE.wait=null;VOICE.call=id;VOICE.since=performance.now();VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;const p=NET.players.get(id);if(p){p.hold=false;p.talk=0;p.heard=0;p.loud=0}for(const q of NET.players.values())q.told=false;haptic('good');callTone('yes');callFold=VOICE.since+2600;callLook()}
 async function callStart(id){
  const p=NET.players.get(id);if(!p)return;if(VOICE.call===id||VOICE.wait?.id===id){callEnd(true);return}if(VOICE.ask?.id===id){callYes();return}if(VOICE.call||VOICE.wait||VOICE.ask){notify('Сначала закончи этот разговор');return}
  const now=performance.now();VOICE.had=VOICE.on;VOICE.hold=false;VOICE.wait={id,from:now,until:now+40000,sent:now};voCtx();callLook();NET.bus.send(id,{k:'call'});   // it rings there at once, while the microphone is still being switched on here
@@ -4895,8 +4909,9 @@ let callNext=0,telNext=0;
 function callStep(now){const a=VOICE.ask||VOICE.wait;if(a&&now>a.until){if(VOICE.wait)notify('Нет ответа');callEnd(true);return}
  if(VOICE.wait&&!VOICE.wait.rang&&now-VOICE.wait.sent>4000){VOICE.wait.sent=now;NET.bus.send(VOICE.wait.id,{k:'call'})}
  if(a&&now>callNext){callNext=now+(VOICE.ask?2600:3400);callTone(VOICE.ask?'in':'wait');if(VOICE.ask)haptic('call')}
- if(VOICE.call&&now>telNext){telNext=now+6000;callTell()}if(callId())callDraw(now)}
-callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a==='yes')callYes();else if(a==='end')callEnd(true);else if(a==='mute'){if(!VOICE.on&&!VOICE.busy)voiceToggle(true).then(v=>{if(v&&VOICE.call)callHold(false)});else callHold(!VOICE.hold)}};
+ if(VOICE.call&&now>telNext){telNext=now+6000;callTell()}if(callFold&&now>callFold){callFold=0;if(VOICE.call)callSize(false)}
+ if(callBig&&VOICE.wait&&now-VOICE.wait.from>1500&&(vel.lengthSq()>1||mech.driving&&Math.abs(mech.car.u)>1))callSize(false);if(callId())callDraw(now)}
+callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a){if(!callBig){haptic('tap');callFold=0;callSize(true)}return}if(a==='small'){callFold=0;callSize(false)}else if(a==='yes')callYes();else if(a==='end')callEnd(true);else if(a==='mute'){if(!VOICE.on&&!VOICE.busy)voiceToggle(true).then(v=>{if(v&&VOICE.call)callHold(false)});else callHold(!VOICE.hold)}};
 const callRow=p=>{const b=document.createElement('button'),on=VOICE.call===p.id||VOICE.wait?.id===p.id;uiIcon(b,on?'hang':'phone',on?'Закончить разговор':VOICE.ask?.id===p.id?'Ответить':'Позвонить');if(on)b.classList.add('red');b.onclick=()=>{if(!on){netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')}callStart(p.id)};return b};
 function voiceRow(p){const b=document.createElement('button'),u=uidOf(p.id),set=()=>uiIcon(b,VOICE.mute.has(u)?'mute':'sound',VOICE.mute.has(u)?'Вернуть голос':'Заглушить голос');set();b.onclick=()=>{VOICE.mute.has(u)?VOICE.mute.delete(u):VOICE.mute.add(u);try{localStorage.setItem('bratva-mute',JSON.stringify([...VOICE.mute].slice(-60)))}catch{}set()};return b}
 
@@ -4974,6 +4989,49 @@ const nickAsk=n=>{const u=netApp?.auth?.().currentUser;return u?ownDb().ref('see
 async function nickSettle(){if(!REG.me?.n||REG.me.k&&!nickGuess(REG.me))return;const again=t=>{regBox.classList.add('first');regOpen(()=>roomOpen());regBad(t);throw Error('Нужен новый никнейм')};if(nickGuess(REG.me))again('Придумай себе никнейм');if(nickBad(REG.me.n))again('Никнейм пиши английскими буквами');const r=await nickTake(REG.me.n);if(r.busy)again('Такой никнейм уже есть. Придумай другой');if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})}
 // only for the owner: his own nickname may be changed at once
 async function nickOwn(n){const u=netApp?.auth?.().currentUser;if(!u)return{off:1};const db=ownDb(),k=nickKey(n);try{const who=(await db.ref('nicks/'+k).get()).val();if(who&&who!==u.uid)return{busy:1};const was=(await db.ref('names/'+u.uid).get()).val(),up={['nicks/'+k]:u.uid,['names/'+u.uid]:n};if(was&&nickKey(was)!==k)up['nicks/'+nickKey(was)]=null;await db.ref().update(up);return{ok:n}}catch{return{off:1}}}
+/* ---------- passers-by: one may talk to them and fight them right on the street ---------- */
+// They walk by themselves (mech.js). While one is busy with the hero, p.free moves him, and afterwards he goes back to his way.
+const NPC_WHO=[['Витя',1],['Оля',0],['Степан',1],['Гоша',1],['Лёня',0],['Рома',1],['Денис',1],['Марина',0],['Семён',1]];
+const NPC_SAY=['Привет! На лекцию идёшь?','Слышал, вечером турнир у пруда','Поезд опять переезд закрыл','В столовой сегодня блинчики','Красиво сегодня на кампусе','Кто тут метлу оставил?','Не гоняй так на машине, люди ходят','Я Джеки видел, осторожно, цапнет','Пойдём на каток, пока лёд крепкий','Экзамен завтра, а я гуляю'],NPC_COLD=['После этого ещё и разговаривать?','Отойди, а?','Мы не друзья'],NPC_YES=['Ну давай, иди сюда!','Сам напросился!','Сейчас проверим'],NPC_NO=['Не, я драться не буду','Ты чего? Я мирный'],NPC_WIN=['Приходи ещё','То-то же'],NPC_LOSE=['Всё, всё, сдаюсь','Ладно, твоя взяла'];
+const NPC={near:null,foe:null,el:document.createElement('div')},npcPick=a=>a[Math.random()*a.length|0];window.NPC=NPC;
+{const b=document.createElement('b'),f=document.createElement('button'),s=document.createElement('button');NPC.el.id='npcMeet';NPC.el.className='meet';NPC.el.hidden=true;capBtn(f,'fight','Драться','G');capBtn(s,'chat','Поговорить','U');f.classList.add('red');f.onclick=()=>{npcFight(NPC.near);PHONE||renderer.domElement.focus()};s.onclick=()=>{npcTalk(NPC.near);PHONE||renderer.domElement.focus()};NPC.el.append(b,f,s);document.body.append(NPC.el)}
+const npcSay=(p,t)=>sayBubble(p,t);
+function npcTalk(p){if(!p||p.down>0||p.foe)return;const now=performance.now();lifeAudio();haptic('tap');p.stop=now+3600;p.talkTo=true;
+ if(now-(p.angry||-1e9)<60000){npcSay(p,npcPick(NPC_COLD));return}let t;do t=npcPick(NPC_SAY);while(t===p.said);p.said=t;npcSay(p,t);if(now-(p.met||-1e9)>18e4){p.met=now;lifeAdd(1,0,'Поздоровался')}}
+// asked for a fight: the brave agree and nobody is fined, the others walk off
+function npcFight(p){if(!p||p.down>0||p.foe||NPC.foe||HIT.down||JOB.on)return JOB.on&&notify('Руки заняты. Сначала закончи смену');lifeAudio();if(!p.brave||performance.now()-(p.lost||-1e9)<45000){npcSay(p,npcPick(p.brave?NPC_LOSE:NPC_NO));p.scare=5;return}npcSay(p,npcPick(NPC_YES));npcFoe(p,true)}
+function npcFoe(p,fair){NPC.foe=p;p.foe={hp:7,max:7,fair,mine:0,next:performance.now()+900,swing:-1e9,hit:false,walk:0};p.free=npcFree;p.stun=0;haptic('call')}
+function npcEnd(p,how){const f=p.foe;if(!f)return;p.foe=null;NPC.foe=null;p.back=true;p.angry=performance.now();if(f.bar){f.bar.parent?.remove(f.bar);f.bar.material.map.dispose();f.bar.material.dispose()}
+ if(how==='won'){p.down=5;p.lost=performance.now();setTimeout(()=>npcSay(p,npcPick(NPC_LOSE)),2600);if(f.fair)lifeAdd(2,15,'Победа, соперник: '+p.name);else notify(p.name+' повержен')}else if(how==='lost'){npcSay(p,npcPick(NPC_WIN));notify(p.name+' победил')}}
+// my blow has reached him; false: he is not fighting, the usual rules
+function npcStruck(p,big){const f=p.foe;if(!f){if(p.brave&&!NPC.foe&&performance.now()-(p.lost||-1e9)>20000){npcFoe(p,false);p.foe.hp-=big?2:1;p.stun=.4;return false}return false}
+ f.hp-=big?2:1;p.stun=big?.6:.34;p.push=[Math.sin(mark.rotation.y)*(big?3.2:1.7),Math.cos(mark.rotation.y)*(big?3.2:1.7)];f.next=Math.max(f.next,performance.now()+420);if(f.hp<=0){p.face=mark.rotation.y;movesSfx.thud();npcEnd(p,'won')}return true}
+const npcTurn=(p,a,k)=>{p.g.rotation.y+=Math.atan2(Math.sin(a-p.g.rotation.y),Math.cos(a-p.g.rotation.y))*k};
+const npcFreeAt=(x,z)=>!campus.blocked(x,z)&&!mech.blocks(x,z);
+function npcFree(p,dt){
+ const now=performance.now(),f=p.foe,dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1;let go=0,lie=p.down>0;
+ if(p.push){const [a,b]=p.push;if(npcFreeAt(p.x+a*dt,p.z+b*dt)){p.x+=a*dt;p.z+=b*dt}const k=Math.exp(-7*dt);p.push=Math.hypot(a,b)<.1?null:[a*k,b*k]}
+ if(f){if(!lifeRoam()||d>16){npcEnd(p,'')}
+  else if(!p.stun){npcTurn(p,Math.atan2(dx,dz),1-Math.exp(-11*dt));
+   if(HIT.down){if(d<2){go=-1}}   // the one lying on the ground is not beaten
+   else if(d>1.2)go=1;else if(now>f.next){f.swing=now;f.hit=false;f.next=now+750+Math.random()*800;movesSfx.swing()}
+   if(!f.hit&&now-f.swing>170&&now-f.swing<400){f.hit=true;if(d<1.75&&!HIT.down){const was=HIT.down;lifeHurt(p,{n:Math.random()<.16?2:0});if(HIT.down&&!was&&++f.mine>=2)npcEnd(p,'lost')}}
+   if(go){const v=(go>0?2.7:-1.3)*dt,x=p.x+dx/d*v,z=p.z+dz/d*v;if(npcFreeAt(x,z)){p.x=x;p.z=z}else{const s=Math.sin(now*.002)>0?1:-1,X=p.x+dz/d*v*s,Z=p.z-dx/d*v*s;if(npcFreeAt(X,Z)){p.x=X;p.z=Z}}p.phase+=dt*9}}
+ }else if(!lie&&!p.stun){   // back to his way
+  const at=Math.max(.5,Math.min(p.len-.5,(p.x-p.ax)*p.dx+(p.z-p.az)*p.dz)),tx=p.ax+p.dx*at+p.dz*p.lane*p.dir,tz=p.az+p.dz*at-p.dx*p.lane*p.dir,ex=tx-p.x,ez=tz-p.z,e=Math.hypot(ex,ez);
+  if(e<.3){p.at=at;p.off=0;p.free=null;p.back=false;return false}const v=Math.min(e,(p.scare?3:1.7)*dt);p.x+=ex/e*v;p.z+=ez/e*v;npcTurn(p,Math.atan2(ex,ez),1-Math.exp(-8*dt));p.phase+=dt*7;go=1}
+ p.fall=(p.fall||0)+((p.down>.5?1:0)-(p.fall||0))*(1-Math.exp(-(p.down>.5?11:6)*dt));p.g.rotation.order='YXZ';if(lie)npcTurn(p,p.face+Math.PI,1);p.g.rotation.x=-1.45*p.fall-(p.stun?.26:0);
+ p.g.position.set(p.x,.03+(go?Math.abs(Math.cos(p.phase))*.025:0)+.16*p.fall,p.z);p.shade.position.set(p.x,.1,p.z);
+ const w=f?Math.max(0,1-Math.abs(now-f.swing-190)/170):0,guard=f&&!lie?1:0;for(const l of p.limbs){const sw=go?Math.sin(p.phase)*l.s*.5:0;l.leg.rotation.x=sw;const hit=l.s===(Math.floor(p.foe?.swing||0)%2?1:-1)?w:0;l.arm.rotation.x=guard?-1.15-.5*hit+Math.sin(now*.006+l.s)*.06:-sw*.7;l.arm.rotation.z=guard?-l.s*(.3-.25*hit):l.s*.07;l.arm.position.z=hit*.2}
+ if(f&&p.foe)npcBar(p,f);return true}
+function npcBar(p,f){if(f.shown===f.hp)return;f.shown=f.hp;if(!f.bar){const c=document.createElement('canvas');c.width=256;c.height=72;f.c=c;f.bar=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));f.bar.material.map.colorSpace=T.SRGBColorSpace;f.bar.scale.set(1.15,.323,1);f.bar.position.y=2.12;p.g.add(f.bar)}
+ const g=f.c.getContext('2d');g.clearRect(0,0,256,72);g.font='700 30px Golos,system-ui';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#0d0f12';g.lineWidth=6;g.lineJoin='round';g.strokeText(p.name,128,30);g.fillText(p.name,128,30);g.fillStyle='#0d0f12d0';g.beginPath();g.roundRect(28,44,200,18,9);g.fill();g.fillStyle='#d8463b';g.beginPath();g.roundRect(31,47,Math.max(12,194*Math.max(0,f.hp)/f.max),12,6);g.fill();f.bar.material.map.needsUpdate=true}
+function npcStep(){
+ if(!NPC.ready&&mech.people.length){NPC.ready=true;mech.people.forEach((p,i)=>{const [name,brave]=NPC_WHO[i%NPC_WHO.length];Object.assign(p,{name,brave:!!brave,id:'npc'+i,root:p.g})});}
+ for(const p of mech.people)if(p.bubble&&performance.now()>p.bubble.until)sayClear(p);
+ let who=null,best=2.5;if(lifeRoam()&&!NPC.foe&&!HIT.down&&!JOB.on&&!SITE.now&&JOB.spot===null&&!NET.close&&!mechAnim?.swim)for(const p of mech.people){if(p.down>0||p.free||!p.g.visible)continue;const d=Math.hypot(p.x-player.x,p.z-player.z);if(d<best){best=d;who=p}}
+ NPC.near=who;if(NPC.el.hidden===!!who)NPC.el.hidden=!who;if(who&&NPC.el.firstChild.textContent!==who.name)NPC.el.firstChild.textContent=who.name}
+addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName)||!NPC.near||!lifeRoam())return;if(e.code==='KeyG'){e.preventDefault();npcFight(NPC.near)}else if(e.code==='KeyU'){e.preventDefault();npcTalk(NPC.near)}});
 /* ---------- who is playing: filled in once, kept on the device ---------- */
 // me: l surname, f first name, n nickname (over the head and in the chat), h name of the own hero.
 // A player is recognised by the number his browser got from the server (the first part of his id, checked by the server).
@@ -5379,16 +5437,20 @@ const rcShots={};function rcPhoto(k){const key=k+rcPaint();if(rcShots[key])retur
 /* ---- with a friend ---- */
 const rcOk=m=>RC_DEFS.some(d=>d.id===m.t)&&mech.KINDS.includes(m.c),rcHex=(v,d='#123a86')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 function rcInvite(id){const p=NET.players.get(id);if(!p||RC||duel)return;if(p.busy){notify(p.name+' сейчас занят');return}
- rcAsked={id,t:rcPick.t,c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,until:performance.now()+33000};NET.bus.send(id,{k:'race',t:rcPick.t,c:rcPick.c,p:rcPaint(),n:rcPick.bots||0});notify('Вызов отправлен, жду ответа: '+p.name)}
+ const now=performance.now();rcAsked={id,t:rcPick.t,c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,from:now,sent:now,until:now+41000};NET.bus.send(id,rcLetter(rcAsked));askLook()}
+const rcLetter=r=>({k:'race',t:r.t,c:r.c,p:rcPaint(),n:r.bots});
 const rcPair=(a,b)=>a===b?(b==='#e6e8ea'?'#17191e':'#e6e8ea'):b;   // two cars of one colour cannot be told apart
 function rcHost(id,paint,o){const mine=rcPaint(),his=rcPair(mine,rcHex(paint));NET.bus.send(id,{k:'racego',t:o.t,c:o.c,p:his,q:mine,n:o.bots||0});rcStart({t:o.t,c:o.c,paint:mine,other:his,grid:0,peer:id,host:true,bots:o.bots||0,level:o.level??1});if(RC)RC.ping=[]}
 function raceMessage(id,p,m){
  const mine=RC?.o.peer===id;
  if(m.k==='race'){if(!rcOk(m))return;if(rcAsked?.id===id){if(NET.bus.id<id){const o=rcAsked;rcAsked=null;rcHost(id,m.p,o)}return}
-  if(RC||rcAsk||NET.ask||duel||choosing||!started){NET.bus.send(id,{k:'raceno',busy:1});return}
-  rcAsk={id,t:m.t,c:m.c,p:rcHex(m.p),until:performance.now()+30000};const t=rcShape(m.t),k=m.c;rcEl.ask.firstElementChild.textContent=p.name+' вызывает тебя на гонку';
+  if(rcAsk?.id===id){NET.bus.send(id,{k:'racegot'});return}
+  if(RC||rcAsk||NET.ask||duel||choosing||!started){NET.bus.send(id,{k:'raceno',busy:1});notify(p.name+' вызывал тебя на гонку');return}
+  NET.bus.send(id,{k:'racegot'});callTone('in');rcAsk={id,t:m.t,c:m.c,p:rcHex(m.p),until:performance.now()+42000};const t=rcShape(m.t),k=m.c;rcEl.ask.firstElementChild.textContent=p.name+' вызывает тебя на гонку';
   rcEl.ask.querySelector('.what').innerHTML=`<svg viewBox="0 0 100 100">${t.svg}</svg><div><b>${t.name}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км</small></div><img alt="" src="${rcPhoto(k)}"><div><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b><small>${m.n===2?'И два бота':'Машины равны'}</small></div>`;rcEl.ask.hidden=false;haptic('call')}
  else if(m.k==='raceyes'){const o=rcAsked;if(o?.id===id&&!duel&&!choosing&&started&&!RC){rcAsked=null;rcHost(id,m.p,o)}else NET.bus.send(id,{k:'racebye'})}
+ else if(m.k==='racegot'){if(rcAsked?.id===id){rcAsked.got=true;askLook()}}
+ else if(m.k==='raceoff'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true;notify(p.name+' передумал')}}
  else if(m.k==='raceno'){if(rcAsked?.id===id){rcAsked=null;notify(m.busy?p.name+' сейчас занят':p.name+' отказался от гонки')}}
  else if(m.k==='racego'){if(!rcOk(m))return;if(!(NET.raceYes===id||rcAsked?.id===id||mine&&RC.wantMe)||duel||choosing){NET.bus.send(id,{k:'racebye'});return}NET.raceYes=null;if(mine)RC.gone=true;
   rcStart({t:m.t,c:m.c,paint:rcHex(m.p),other:rcHex(m.q),grid:1,peer:id,host:false,bots:m.n===2?2:0,level:1});if(RC){RC.ping=[];NET.bus.send(id,{k:'racep',a:Math.round(performance.now())})}}
@@ -5405,10 +5467,10 @@ function rcAgain(){const r=RC;if(r?.wantMe&&r.wantHim&&r.o.host){r.gone=true;con
 function raceGone(id){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.id===id)rcAsked=null;if(rcPick.to===id)rcEl.menu.hidden=true;if(RC?.o.peer===id&&!RC.gone){RC.gone=true;RC.rivals[0].out=RC.rivals[0].fin==null;RC.rivals[0].car=null;if(RC.t0==null)rcFinish();else{rcSay('Соперник отключился',2);if(!rcEl.end.hidden)rcResult()}}}
 function rcNetStep(){const r=RC,now=performance.now();r.born??=now;if(r.t0==null&&now-r.born>20000){rcFinish();notify('Соперник не вышел на старт');return}if(r.left&&now>r.left&&r.phase==='go'){r.left=0;r.phase='done';r.auto=true;r.endT=.4}}
 rcEl.ask.onclick=e=>{const a=e.target.dataset?.a;if(!a||!rcAsk)return;const id=rcAsk.id;rcAsk=null;rcEl.ask.hidden=true;if(a==='yes'){NET.raceYes=id;NET.bus.send(id,{k:'raceyes',p:rcPaint()});notify('Едем на старт…')}else NET.bus.send(id,{k:'raceno'})};
-function raceRow(p){const b=document.createElement('button');uiIcon(b,'flag','Вызвать на гонку');b.disabled=!!p.busy;b.onclick=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');rcMenu(p.id)};return b}
-function raceNear(p,roam){const now=performance.now();if(rcAsk&&now>rcAsk.until){NET.bus.send(rcAsk.id,{k:'raceno'});rcAsk=null;rcEl.ask.hidden=true}if(rcAsked&&now>rcAsked.until){rcAsked=null;notify('Нет ответа')}
+function raceRow(p){const b=document.createElement('button');capBtn(b,'flag','На гонку');b.disabled=!!p.busy;b.onclick=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');rcMenu(p.id)};return b}
+function raceNear(p,roam){const now=performance.now();if(rcAsk&&now>rcAsk.until){NET.bus.send(rcAsk.id,{k:'raceno'});rcAsk=null;rcEl.ask.hidden=true}if(rcAsked&&now>rcAsked.until){NET.bus.send(rcAsked.id,{k:'raceoff'});rcAsked=null;notify('Нет ответа')}
  const show=!!p&&!RC&&!rcAsk&&rcEl.menu.hidden;if(rcEl.near.hidden===show)rcEl.near.hidden=!show;if(show){rcEl.near.to=p.id;rcEl.near.classList.toggle('wait',rcAsked?.id===p.id)}}
-uiIcon(rcEl.near,'flag','Вызвать на гонку'+(PHONE?'':' · H'));netEl.netFight.after(rcEl.near);
+capBtn(rcEl.near,'flag','На гонку','H');netEl.netFight.after(rcEl.near);
 rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
 
 /* ---- buttons and keys ---- */
@@ -5525,7 +5587,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=64;
+const UI_VERSION=65;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5612,7 +5674,7 @@ const P={
 const url=([d,f])=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/>${f}</svg>`).replace(/'/g,'%27')}")`,st=document.createElement('style');
 st.textContent=Object.entries(P).map(([k,v])=>`.s-${k}{--i:${url(v)}}`).join('\n');document.head.append(st);
 // the words -> the picture; the first line that fits wins
-const W=[[/админ|^права$/i,'shield'],[/братв/i,'star'],[/^управлять/i,'arrange'],[/^свернуть/i,'small'],[/^выгнать/i,'out'],[/^в этой комнате/i,'door'],[/^все$/i,'globe'],[/^апперкот/i,'jump'],[/^бросок/i,'again'],[/^подсечка/i,'shoe'],[/^рука/i,'fist'],[/^нога/i,'leg'],[/^блок/i,'shield'],[/^супер(\s|$|пр)/i,'super'],[/^(войти|играть)$|^играть дальше|^в кампус$|^на старт|^начать|^поехали/i,'play'],[/^выйти|^выход|прервать/i,'out'],[/по сети/i,'globe'],[/(^|\s)бот/i,'bot'],[/^парень|^мужч/i,'man'],[/^девушка|^женщ/i,'woman'],[/^бров/i,'brow'],[/^глаза?$/i,'eyes'],[/^губы/i,'lips'],[/^нос/i,'nose'],[/^уши/i,'ears'],[/^кожа/i,'drop'],[/^овал/i,'oval'],[/^основа/i,'face'],[/^(возле|перед|сзади|у входа)/i,'broom'],[/против компьютера|компьютер/i,'bot'],[/^вдво[её]м|^двое/i,'two'],[/кубок|турнир|лучшие|рекорд/i,'cup'],[/профил|сменить ник|никнейм/i,'user'],[/свой герой|сменить героя|^герои?$|создать/i,'hero'],[/^выйти|^выход|прервать/i,'out'],[/^назад|^отмена|не сейчас|не надо|^вернуть$/i,'back'],[/^закрыть|убрать метку|^удалить/i,'close'],[/^готово|^сохранить$|^да\b|^разрешить|^принять|^хорошо|^понятно/i,'check'],[/ссылк|в chrome/i,'link'],[/другая комната|комнат[ыау]? друз|^комнат|общая/i,'door'],[/новая|создать комнату|добавить/i,'plus'],[/парол|закрыт/i,'lock'],[/открыть в браузере/i,'link'],[/открыт/i,'open'],[/почт|жалоб/i,'mail'],[/забан|^бан|отказать/i,'ban'],[/гонк|трасс|круг|реванш гон/i,'flag'],[/реванш|ещ[её] раз|заново|переснять|повтор/i,'again'],[/бой|удар на|поединок/i,'fight'],[/рейтинг/i,'star'],[/деньг|₽|мой сч[её]т/i,'coin'],[/куда поехать|^карта/i,'map'],[/ехать самому/i,'route'],[/перенестись/i,'jump'],[/с высоты/i,'sky'],[/главное меню/i,'home'],[/обычный экран/i,'small'],[/весь экран/i,'full'],[/другую машину|^машин|гараж/i,'car'],[/клавиш/i,'keys'],[/^игра$/i,'game'],[/расставить/i,'arrange'],[/^кнопки$/i,'btns'],[/при[её]мы/i,'moves'],[/^нет$/i,'none'],[/^тихо/i,'low'],[/^средне|^средн/i,'mid'],[/^громко/i,'loud'],[/^сама$/i,'auto'],[/^быстр/i,'fast'],[/^красив/i,'gem'],[/^лето/i,'sun'],[/^осень/i,'leaf'],[/^зима/i,'snow'],[/^московск/i,'tower'],[/^день/i,'sun'],[/^вечер/i,'dusk'],[/^ночь/i,'moon'],[/60 кадров/i,'bolt'],[/не греть/i,'cool'],[/^л[её]гкая/i,'soft'],[/^сильная/i,'hard'],[/^джойстик/i,'stick'],[/^наклон/i,'tilt'],[/^выключен/i,'off'],[/^включ[её]н/i,'check'],[/^слева/i,'left'],[/^справа/i,'right'],[/^горизонтально/i,'land'],[/^как держу/i,'free'],[/микрофон/i,'mic'],[/чат|сообщен|написать/i,'chat'],[/^привет/i,'hi'],[/^иди сюда/i,'come'],[/^погнали/i,'bolt'],[/^подожди/i,'wait'],[/^пока/i,'hi'],[/фото|файл/i,'photo'],[/камер|селфи|сн[ия]т|снимок/i,'camera'],[/случайн/i,'dice'],[/сохран/i,'save'],[/сброс|отменить/i,'undo'],[/л[её]гк/i,'easy'],[/обычн|нормальн/i,'norm'],[/сложн|тяж[её]л|мастер|ж[её]стк/i,'evil'],[/волос|прич[её]ск/i,'hair'],[/лицо|крупный|глаз/i,'face'],[/полный рост|тело|фигур/i,'body'],[/одежд|образ/i,'shirt'],[/голов|шапк/i,'hat'],[/обув/i,'shoe'],[/вещи|очки/i,'glass'],[/супер/i,'super'],[/джеки/i,'dog'],[/метл|подмести|отработ|снег|тачк|контейнер/i,'broom'],[/врем/i,'clock'],[/подробн|справк|помощ/i,'info']];
+const W=[[/админ|^права$/i,'shield'],[/братв/i,'star'],[/^управлять/i,'arrange'],[/^свернуть/i,'small'],[/^принять бой/i,'check'],[/^не сейчас/i,'ban'],[/^выгнать/i,'out'],[/^в этой комнате/i,'door'],[/^все$/i,'globe'],[/^апперкот/i,'jump'],[/^бросок/i,'again'],[/^подсечка/i,'shoe'],[/^рука/i,'fist'],[/^нога/i,'leg'],[/^блок/i,'shield'],[/^супер(\s|$|пр)/i,'super'],[/^(войти|играть)$|^играть дальше|^в кампус$|^на старт|^начать|^поехали/i,'play'],[/^выйти|^выход|прервать/i,'out'],[/по сети/i,'globe'],[/(^|\s)бот/i,'bot'],[/^парень|^мужч/i,'man'],[/^девушка|^женщ/i,'woman'],[/^бров/i,'brow'],[/^глаза?$/i,'eyes'],[/^губы/i,'lips'],[/^нос/i,'nose'],[/^уши/i,'ears'],[/^кожа/i,'drop'],[/^овал/i,'oval'],[/^основа/i,'face'],[/^(возле|перед|сзади|у входа)/i,'broom'],[/против компьютера|компьютер/i,'bot'],[/^вдво[её]м|^двое/i,'two'],[/кубок|турнир|лучшие|рекорд/i,'cup'],[/профил|сменить ник|никнейм/i,'user'],[/свой герой|сменить героя|^герои?$|создать/i,'hero'],[/^выйти|^выход|прервать/i,'out'],[/^назад|^отмена|не сейчас|не надо|^вернуть$/i,'back'],[/^закрыть|убрать метку|^удалить/i,'close'],[/^готово|^сохранить$|^да\b|^разрешить|^принять|^хорошо|^понятно/i,'check'],[/ссылк|в chrome/i,'link'],[/другая комната|комнат[ыау]? друз|^комнат|общая/i,'door'],[/новая|создать комнату|добавить/i,'plus'],[/парол|закрыт/i,'lock'],[/открыть в браузере/i,'link'],[/открыт/i,'open'],[/почт|жалоб/i,'mail'],[/забан|^бан|отказать/i,'ban'],[/гонк|трасс|круг|реванш гон/i,'flag'],[/реванш|ещ[её] раз|заново|переснять|повтор/i,'again'],[/бой|удар на|поединок/i,'fight'],[/рейтинг/i,'star'],[/деньг|₽|мой сч[её]т/i,'coin'],[/куда поехать|^карта/i,'map'],[/ехать самому/i,'route'],[/перенестись/i,'jump'],[/с высоты/i,'sky'],[/главное меню/i,'home'],[/обычный экран/i,'small'],[/весь экран/i,'full'],[/другую машину|^машин|гараж/i,'car'],[/клавиш/i,'keys'],[/^игра$/i,'game'],[/расставить/i,'arrange'],[/^кнопки$/i,'btns'],[/при[её]мы/i,'moves'],[/^нет$/i,'none'],[/^тихо/i,'low'],[/^средне|^средн/i,'mid'],[/^громко/i,'loud'],[/^сама$/i,'auto'],[/^быстр/i,'fast'],[/^красив/i,'gem'],[/^лето/i,'sun'],[/^осень/i,'leaf'],[/^зима/i,'snow'],[/^московск/i,'tower'],[/^день/i,'sun'],[/^вечер/i,'dusk'],[/^ночь/i,'moon'],[/60 кадров/i,'bolt'],[/не греть/i,'cool'],[/^л[её]гкая/i,'soft'],[/^сильная/i,'hard'],[/^джойстик/i,'stick'],[/^наклон/i,'tilt'],[/^выключен/i,'off'],[/^включ[её]н/i,'check'],[/^слева/i,'left'],[/^справа/i,'right'],[/^горизонтально/i,'land'],[/^как держу/i,'free'],[/микрофон/i,'mic'],[/чат|сообщен|написать/i,'chat'],[/^привет/i,'hi'],[/^иди сюда/i,'come'],[/^погнали/i,'bolt'],[/^подожди/i,'wait'],[/^пока/i,'hi'],[/фото|файл/i,'photo'],[/камер|селфи|сн[ия]т|снимок/i,'camera'],[/случайн/i,'dice'],[/сохран/i,'save'],[/сброс|отменить/i,'undo'],[/л[её]гк/i,'easy'],[/обычн|нормальн/i,'norm'],[/сложн|тяж[её]л|мастер|ж[её]стк/i,'evil'],[/волос|прич[её]ск/i,'hair'],[/лицо|крупный|глаз/i,'face'],[/полный рост|тело|фигур/i,'body'],[/одежд|образ/i,'shirt'],[/голов|шапк/i,'hat'],[/обув/i,'shoe'],[/вещи|очки/i,'glass'],[/супер/i,'super'],[/джеки/i,'dog'],[/метл|подмести|отработ|снег|тачк|контейнер/i,'broom'],[/врем/i,'clock'],[/подробн|справк|помощ/i,'info']];
 const iconFor=t=>{for(const [r,k] of W)if(r.test(t))return k;return''};window.iconFor=iconFor;
 const skip='#disc,#select0,#select1,.char,#dock,#people,#talk,.actions,#bigMap .tools,.ib,.shut,#pads,#mechStrip,.paints,#trickList,#lifeChip,.tile,.sw,#sayTo,#sayFast,#talkFast,#meet,#note';
 function dress1(b){if(b.closest(skip)||b.querySelector(':scope>i,:scope>img,:scope>canvas,:scope>svg'))return;const t=b.textContent.trim();if(t.length<2)return;let k=iconFor(t);if(!k&&b.closest('#talkWith'))k='user';if(!k){b.dataset.bare=1;return}const i=document.createElement('i');i.className='bi s-'+k;b.prepend(i);delete b.dataset.bare;b.classList.add('iconed')}
