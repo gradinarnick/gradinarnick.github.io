@@ -697,22 +697,25 @@ function person(route,t,coat,legs,hair,skin,pace){
  people.push(p);stepPerson(p,0);
 }
 function stepPerson(p,dt){
+ p.down=Math.max(0,(p.down||0)-dt);p.stun=Math.max(0,(p.stun||0)-dt);p.scare=Math.max(0,(p.scare||0)-dt);
  const spot=(at,off)=>[p.ax+p.dx*at+p.dz*(p.lane*p.dir+off),p.az+p.dz*at-p.dx*(p.lane*p.dir+off)];
  let [x,z]=spot(p.at,p.off),go=1,dodge=0;
  const threat=driving&&Math.hypot(car.vx,car.vz)>1&&Math.hypot(car.x-x,car.z-z)<6.5;
  if(threat){const side=(x-car.x)*p.dz-(z-car.z)*p.dx;dodge=side>=0?2.1:-2.1;}
  else if(Math.hypot(player.x-x,player.z-z)<1&&!driving)go=0;
  else if(!driving){const o=cars.find(o=>o.root.visible&&onCar(...spot(p.at+p.dir,0),.3,o));if(o)dodge=1.6*(carLocal(x,z,o)[0]>0?1:-1);}
+ if(p.down||p.stun)go=0;
  if(dt){
   const off=damp(p.off,dodge,dodge?6:1.6,dt),[ox,oz]=spot(p.at,off);
   if(!blocked(ox,oz)||onAnyCar(ox,oz,.3))p.off=off;
-  if(go){const next=p.at+p.dir*p.pace*dt,[nx,nz]=spot(next,p.off);
+  if(go){const next=p.at+p.dir*p.pace*(p.scare?2.3:1)*dt,[nx,nz]=spot(next,p.off);
    if(next<0||next>p.len||(!onAnyCar(nx,nz,.3)&&blocked(nx,nz))){p.dir*=-1;p.off=0}else p.at=next;
-   p.phase+=p.pace*dt*4.3;}
+   p.phase+=p.pace*(p.scare?2:1)*dt*4.3;}
   [x,z]=spot(p.at,p.off);
  }
  p.x=x;p.z=z;p.g.position.set(x,.03+Math.abs(Math.cos(p.phase))*.025*go,z);
  const face=Math.atan2(p.dx*p.dir,p.dz*p.dir);p.g.rotation.y+=angle(face-p.g.rotation.y)*(dt?1-Math.exp(-8*dt):1);
+ {p.fall=damp(p.fall||0,p.down>.5?1:0,p.down>.5?11:6,dt);p.g.rotation.order='YXZ';if(p.down)p.g.rotation.y=p.face+Math.PI;p.g.rotation.x=-1.45*p.fall-(p.stun?.28:0);p.g.position.y+=.16*p.fall}
  for(const l of p.limbs){const sw=Math.sin(p.phase)*l.s*.46*go;l.leg.rotation.x=sw;l.arm.rotation.x=-sw*.7;l.arm.rotation.z=l.s*.07;}
  p.shade.position.set(x,.1,z);
 }

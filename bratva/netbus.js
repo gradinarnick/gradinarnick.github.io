@@ -22,7 +22,7 @@ async function netOpen(room,info,on){
  const id=uid+'_'+Math.random().toString(36).slice(2,7),db=netApp.database(),base=db.ref('rooms/'+room),stamp=firebase.database.ServerValue.TIMESTAMP;
  const here=await Promise.race([base.child('p').once('value'),timeout]);
  if(here.numChildren()>=NET_MAX)throw Object.assign(Error('В этой комнате уже '+NET_MAX+' игроков'),{full:true});
- const peers=new Map(),offs=[];let closed=false,lastState=0,stateText='',slow=null;
+ const peers=new Map(),offs=[];let closed=false,voice=null,lastState=0,stateText='',slow=null;
  const listen=(ref,event,fn)=>{ref.on(event,fn);offs.push(()=>ref.off(event,fn))};
  const parse=text=>{try{return JSON.parse(text)}catch{return null}};
  const mine={p:base.child('p/'+id),s:base.child('s/'+id),m:base.child('m/'+id),f:base.child('f/'+id)};
@@ -33,7 +33,7 @@ async function netOpen(room,info,on){
   if(typeof RTCPeerConnection==='undefined'||window.NET_RELAY)return;
   const pc=peer.pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),first=id<peer.id;peer.ice=[];
   const wire=ch=>{if(ch.label==='u')peer.quick=ch;else peer.sure=ch;ch.onmessage=e=>{const v=parse(e.data);if(!v||closed)return;if(v.k===0)on.state(peer.id,v.v);else if(v.k===1)on.fast(peer.id,v.v);else on.message(peer.id,v.v)}};
-  if(first){wire(pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));wire(pc.createDataChannel('r'))}else pc.ondatachannel=e=>wire(e.channel);
+  const ears=r=>on.voice?.(peer.id,r);if(first){const tr=pc.addTransceiver('audio',{direction:'sendrecv'});peer.voice=tr.sender;if(voice)tr.sender.replaceTrack(voice).catch(()=>{});ears(tr.receiver);wire(pc.createDataChannel('u',{ordered:false,maxRetransmits:0}));wire(pc.createDataChannel('r'))}else pc.ondatachannel=e=>wire(e.channel);
   pc.onicecandidate=e=>{if(e.candidate)letter(peer.id,{_:'ice',c:e.candidate.toJSON()})};
   pc.onconnectionstatechange=()=>{if(pc.connectionState!=='failed'||closed||peers.get(peer.id)!==peer)return;pc.close();peer.quick=peer.sure=null;if(first&&(peer.tries=(peer.tries||0)+1)<4)setTimeout(()=>{if(peers.get(peer.id)===peer&&!closed){letter(peer.id,{_:'again'});link(peer)}},1500*peer.tries)};
   if(first)(async()=>{await pc.setLocalDescription(await pc.createOffer());letter(peer.id,{_:'sdp',d:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}})})().catch(()=>{});
@@ -43,7 +43,7 @@ async function netOpen(room,info,on){
   if(!peer.pc)link(peer);const pc=peer.pc;if(!pc)return;
   if(v._==='sdp'){
    await pc.setRemoteDescription(v.d);
-   if(v.d.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());letter(peer.id,{_:'sdp',d:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}})}
+   if(v.d.type==='offer'){const tr=pc.getTransceivers().find(q=>q.receiver.track?.kind==='audio');if(tr){tr.direction='sendrecv';peer.voice=tr.sender;if(voice)tr.sender.replaceTrack(voice).catch(()=>{});on.voice?.(peer.id,tr.receiver)}await pc.setLocalDescription(await pc.createAnswer());letter(peer.id,{_:'sdp',d:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}})}
    for(const c of peer.ice.splice(0))await pc.addIceCandidate(c).catch(()=>{});
   }else if(v._==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(v.c).catch(()=>{});else peer.ice.push(v.c)}
  }
@@ -74,7 +74,8 @@ async function netOpen(room,info,on){
  const slowFast=s=>{const v=parse(s.val());if(v&&peers.has(s.key))on.fast(s.key,v)};
  listen(mine.f,'child_added',slowFast);listen(mine.f,'child_changed',slowFast);
 
- return {id,room,get size(){return peers.size},
+ return {id,room,found:here.numChildren(),get size(){return peers.size},
+  voice(track){voice=track;for(const p of peers.values())p.voice?.replaceTrack(track).catch(()=>{})},
   // my state for everyone: directly where possible, through the database for the rest
   state(value,force){
    let far=false;const text=JSON.stringify({k:0,v:value});

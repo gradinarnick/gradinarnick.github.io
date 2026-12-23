@@ -634,7 +634,7 @@ function animateActor(group,time,air,swing,fighter){
  j['leg'+s].rotation.set(leg,0,-s*.085*gait);j['knee'+s].rotation.x=knee;
  j['foot'+s].rotation.x=fighter?0:-leg-knee+gait*(-.19*f+.24*recovery+.18*runBlend);
  }
- if(fighter?.shape)movesApplyPose(j,fighter.shape);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
+ if(fighter?.shape)movesApplyPose(j,fighter.shape);else if(mechAnim?.act&&!choosing)lifeBlend(j,mechAnim.act);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
  const skate=!fighter&&!choosing&&mechAnim?.skate,own=actors.get(group);if(skate)skatePose(own,skate.k*(1-air*.5),skate.v,skate.push);else if(own.blades)for(const m of own.blades)m.visible=false;
  group.updateWorldMatrix(true,false);group.updateMatrixWorld(true);
  const v=new T.Vector3();let bottom=2;
@@ -2522,6 +2522,95 @@ movesScripts.hack={length:7.2,impact:3.75,
   c.done.add('cam');if(t>=2.1)c.done.add('over');if(t>=3.08)c.done.add('wide');
  }
 };
+/* ---------- Тим becomes a monk, and a huge broom comes down from the sky ---------- */
+// A plain brown habit with a hood, a rope belt and a wooden cross is put on Tim's own body for the scene.
+function monkHabit(J){
+ const m=(c,o={})=>movesMat(c,{roughness:.92,side:T.DoubleSide,...o}),cloth=m(0x4a3324),inner=m(0x33231a),rope=m(0xd8c9a3),wood=m(0x7a4f2a,{roughness:.6}),out=[];
+ const on=(bone,o,x,y,z)=>{const b=J[bone];o.position.set(x-b.rest.x,y-b.rest.y,z-b.rest.z);b.add(o);out.push(o);return o};
+ const lathe=(p,mat,n=28)=>new T.Mesh(new T.LatheGeometry(p.map(q=>new T.Vector2(q[0],q[1])),n),mat);
+ const fold=(o,k,n)=>{const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(x,z),q=1+k*Math.cos(a*n)*Math.min(1,Math.max(0,(.1-y)*1.4));p.setX(i,x*q);p.setZ(i,z*q)}o.geometry.computeVertexNormals();return o};
+ const top=on('chest',lathe([[.215,-.36],[.232,-.2],[.246,-.02],[.24,.1],[.19,.2],[.1,.255]],cloth),0,1.33,.0);top.scale.z=.74;
+ const waist=on('spine',lathe([[.215,-.2],[.21,0],[.225,.2]],cloth),0,1.12,0);waist.scale.z=.76;
+ const skirt=on('hips',fold(lathe([[.33,-.93],[.325,-.9],[.285,-.55],[.245,-.2],[.215,.06],[.2,.12]],cloth,44),.05,9),0,1.03,.01);skirt.scale.z=.86;
+ const belt=on('hips',new T.Mesh(new T.TorusGeometry(.216,.017,8,36),rope),0,1.06,.005);belt.rotation.x=Math.PI/2;belt.scale.y=.79;
+ for(const [x,l] of [[.07,.42],[.105,.5]]){const g=new T.Group();movesCyl(g,rope,0,-l/2,0,.011,.011,l,8);for(const y of [l*.45,l*.72,l])movesBall(g,rope,0,-y,0,.019);on('hips',g,x,1.06,.185)}
+ const cross=new T.Group();movesBox(cross,wood,0,0,0,.022,.13,.014);movesBox(cross,wood,0,.022,0,.082,.022,.014);on('chest',cross,0,1.32,.19);
+ // the hood: a deep cowl round the head, open in front, lying on the shoulders
+ const hy=J.head.rest.y,hood=new T.Group();for(const [r,mat] of [[1,cloth],[.965,inner]]){const q=movesPart(hood,new T.SphereGeometry(r,30,20,Math.PI*.5+.78,Math.PI*2-1.56,0,Math.PI*.8),mat,0,0,0);q.scale.set(.152,.2,.168)}
+ on('head',hood,0,hy+.105,-.012);
+ const cowl=on('chest',lathe([[.255,-.12],[.25,-.07],[.185,.035],[.125,.075],[.115,.1]],cloth),0,1.5,-.005);cowl.scale.z=.8;
+ for(const s of [-1,1])for(const [a,b,r1,r2] of [['arm','elbow',.092,.082],['elbow','palm',.086,.112]]){const p=J[a+s].rest,q=J[b+s].rest,d=new T.Vector3(q.x-p.x,q.y-p.y,q.z-p.z),l=d.length()*(a==='arm'?1.06:.93),g=new T.Mesh(new T.CylinderGeometry(r1,r2,l,16,1,true),cloth);g.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),d.clone().normalize());g.position.copy(d.normalize().multiplyScalar(l/2));J[a+s].add(g);out.push(g);if(a==='arm'){const c=movesBall(J[a+s],cloth,0,0,0,.098);out.push(c)}}
+ return out;
+}
+function broomModel(k=1){   // a besom: the handle stands along y, the twigs are at the bottom, the origin is on the ground
+ const g=new T.Group(),wood=movesMat(0x9a6b3c,{roughness:.7}),cord=movesMat(0x8f2f26),twig=[0x7d5a30,0x93703f,0x6a4a26].map(c=>movesMat(c,{roughness:1}));
+ movesCyl(g,wood,0,.98,0,.0135,.016,1.12,10);for(const y of [.36,.44,.52])movesPart(g,new T.TorusGeometry(.036-(y-.36)*.06,.007,6,16),cord,0,y,0,Math.PI/2);
+ const geo=[[],[],[]];for(let i=0;i<78;i++){const a=i*2.4,r=Math.sqrt(i/78),l=.44+.09*Math.sin(i*7.3),q=new T.CylinderGeometry(.0045,.0022,l,4,1);q.rotateX(0);const sp=.13*r+.01;q.translate(0,-l/2,0);q.rotateX(-Math.atan2(sp,.5)*1);q.rotateY(a);q.translate(Math.sin(a)*r*.026,.5,Math.cos(a)*r*.026);geo[i%3].push(q)}
+ geo.forEach((l,i)=>{const P=[],N=[];for(const q of l){const u=q.toNonIndexed();P.push(...u.attributes.position.array);N.push(...u.attributes.normal.array)}const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(P,3));b.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.add(new T.Mesh(b,twig[i]))});
+ g.scale.setScalar(k);return g;
+}
+movesSuperName.monk='БОЛЬШОЙ ВЕНИК';
+movesScripts.monk={length:6.2,impact:2.35,
+ start(c){
+  const rig=c.i?echoBody:body;c.habit=null;c.rig=rig;
+  c.broom=movesProp(c,broomModel(2.15));c.broom.visible=false;c.broom.rotation.order='YXZ';
+  const beam=(r1,r2,o)=>{const m=movesProp(c,new T.Mesh(new T.CylinderGeometry(r1,r2,12,32,1,true),new T.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})));m.userData.k=o;return m};
+  c.beams=[beam(.35,.75,.2),beam(.6,1.25,.1)];
+  c.glow=movesProp(c,new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshBasicMaterial({color:0xffe7b0,transparent:true,opacity:0,depthWrite:false})));
+  c.blows=[2.35,2.72,3.06,3.38,4.12];c.lying=true;c.endVictim=c.vx+c.dir*.5;
+ },
+ wear(c,on){if(on&&!c.habit){const a=actors.get(c.rig);if(a)c.habit=monkHabit(a.joints)}if(!on&&c.habit){for(const o of c.habit){o.parent?.remove(o);o.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}})}c.habit=null}},
+ end(c){this.wear(c,false)},
+ update(c,dt){
+  const t=c.t,{p,o,dir,broom}=c,z=movesZ,B=c.blows;
+  if(t>1.0&&t<5.75)this.wear(c,true);else if(t>=5.75)this.wear(c,false);
+  const flash=Math.max(1-Math.abs(t-1.0)/.3,1-Math.abs(t-5.75)/.28,0);
+  c.glow.visible=flash>0;c.glow.position.set(c.ax,1.1,z);c.glow.scale.set(.4+flash*.7,.65+flash*.9,.4+flash*.7);c.glow.material.opacity=flash*.8;
+  // the light from above and the broom coming down in it
+  const lit=movesEase(1.35,1.75,t)*(1-movesEase(2.4,2.9,t));for(const b of c.beams){b.visible=lit>.01;b.material.opacity=lit*b.userData.k;b.position.set(c.vx-dir*.75,6,z-.3)}
+  const seen=t>1.55&&t<5.75;broom.visible=seen;
+  if(seen){
+   const rest=[c.vx-dir*.75,1.1,z-.35];let [x,y,zz]=rest,lean=0,spin=t*.6;
+   if(t<2.15){const k=movesEase(1.55,2.15,t);y=mix(9,1.1,k);spin=(1-k)*14}
+   // it swings about the end of its handle: from side to side, then one great blow upwards
+   let a=0;for(let n=0;n<4;n++){const s=n%2?-1:1,q=B[n];if(t>q-.24&&t<q+.2){const w=movesEase(q-.24,q-.1,t),h=movesEase(q-.1,q+.03,t);a=s*(-1.15*w+2.1*h)*(1-movesEase(q+.06,q+.2,t))}}
+   const up=movesEase(3.55,3.9,t),blow=movesEase(3.98,4.16,t),after=movesEase(4.45,4.95,t);
+   lean=.5+up*1.05-blow*2.7;
+   if(t<4.45){x+=dir*(.1*blow);y+=.55*Math.max(0,Math.min(1,(t-2.1)/.2))+up*.25-blow*.35;
+    // the handle end stays above, the twigs hit the victim
+    broom.rotation.set(0,dir>0?0:Math.PI,0);const tip=t<2.15?0:t<3.55?a*.8+.25:0;
+    if(t<3.55){broom.rotation.z=-tip;broom.rotation.y=dir>0?0:Math.PI;broom.position.set(x-dir*0,y+(t<2.15?0:.0),zz+.35*(t>2.15))}
+    else{broom.rotation.z=-(.25-1.5*up+3.15*blow);broom.position.set(x-dir*.35*up+dir*.15*blow,y,z)}
+    if(t<2.15)broom.rotation.y=spin}
+   else{const px=c.ax+dir*.42,b4=c.b4??={p:broom.position.clone(),r:broom.rotation.z};broom.rotation.y=dir>0?0:Math.PI;broom.rotation.z=mix(b4.r,0,after);broom.position.set(mix(b4.p.x,px,after),mix(b4.p.y,.07,after)+Math.sin(Math.PI*after)*.6,mix(b4.p.z,z-.3,after))}
+  }
+  movesAt(c,.5,'hum',()=>{for(const [n,f] of [196,294,392].entries())movesNote(f,n*.12,1.5,.07,'sine')});
+  movesAt(c,.98,'swap',()=>{movesPuff(c.ax,1.1,z,'spark',18,2.2,.022,2,.5);movesNote(784,0,.6,.09,'sine')});
+  movesAt(c,1.4,'bell',()=>{for(const f of [523,1046,1571])movesNote(f,0,1.6,.08,'sine')});
+  movesAt(c,1.6,'fall',()=>movesNoise(0,.55,.2,2600,1.2,'bandpass',500));
+  movesAt(c,2.12,'here',()=>{movesSfx.thud();movesPuff(c.vx-dir*.5,.15,z,'dust',16,1.4,.08,1,.6)});
+  B.forEach((at,n)=>{movesAt(c,at-.14,'air'+n,()=>movesNoise(0,.16,.2,700,1.2,'bandpass',2600));movesAt(c,at,'blow'+n,()=>{const last=n===4;movesSfx.hit(last?1.5:1);movesNoise(0,.12,.3,4200,.7,'highpass');duel.shake=last?.42:.13;movesPuff(c.vx,[1.45,1.0,1.5,.95,.8][n],z+.25,'dust',last?26:9,last?2.8:1.5,.06,1.4,.5);if(last)movesPuff(c.vx,1,z+.25,'spark',14,3,.022,5,.3);if(!n)movesImpact(c)})});
+  if(t>.45){
+   const pray=movesPose({sx:.06,hx:.28,aR:-1.0,aRz:-.28,eR:-1.75,aL:-1.0,aLz:-.28,eL:-1.75,gR:0,kR:.03,gL:0,kL:.03,in:.55}),call=movesPose({sx:-.12,hx:-.5,aR:-2.55,aRz:.42,eR:-.35,aL:-2.55,aLz:.42,eL:-.35,gR:0,kR:.03,gL:0,kL:.03,in:0}),point=movesPose({sx:.04,aR:-1.5,eR:-.1,aL:-.3,aLz:.1,eL:-1.7,gR:0,kR:.03,gL:0,kL:.03,in:0}),hold=movesPose({sx:.03,hx:.05,aR:-.75,aRz:.05,eR:-1.35,aL:-.1,aLz:.12,eL:-.3,gR:0,kR:.03,gL:0,kL:.03,in:-.1});
+   p.view={x:c.ax,yaw:t<5.0?dir*(t<1.95?.55:1.15):dir*.35};p.rate=11;
+   p.target=t<1.3?pray:t<2.1?call:t<4.5?point:t<5.75?hold:movesP.win;
+   if(!c.rig||!actors.get(c.rig))p.target=movesP.win;
+   o.target=c.guardPose&&t<2.4?movesP.block:movesPose(t<1.5?movesStance:{sx:-.25,hx:-.6,aR:-1.2,eR:-1.3,aL:-1.0,eL:-1.4,gR:.2,gL:-.3,kR:.45,kL:.4});
+  }
+  if(t>=B[0]){
+   let kick=0,n=0;B.forEach((at,i)=>{if(t>=at){kick=Math.max(kick,Math.exp(-(t-at)*9));n=i}});const s=n%2?-1:1;
+   if(t<B[4]){o.view={x:c.vx+dir*.1*kick*s,roll:-dir*s*kick*.22};o.target=c.guardPose&&c.guarded?movesP.block:movesPose(Object.assign({},n%2?movesP.hurtLow:movesP.hurt,{hz:.4*s}));o.rate=28}
+   else{const k=movesEase(B[4],B[4]+.75,t);o.view={x:mix(c.vx,c.endVictim,k),fall:movesEase(.15,.95,k),y:Math.sin(Math.PI*k)*1.5,roll:0,stars:t>5.0};o.target=movesP.down;o.rate=10}
+  }
+  if(t<1.35)movesShot([c.ax+dir*.9,1.4,z+movesFit(2.9,1.7)],[c.ax,1.2,z],42,!c.done.has('cam'));
+  else if(t<2.2)movesShot([c.mid+dir*.2,1.1,z+movesFit(5.6,4.2)],[c.mid,2.1,z],50);
+  else if(t<4.6)movesShot([c.mid+dir*.35,1.6,z+movesFit(5.0,3.9)],[c.mid+dir*.1,1.45,z],46);
+  else if(t<5.6)movesShot([c.ax+dir*1.0,1.45,z+movesFit(3.6,2.3)],[c.ax+dir*.15,1.2,z],42);
+  else movesFront(c);
+  c.done.add('cam');
+ }
+};
+if(renderer.isWebGLRenderer)movesByHero[5]='monk';
 /* ---------- own hero, part two: wardrobe catalogue, assembly of the dressed hero (wardrobe.js holds the body and the cloth) ---------- */
 // cfg.wear: slot -> [item, colour, second colour, pattern]; slots without an entry are empty.
 const CR_ITEMS={
@@ -3017,7 +3106,7 @@ async function meMake(id,cfg){   // -> true when the hero with this number is re
  const n=(ME['n'+id]||0)+1;ME['n'+id]=n;cfg=await crResolve(cfg);if(ME['n'+id]!==n)return false;const hero=MARK3D.meta.heroes[cfg.base],raw=(markData(0),heroShared.raw),h=hero.head;
  const headUv={a:new Uint16Array(raw,h.uv[0],h.n*4),z:new Int8Array(raw,h.nrm,h.n*4),kind:new Uint8Array(raw,h.kind,h.n*2)};
  const atlas=await crHead(cfg,hero),wardrobe=await WARD.load();if(ME['n'+id]!==n)return false;
- const data=wardrobe?crMake(id,cfg,atlas,headUv):markData(id,cfg,atlas,headUv),old=heroAssets[id];heroAssets[id]=data;movesByHero[id]=cfg.sup;meSwap(id);if(old){old.geo.dispose();old.hair?.geo.dispose();old.hair?.mat.dispose()}if(id===ME_ID&&meBox.hidden)crPortrait();return true;
+ const data=wardrobe?crMake(id,cfg,atlas,headUv):markData(id,cfg,atlas,headUv),old=heroAssets[id];heroAssets[id]=data;if(id===ME_ID)cfg.sup=supMine(cfg.sup);movesByHero[id]=cfg.sup;meSwap(id);if(old){old.geo.dispose();old.hair?.geo.dispose();old.hair?.mat.dispose()}if(id===ME_ID&&meBox.hidden)crPortrait();return true;
 }
 function meSwap(id){   // whoever wears this hero now gets the new body
  const k=kits[id];delete kits[id];
@@ -3621,7 +3710,7 @@ const netEl={};
 <div id="netAsk" hidden><b></b><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
 <div id="netPanel" hidden><div class="box"><header><b>Играем вместе</b><button data-n="close" class="main">Закрыть</button></header>
 <p id="netState"></p><div id="netList"></div>
-<div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
+<div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="owner" hidden>Почты, IP и баны</button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
  document.body.append(box);for(const id of ['netCount','netFight','netEye','netAsk','netPanel','netState','netList'])netEl[id]=$(id)}
 const netTidy=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g,'').trim().slice(0,n);
 const netRoomName=s=>netTidy(s,24).toLowerCase().replace(/[^a-zа-яё0-9-]/g,'');
@@ -3629,20 +3718,20 @@ const netNum=(v,a,b,d=0)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
 try{NET.name=netTidy(localStorage.getItem('bratva-name'),14);}catch{}
 NET.room=netRoomName(new URLSearchParams(location.search).get('room')||'')||'bratva';
 const netHome=/BratvaApp/.test(navigator.userAgent)||location.protocol==='file:'?'https://gradinarnick.github.io/bratva/':location.origin+location.pathname;
-const netLink=()=>netHome+(NET.room==='bratva'?'':'?room='+encodeURIComponent(NET.room));
+const netLink=()=>netHome+(NET.room==='bratva'?'':roomClosed()?'?closed='+encodeURIComponent(roomTitle()):'?room='+encodeURIComponent(NET.room));
 
 /* ---- joining ---- */
 async function netStart(){
  if($('start').disabled||NET.busy)return;
  if(!renderer.isWebGLRenderer){$('netBtn').textContent='Нужен WebGL';return}
- if(NET.on){openPick();return}
+ if(NET.on){if(!started)openPick();return}
  if(!regIn()||!NET.name){regOpen(netStart);return}
  if(heroNeeded())return;
  NET.busy=true;$('netBtn').textContent='Подключаюсь…';
  try{
-  const common=/^bratva(-\d+)?$/.test(NET.room),open=()=>netOpen(NET.room,{n:NET.name,h:selected},{join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
-  for(let n=1;;n++)try{NET.bus=await open();break}catch(e){if(!e.full||!common||n>30)throw e;NET.room=n>0?'bratva-'+(n+1):NET.room}   // the common campus is full: the next one opens
-  NET.on=true;document.body.classList.add('online');$('netBtn').textContent='По сети';openPick();
+  const common=/^bratva(-\d+)?$/.test(NET.room),open=()=>netOpen(NET.room,{n:NET.name,h:selected},{voice:voiceCame,join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
+  await ownerGate();for(let n=1;;n++)try{NET.bus=await open();break}catch(e){if(!e.full||!common||n>30)throw e;NET.room=n>0?'bratva-'+(n+1):NET.room}   // the common campus is full: the next one opens
+  NET.on=true;document.body.classList.add('online');$('netBtn').textContent='По сети';if(!started)openPick();ownerSeen();
  }catch(e){$('netBtn').textContent=(e.message||'Не получилось')+'. Ещё раз';NET.bus=null}
  NET.busy=false;netPanel();
 }
@@ -3652,12 +3741,12 @@ function netStop(){
  document.body.classList.remove('online','netpanel');mech.free();netPanel();
 }
 function netJoin(id,info){
- const p={id,name:netTidy(info.n,14)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
+ const p={id,name:nickShow(info.n)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
 }
-function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=netTidy(info.n,14)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
+function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=nickShow(info.n)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
- const p=NET.players.get(id);if(!p)return;NET.players.delete(id);NET.fans.delete(id);if(NET.show?.id===id)NET.show=null;netUndress(p);netMeGone(p);sayClear(p);if(p.root){scene.remove(p.root);p.tag?.material.map?.dispose();p.tag?.material.dispose()}
+ const p=NET.players.get(id);if(!p)return;NET.players.delete(id);NET.fans.delete(id);if(NET.show?.id===id)NET.show=null;voiceGone(p);lifeToolsGone(p.life);p.mic?.material.dispose();netUndress(p);netMeGone(p);sayClear(p);if(p.root){scene.remove(p.root);p.tag?.material.map?.dispose();p.tag?.material.dispose()}
  raceGone(id);mech.release(id);mech.dropOf(id);if(NET.on)notify(p.name+' вышел');
  if(NET.asked?.id===id)NET.asked=null;if(NET.ask?.id===id){NET.ask=null;netEl.netAsk.hidden=true}
  if(duel?.net?.peer===id)netOver(p.name+' вышел из игры');netPanel();
@@ -3669,6 +3758,7 @@ function netMine(){
  const s=[Math.round(performance.now()),netRound(player.x),netRound(player.z),netRound(mark.rotation.y),netRound(jump),selected,duel?.net?(duel.net.watch?5:duel.net.side?3:2):duel?1:choosing||!started?1:mechRace?4:0];
  if(mech.atWheel){const o=mech.car;s.push(o.name,netRound(o.x),netRound(o.z),netRound(o.h),netRound(o.steer),netRound(o.u),netRound(o.slide>2?o.slide:mech.braking?-3:0))}
  else if(mech.riding)s.push('@'+mech.riding.seat,mech.riding.id);
+ else if(!duel&&s[6]===0){const a=lifeAct();if(a)s.push('!'+a)}
  if(duel?.net?.watch){s[1]=netRound(NET.back?.[0]??player.x);s[2]=netRound(NET.back?.[1]??player.z);s[4]=0}
  else if(duel?.net){const f=duel.f[duel.net.side];s[1]=netRound(f.x);s[2]=movesZ;s[3]=netRound(movesDir(duel.net.side)*1.38);s[4]=netRound(f.y);s.push(f.kd?'down':f.attack||(f.guard?'guard':''),0)}
  return s;
@@ -3680,7 +3770,8 @@ function netState(id,s){
  if(p.buf.length&&s[0]<=p.buf.at(-1)[0]){if(p.buf.at(-1)[0]-s[0]>5000)p.buf.length=0;else return}
  const h=netHero(p,netNum(s[5]|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p);netPanel()}
  s[1]=netNum(s[1],-2500,2500);s[2]=netNum(s[2],-2500,2500);s[4]=netNum(s[4],0,4);
- if(typeof s[7]==='string'&&s[7][0]==='@'){if(!/^@[1-3]$/.test(s[7])||typeof s[8]!=='string')s.length=7;else s.length=9}
+ if(typeof s[7]==='string'&&s[7][0]==='!')s.length=Object.hasOwn(lifeActs,s[7].slice(1))?8:7;
+ else if(typeof s[7]==='string'&&s[7][0]==='@'){if(!/^@[1-3]$/.test(s[7])||typeof s[8]!=='string')s.length=7;else s.length=9}
  else if(typeof s[7]==='string'&&s.length>=13&&!s.slice(8,13).every(Number.isFinite))s.length=7;
  p.buf.push(s);if(p.buf.length>24)p.buf.shift();
 }
@@ -3689,7 +3780,7 @@ function netState(id,s){
 function netTag(p){
  if(!p.root)return;const text=p.name;if(p.tag?.userData.text===text)return;
  if(p.tag){p.root.remove(p.tag);p.tag.material.map.dispose();p.tag.material.dispose()}
- const map=tex(512,96,(g,w,h)=>{g.font='700 52px system-ui,sans-serif';const m=Math.min(w-12,g.measureText(text).width+52);g.fillStyle='#091522c8';g.beginPath();g.roundRect((w-m)/2,8,m,h-16,40);g.fill();g.fillStyle='#ffe0a6';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+3,w-40)});
+ const map=tex(512,96,(g,w,h)=>{g.font='700 52px system-ui,sans-serif';const m=Math.min(w-12,g.measureText(text).width+52);g.fillStyle='#091522c8';g.beginPath();g.roundRect((w-m)/2,8,m,h-16,40);g.fill();g.fillStyle=LIFE_TAGS[p.tagColor]?.[2]||'#ffe0a6';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+3,w-40)});
  p.tag=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}));p.tag.scale.set(1.5,.28,1);p.tag.position.y=2.12;p.tag.userData.text=text;p.root.add(p.tag);
 }
 function netUndress(p){
@@ -3713,7 +3804,7 @@ function netPeople(dt){
   const a=p.buf[0],b=p.buf[1]||a,k=b===a?1:Math.min(1.15,Math.max(0,(at-a[0])/(b[0]-a[0]))),far=Math.hypot(b[1]-a[1],b[2]-a[2])>6;
   const x=far?b[1]:mix(a[1],b[1],k),z=far?b[2]:mix(a[2],b[2],k),turn=netTurn(a[3],b[3],k),up=Math.max(0,mix(a[4],b[4],k)),floor=campus.north.ground(x,z),ride=netSeat(p),driving=typeof b[7]==='string'&&b.length>=13||!!ride,fight=b[6]===2||b[6]===3;
   p.away=now-p.seen>15000;const show=!p.away&&n<(PHONE?5:9)&&p.far<120&&b[6]!==1&&!(duel&&Math.abs(x)<4.6&&Math.abs(z-movesZ)<4.5);
-  if(!show){if(p.root)p.root.visible=false;if(driving&&!ride&&!p.away)netCar(p,a,b,k,dt);else mech.release(p.id);return}
+  if(!show){if(p.root)p.root.visible=false;if(p.life?.cart)p.life.cart.visible=p.life.broom.visible=false;if(driving&&!ride&&!p.away)netCar(p,a,b,k,dt);else mech.release(p.id);return}
   if(!p.rig){if(now-netDressed<350)return;netDressed=now}   // one new body at a time
   netBody(p);p.root.visible=true;p.tag.visible=!duel;if(p.bubble){p.bubble.visible=!duel;if(now>p.bubble.until)sayClear(p)}
   const speed=p.x===undefined||far?0:Math.hypot(x-p.x,z-p.z)/Math.max(dt,.001);p.speed=mix(p.speed||0,Math.min(9,speed),1-Math.exp(-9*dt));p.x=x;p.z=z;
@@ -3721,10 +3812,11 @@ function netPeople(dt){
   p.shadow.visible=!driving;p.shadow.position.y=.104-up;
   const was=[stride,gait,runBlend,mechAnim];stride=p.stride;gait=p.gait;runBlend=p.run;
   const real=driving||fight?0:p.speed;mechAnim={gait:up>.05?0:T.MathUtils.clamp(real/3.1,0,1),dstride:real*dt*mech.stride(real),crouch:0};const lie=driving||fight?null:WORLD.float(p,x,z,real,t+p.hero%9,dt);if(lie)mechAnim.swim=lie;const ice=!driving&&!fight&&WORLD.frozen&&campus.north.wet(x,z);p.ice=mix(p.ice||0,ice?1:0,1-Math.exp(-6*dt));if(p.ice>.02){mechAnim.skate={k:p.ice,v:Math.min(1,real/5),push:1};if(p.ice>.4)mechAnim.dstride=real>.4?dt*(3+real*.26):0}
-  const act=typeof b[7]==='string'&&!ride?b[7]:'';
+  const act=typeof b[7]==='string'&&!ride?b[7]:'',street=!driving&&!fight&&act[0]==='!'?act.slice(1):'';{const a=!driving&&!fight?lifePose(p.life??={},lie?'':street,dt,t):null;if(a)mechAnim.act=a}
   pose(dt,real>.45,real>5.6,up,t+p.hero%9*1.7,fight?{act:0,duration:1,move:0,guard:false,stun:0,shape:netShape(p,act,dt)}:null,[],p.rig);
   p.stride=stride;p.gait=gait;p.run=runBlend;[stride,gait,runBlend,mechAnim]=was;
   if(fight&&act==='down')p.root.rotation.x=-1.35;if(lie)WORLD.lay(p.root,lie,turn);
+  if(!driving&&!fight&&!lie)lifeFriend(p,street,dt,floor);else if(p.life?.cart)p.life.cart.visible=p.life.broom.visible=false;
   if(driving&&!ride)netCar(p,a,b,k,dt,joints);else mech.release(p.id);
  });
 }
@@ -3776,6 +3868,10 @@ function netMessage(id,m){
  else if(m.k==='end'){if(NET.show?.id===id)NET.show=null;if(duel?.net?.watch&&duel.net.peer===id){notify('Бой закончился');duel.net.closed=true;leaveDuel()}}
  else if(typeof m.k==='string'&&m.k.startsWith('race'))raceMessage(id,p,m);
  else if(m.k==='say')sayGot(p,m.t);
+ else if(m.k==='life')lifeGot(p,m);
+ else if(m.k==='hit')lifeHurt(p,m);
+ else if(m.k==='clean')lifeGone(m.i|0,m.s);
+ else if(m.k==='cleaned'&&Array.isArray(m.v))for(const i of m.v.slice(0,20))lifeGone(i|0,m.s);
  else if(m.k==='id')regGot(p,m.v);
  else if(m.k==='me'||m.k==='mf')netMeGot(p,m);
  else if(m.k==='rmcar')mech.dropNamed(m.v,id);
@@ -3962,6 +4058,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&NET.on&&!choosing&
 
 /* ---- every frame, and the buttons ---- */
 function netFrame(dt){
+ voiceStep(dt);
  if(!NET.on)return;const now=performance.now();
  const s=netMine(),still=NET.sentLine===s.slice(1).join();
  if(now-NET.lastSent>(still?1000:duel?110:75)){NET.lastSent=now;NET.sentLine=s.slice(1).join();NET.bus.state(s)}
@@ -3982,40 +4079,279 @@ netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
 function netPanel(){
  netEl.netCount.textContent=NET.players.size+1;
- netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната «'+NET.room+'». '+(NET.players.size?'Подойди к другу или вызови его отсюда.':'Пока ты один. Отправь друзьям ссылку.');
- netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;if(p.who){const i=document.createElement('i');i.textContent=(p.who.f+' '+p.who.l).trim()+(p.who.mark||'');b.append(i)}s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.textContent='Вызвать на бой';go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);row.append(b,s,go,raceRow(p));return row}));
- netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Комната: '+NET.room;
+ netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle()+'. '+(NET.players.size?'Подойди к другу или вызови его отсюда.':'Пока ты один. Отправь друзьям ссылку.');
+ netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.textContent='Вызвать на бой';go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(go,raceRow(p),voiceRow(p));row.append(b,s,w);return row}));
+ netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Другая комната';netEl.netPanel.querySelector('[data-n=owner]').hidden=!ownerIs();
 }
 netEl.netCount.onclick=()=>{netPanel();netEl.netPanel.hidden=false;document.body.classList.add('netpanel')};
 netEl.netPanel.onclick=async e=>{const k=e.target.dataset?.n;if(!k)return;const close=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')};
  if(k==='close')close();
  if(k==='copy'){try{await navigator.clipboard.writeText(netLink());e.target.textContent='Ссылка скопирована'}catch{netEl.netState.textContent=netLink()}setTimeout(()=>e.target.textContent='Скопировать ссылку',2500)}
  if(k==='name'){close();regOpen()}
- if(k==='room'){const r=netRoomName(window.prompt('Название комнаты. Друзья должны ввести такое же или открыть твою ссылку',NET.room));if(r&&r!==NET.room){close();netStop();$('menuBack').click();NET.room=r;netStart()}}
+ if(k==='room'){close();roomOpen()}
+ if(k==='owner'){close();ownerOpen()}
  if(k==='leave'){close();netStop();notify('Дальше играешь один')}};
-$('netBtn').onclick=netStart;
-$('netJoin').onclick=async()=>{if(NET.on||NET.busy||duel)return;notify('Подключаюсь…');await netStart();if(!NET.on)notify($('netBtn').textContent)};
 NET.spin=v=>{spin=v};NET.draft=o=>{Object.assign(meDraft,o);mePage();meTouch()};   // used by the tests
+/* ---------- who has which super ---------- */
+var SUP_COMMON='ally';const supFree=()=>{try{return regMember()}catch{return true}};
+const supMine=was=>supFree()?movesScripts[was]?was:SUP_COMMON:REG.sup||SUP_COMMON;
+/* ---------- life on the campus: a blow in the street, cleaning with a broom and a wheelbarrow, rating and money ---------- */
+const LIFE={r:0,m:0,c:'',own:[],n:0};window.LIFE=LIFE;
+
+function lifeTake(o){LIFE.r=Math.round(netNum(+o.r,-500,1e6));LIFE.m=Math.round(netNum(+o.m,0,1e7));LIFE.n=Math.round(netNum(+o.n,0,1e6));LIFE.own=Array.isArray(o.own)?o.own.filter(k=>LIFE_TAGS[k]).slice(0,20):[];LIFE.c=LIFE.own.includes(o.c)?o.c:''}
+var LIFE_TAGS;function lifeRank(r){let n='Хулиган';for(const [k,t] of [[-10,'Новичок'],[30,'Свой человек'],[100,'Помощник'],[250,'Хозяин двора'],[600,'Гордость кампуса']])if(r>=k)n=t;return n}
+const lifeSelf=()=>({k:'life',r:LIFE.r,c:LIFE.c});
+const lifeEl={};
+{const d=document.createElement('div');d.id='lifeUI';d.innerHTML='<button id="lifeChip" hidden><i class="ico star"></i><b></b><i class="ico coin"></i><b></b></button><button id="jobPill" hidden></button><button id="jobEnd" hidden></button><section class="win" id="lifeWin" hidden></section>';document.body.append(d);for(const k of ['lifeChip','jobPill','jobEnd','lifeWin'])lifeEl[k]=$(k);document.querySelector('.mini').append(lifeEl.lifeChip)}
+let lifeSaved=0,lifeShown=0;
+function lifeKeep(){try{localStorage.setItem('bratva-life',JSON.stringify({r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own}))}catch{}clearTimeout(lifeSaved);lifeSaved=setTimeout(()=>regCloudPut(),4000);if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,lifeSelf());lifeChipSet()}
+function lifeChipSet(){const [a,b]=lifeEl.lifeChip.querySelectorAll('b');a.textContent=LIFE.r;b.textContent=LIFE.m+' ₽'}
+function lifeAdd(r,m,why){const was=lifeRank(LIFE.r);LIFE.r=Math.max(-500,LIFE.r+r);LIFE.m=Math.max(0,LIFE.m+m);lifeShown=performance.now()+7000;lifeKeep();const now=lifeRank(LIFE.r);
+ notify(why+': '+[r?'рейтинг '+(r>0?'+':'−')+Math.abs(r):'',m?'+'+m+' ₽':''].filter(Boolean).join(', ')+(now!==was?'. Теперь ты «'+now+'»':''))}
+function lifeGot(p,m){p.rating=Math.round(netNum(+m.r,-500,1e6));const c=LIFE_TAGS[m.c]?m.c:'';if(c!==p.tagColor){p.tagColor=c;if(p.tag)p.tag.userData.text='';netTag(p)}}
+
+/* ---- poses shared by the own hero and by friends: what the arms do while the legs walk ---- */
+const lifeCart=movesPose({sx:.16,hx:-.1,aR:-.5,aRz:.06,eR:-.3,aL:-.5,aLz:.06,eL:-.3,in:-.12}),lifeSweepA=movesPose({sx:.26,sy:.42,hx:.24,aR:-.62,aRz:-.12,eR:-1.95,aL:-.62,aLz:-.12,eL:-.38,in:.34}),lifeSweepB=movesPose({sx:.3,sy:-.38,hx:.24,aR:-.5,aRz:.05,eR:-1.9,aL:-.82,aLz:.12,eL:-.3,in:.18});
+const lifeActs={jab:1,jab2:1,upper:1,hurt:1,down:2,sweep:1,cart:1};
+// o keeps the smoothed pose; returns {shape,k,legs} for animateActor
+function lifePose(o,act,dt,time){
+ let goal=null,legs=0;if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
+ o.shape??=movesPose({});if(goal){if(!o.k)for(const i in goal)o.shape[i]=goal[i]*.4+o.shape[i]*.6;const m=1-Math.exp(-(act==='down'?12:act==='sweep'||act==='cart'?14:30)*dt);for(const i in o.shape)o.shape[i]+=((goal[i]??0)-o.shape[i])*m}
+ o.k=mix(o.k||0,goal?1:0,1-Math.exp(-(goal?24:9)*dt));if(o.k<.02&&!goal){o.k=0;return null}o.legs=mix(o.legs||0,legs,1-Math.exp(-12*dt));return{shape:o.shape,k:o.k,legs:o.legs}}
+const lifeUpper=['spine','chest','neck','head','clav1','clav-1','arm1','arm-1','elbow1','elbow-1','palm1','palm-1'],lifeLower=['hips','leg1','leg-1','knee1','knee-1','foot1','foot-1'],lifeQ=new Map(),lifeTmp=new T.Quaternion();
+function lifeBlend(j,a){   // called by animateActor
+ for(const n of [...lifeUpper,...lifeLower])if(j[n]){let q=lifeQ.get(n);if(!q)lifeQ.set(n,q=new T.Quaternion());q.copy(j[n].quaternion)}
+ movesApplyPose(j,a.shape);for(const n of lifeUpper)if(j[n]){lifeTmp.copy(j[n].quaternion);j[n].quaternion.copy(lifeQ.get(n)).slerp(lifeTmp,a.k)}for(const n of lifeLower)if(j[n]){lifeTmp.copy(j[n].quaternion);j[n].quaternion.copy(lifeQ.get(n)).slerp(lifeTmp,a.k*a.legs)}}
+
+/* ---- tools ---- */
+function lifeBarrow(){   // stands on the ground, handles towards -z; the hero is behind it
+ const g=new T.Group(),steel=movesMat(0x2f6b45,{metalness:.35,roughness:.45,side:T.DoubleSide}),tube=movesMat(0x23272c,{metalness:.5,roughness:.5}),rubber=movesMat(0x17181a,{roughness:.95}),grip=movesMat(0xb5342c,{roughness:.8});
+ const v=[[-.2,.34,.32],[.2,.34,.32],[.2,.34,.78],[-.2,.34,.78],[-.33,.66,.16],[.33,.66,.16],[.33,.7,1.1],[-.33,.7,1.1]],f=[[0,1,2,3],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],P=[];for(const [a,b,c,d] of f)for(const i of [a,b,c,a,c,d])P.push(...v[i]);
+ const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(P,3));b.computeVertexNormals();g.add(new T.Mesh(b,steel));
+ const rod=(a,c,r,m)=>{const A=new T.Vector3(...a),d=new T.Vector3(...c).sub(A),l=d.length(),o=new T.Mesh(new T.CylinderGeometry(r,r,l,8),m);o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(o)};
+ for(const s of [-1,1]){rod([s*.27,.8,-.42],[s*.24,.42,.42],.017,tube);rod([s*.24,.42,.42],[s*.07,.2,1.14],.017,tube);rod([s*.27,.8,-.42],[s*.268,.755,-.3],.023,grip);rod([s*.23,.44,.36],[s*.25,.02,.28],.015,tube);rod([s*.25,.02,.28],[s*.25,.02,.46],.015,tube);rod([s*.33,.66,.16],[s*.33,.7,1.1],.012,tube)}
+ rod([-.33,.7,1.1],[.33,.7,1.1],.012,tube);rod([-.33,.66,.16],[.33,.66,.16],.012,tube);
+ const wheel=new T.Group();wheel.position.set(0,.2,1.14);const tyre=new T.Mesh(new T.TorusGeometry(.15,.05,10,24),rubber);tyre.rotation.y=Math.PI/2;wheel.add(tyre);const hub=new T.Mesh(new T.CylinderGeometry(.1,.1,.05,14),grip);hub.rotation.z=Math.PI/2;wheel.add(hub);g.add(wheel);
+ const heap=new T.Mesh(new T.SphereGeometry(1,18,10,0,Math.PI*2,0,Math.PI/2),movesMat(0x8a5a2b,{roughness:1}));heap.position.set(0,.6,.6);g.add(heap);
+ g.userData={wheel,heap,load(n,color){heap.visible=n>0;heap.scale.set(.27,.07+.055*n,.36);if(color)heap.material.color.set(color)}};g.userData.load(0);g.traverse(o=>{o.castShadow=false});return g}
+const lifeA=new T.Vector3(),lifeB=new T.Vector3(),lifeC=new T.Vector3(),lifeUp=new T.Vector3(0,1,0);
+function lifeTools(o,act,root,rig,floor,dt,load){   // o keeps the tools of one hero; root stands where he stands
+ const use=act==='cart'||act==='sweep';if(!use){if(o.cart){o.cart.visible=false;o.broom.visible=false}return}
+ if(!o.cart){o.cart=lifeBarrow();o.broom=broomModel();scene.add(o.cart,o.broom)}
+ o.cart.visible=true;const h=root.rotation.y,x=root.position.x,z=root.position.z;
+ if(act==='cart'){const wx=x+Math.sin(h)*.62,wz=z+Math.cos(h)*.62,d=Math.hypot(wx-o.cart.position.x,wz-o.cart.position.z);o.cart.position.set(wx,floor+.06,wz);o.cart.rotation.set(0,h,0);if(d<1)o.cart.userData.wheel.rotation.x+=d/.2;
+  o.broom.visible=true;o.broom.quaternion.setFromEuler(new T.Euler(Math.PI/2-.18,h,0,'YXZ'));o.broom.position.set(x+Math.sin(h)*1.95+Math.cos(h)*.17,floor+.98,z+Math.cos(h)*1.95-Math.sin(h)*.17);o.broom.rotateX(Math.PI)}
+ else{const j=actors.get(rig)?.joints;if(!j)return;o.broom.visible=true;j['palm1'].getWorldPosition(lifeA);j['palm-1'].getWorldPosition(lifeB);lifeC.copy(lifeA).sub(lifeB);lifeC.y=Math.max(lifeC.y,1.35*Math.hypot(lifeC.x,lifeC.z),.1);lifeC.normalize();const k=Math.max(.1,(lifeB.y-floor-.05)/lifeC.y);o.broom.position.copy(lifeB).addScaledVector(lifeC,-Math.min(1.05,k));o.broom.quaternion.setFromUnitVectors(lifeUp,lifeC)}
+ o.cart.userData.load(load,lifeLeaf())}
+function lifeToolsGone(o){if(o?.cart){scene.remove(o.cart,o.broom);for(const g of [o.cart,o.broom])g.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}});o.cart=o.broom=null}}
+
+/* ---- rubbish: the same heaps for everybody in the room, a new set every ten minutes ---- */
+const LIFE_PILES=14,LIFE_BITS=64,lifeLeaf=()=>({summer:'#51452a',autumn:'#4e3119',winter:'#eef3f7'})[phoneCfg.season]||'#a4622a';
+const JOB={on:false,load:0,sweep:0,slot:-1,piles:[],stand:null,spot:null,tools:{},body:{}};window.JOB=JOB;
+let lifeMesh=null,lifeSpots=null;
+function lifeRand(s){return()=>{s=Math.imul(s^s>>>15,1|s);s=s+Math.imul(s^s>>>7,61|s)^s;return((s^s>>>14)>>>0)/4294967296}}
+function lifePlaces(){   // the edges of the campus lanes that can be reached on foot
+ if(lifeSpots)return lifeSpots;const l=[],ok=(x,z)=>[[0,0],[.8,0],[-.8,0],[0,.8],[0,-.8]].every(([a,b])=>!campus.blocked(x+a,z+b));
+ for(const [a,b,c,d,w=3] of campus.roads.slice(0,14)){const L=Math.hypot(c-a,d-b),u=(c-a)/L,v=(d-b)/L;for(let s=3;s<L-2;s+=5)for(const q of [-1,1]){const x=a+u*s-v*q*(w/2+.7),z=b+v*s+u*q*(w/2+.7);if(Math.abs(x)<75&&z>-125&&z<52&&ok(x,z)&&!l.some(p=>Math.hypot(p[0]-x,p[1]-z)<6))l.push([x,z])}}
+ let at=null;for(const [x,z] of [[9.5,24.5],[-9.5,24.5],[8,28.6],[12,24],[-12,28.4],[6,29],[14,29]])if(!at&&ok(x,z)&&ok(x+1.6,z)&&ok(x-1.6,z))at=[x,z];JOB.stand=at||l.reduce((a,b)=>Math.hypot(b[0],b[1]-24)<Math.hypot(a[0],a[1]-24)?b:a);
+ lifeStand();return lifeSpots=l.filter(p=>Math.hypot(p[0]-JOB.stand[0],p[1]-JOB.stand[1])>5)}
+function lifeStand(){   // a green container, and the tools beside it
+ const g=new T.Group(),green=movesMat(0x2c5a3d,{metalness:.25,roughness:.6}),dark=movesMat(0x1d2126,{roughness:.8}),lid=movesMat(0x24282d,{roughness:.6});
+ movesBox(g,green,0,.62,0,1.25,.86,.8);for(const x of [-.42,-.14,.14,.42])movesBox(g,green,x,.62,.41,.06,.8,.05);movesBox(g,dark,0,1.06,0,1.32,.05,.88);movesBox(g,lid,0,1.13,-.1,1.28,.05,.66,-.16);for(const x of [-.5,.5])for(const z of [-.3,.3]){const w=movesCyl(g,dark,x,.1,z,.09,.09,.06,14);w.rotation.z=Math.PI/2}for(const s of [-1,1])movesCyl(g,dark,s*.68,.85,0,.02,.02,.5,8,Math.PI/2);
+ const cart=lifeBarrow(),broom=broomModel();cart.position.set(1.35,0,-.35);broom.position.set(-.86,.02,.1);broom.rotation.z=-.16;g.add(cart,broom);g.userData={cart,broom};
+ const [x,z]=JOB.stand;g.position.set(x,campus.north.ground(x,z)+.06,z);g.rotation.y=x>0?-.35:.35;scene.add(g);JOB.group=g}
+function lifeSlot(now=Date.now()){return Math.floor(now/6e5)}
+function lifeNew(slot){const rnd=lifeRand(slot*7919+13),l=[...lifePlaces()];JOB.slot=slot;JOB.piles=[];while(JOB.piles.length<LIFE_PILES&&l.length){const [x,z]=l.splice(Math.floor(rnd()*l.length),1)[0];if(JOB.piles.some(p=>Math.hypot(p.x-x,p.z-z)<9))continue;JOB.piles.push({x,z,k:1,a:rnd()*6,gone:false})}lifeDraw()}
+function lifeDraw(){
+ const n=JOB.piles.length*LIFE_BITS;if(!lifeMesh){const s=new T.Shape();s.moveTo(0,-.5);s.quadraticCurveTo(.42,-.1,0,.5);s.quadraticCurveTo(-.42,-.1,0,-.5);const g=new T.ShapeGeometry(s,5);g.rotateX(-Math.PI/2);lifeMesh=new T.InstancedMesh(g,new T.MeshStandardMaterial({roughness:.95,side:T.DoubleSide}),LIFE_PILES*LIFE_BITS);lifeMesh.frustumCulled=false;scene.add(lifeMesh);
+  const hg=new T.SphereGeometry(1,14,8,0,Math.PI*2,0,Math.PI/2);JOB.heaps=new T.InstancedMesh(hg,new T.MeshStandardMaterial({roughness:1}),LIFE_PILES);JOB.heaps.frustumCulled=false;scene.add(JOB.heaps)}
+ const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),sc=new T.Vector3(),col=new T.Color(),set={summer:['#8c7a3a','#6b5a2c','#a89a55','#e4e0d2','#7a4f2a'],autumn:['#8a5524','#6e3a1c','#a47c30','#5a2e1a','#93652a'],winter:['#ffffff','#e6edf3','#dfe7ee','#f4f7fa']}[phoneCfg.season]||['#b8742c'],snow=phoneCfg.season==='winter';JOB.look=phoneCfg.season;
+ JOB.piles.forEach((p,i)=>{const y=campus.north.ground(p.x,p.z)+.085,rnd=lifeRand(i*31+7),k=p.gone?0:p.k;for(let b=0;b<LIFE_BITS;b++){const r=Math.sqrt(rnd())*.72*(.5+.5*k),a=rnd()*6.283,s=(.13+rnd()*.1)*Math.min(1,k*1.4)*(snow?1.2:1);v.set(p.x+Math.cos(a)*r,y+Math.max(0,(snow?.3:.19)*Math.sqrt(Math.max(0,1-(r/.5)**2)))*k+.012+rnd()*.035,p.z+Math.sin(a)*r);q.setFromEuler(e.set((rnd()-.5)*.9,rnd()*6.28,(rnd()-.5)*.9));m.compose(v,q,sc.set(s,s,s));lifeMesh.setMatrixAt(i*LIFE_BITS+b,m);lifeMesh.setColorAt(i*LIFE_BITS+b,col.set(set[b%set.length]))}
+  m.compose(v.set(p.x,y-.03,p.z),q.identity(),sc.set(.52*k+.001,(snow?.3:.17)*k+.001,.48*k+.001));JOB.heaps.setMatrixAt(i,m)});
+ JOB.heaps.material.color.set(lifeLeaf());JOB.heaps.count=JOB.piles.length;JOB.heaps.instanceMatrix.needsUpdate=true;lifeMesh.count=n;lifeMesh.instanceMatrix.needsUpdate=true;if(lifeMesh.instanceColor)lifeMesh.instanceColor.needsUpdate=true}
+function lifeGone(i,slot){if(slot===JOB.slot&&JOB.piles[i]&&!JOB.piles[i].gone){JOB.piles[i].gone=true;lifeDraw()}}
+WORLD.jobs=()=>JOB.on?[...JOB.piles.filter(p=>!p.gone).map(p=>[p.x,p.z,0]),[JOB.stand[0],JOB.stand[1],1]]:JOB.stand?[[JOB.stand[0],JOB.stand[1],1]]:[];
+function lifeStart(){if(JOB.on)return;JOB.on=true;JOB.load=0;haptic('pick');lifeAudio();movesNoise(0,.1,.2,1800,2);notify(JOB.piles.every(p=>p.gone)?'Сейчас чисто. Скоро нападает снова':'Убирай кучи, они отмечены на карте. Полную тачку вези сюда')}
+function lifeEnd(text='Смена закончена'){if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
+function lifeAudio(){try{sound??=new AudioContext();sound.resume()}catch{}}
+function lifeJob(){const s=JOB.spot;if(!s)return;if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
+lifeEl.jobPill.onclick=()=>{lifeJob();PHONE||renderer.domElement.focus()};lifeEl.jobEnd.onclick=()=>{lifeEnd();PHONE||renderer.domElement.focus()};
+
+/* ---- blows ---- */
+const HIT={act:'',until:0,n:0,last:0,down:0,safe:0,soon:0,pose:{},fall:0,from:new Map(),sent:new Map()};
+const lifeRoam=()=>started&&!duel&&!choosing&&!mechRace&&!mech.driving&&$('choose').hidden&&$('intro').hidden;
+function streetHit(){
+ const now=performance.now();if(!lifeRoam()||now<HIT.until||HIT.down||JOB.on||mechAnim?.swim)return JOB.on&&notify('Руки заняты. Сначала закончи смену');lifeAudio();
+ HIT.n=now-HIT.last<900?(HIT.n+1)%3:0;HIT.last=now;HIT.act=['jab','jab2','upper'][HIT.n];HIT.until=now+(HIT.n===2?520:330);HIT.soon=now+120;movesSfx.swing();haptic('tap')}
+function lifeStrike(){
+ const f=mark.rotation.y,fx=Math.sin(f),fz=Math.cos(f),near=(x,z)=>{const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);return d<1.7&&(d<.5||(dx*fx+dz*fz)/d>.35)?d:9};let best=9,who=null,man=null;
+ if(NET.on)for(const p of NET.players.values()){if(p.x===undefined||p.busy||p.away||!p.root?.visible||p.buf.at(-1)?.length>8)continue;const d=near(p.x,p.z);if(d<best){best=d;who=p;man=null}}
+ for(const p of mech.people){if(p.down>0)continue;const d=near(p.x,p.z);if(d<best){best=d;man=p;who=null}}
+ if(!who&&!man)return;const big=HIT.n===2,x=(who||man).x,z=(who||man).z;mark.rotation.y=Math.atan2(x-player.x,z-player.z);movesSfx.hit(big?1.2:.8);haptic(big?'heavy':'hit');movesPuff(x-fx*.2,1.45,z-fz*.2,'white',big?8:4,1.4,.022,4,.25);
+ if(man){man.hits=(man.hits||0)+1;if(big||man.hits>2){man.down=2.6;man.hits=0;man.face=f}else man.stun=.5;man.scare=6;if(!(performance.now()-(HIT.fine||0)<4000)){HIT.fine=performance.now();lifeAdd(-5,0,'Ударил прохожего')}}
+ else{NET.bus.send(who.id,{k:'hit',n:HIT.n});const back=performance.now()-(HIT.from.get(who.id)||-1e9)<25000;if(!back&&performance.now()-(HIT.sent.get(who.id)||-1e9)>8000){HIT.sent.set(who.id,performance.now());lifeAdd(-1,0,'Начал драку')}}}
+function lifeHurt(p,m){
+ const now=performance.now();if(!lifeRoam()||HIT.down||now<HIT.safe||p.x===undefined||Math.hypot(p.x-player.x,p.z-player.z)>3.4||now-(p.hitAt||0)<220)return;p.hitAt=now;HIT.from.set(p.id,now);lifeAudio();movesSfx.hit(.9);haptic('hurt');JOB.sweep=0;
+ HIT.hurts=now-(HIT.hurtAt||0)<2500?(HIT.hurts||0)+1:1;HIT.hurtAt=now;const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1;if(m.n===2||HIT.hurts>=3){HIT.hurts=0;HIT.down=1.7;HIT.push=[dx/d*2.2,dz/d*2.2];movesSfx.thud();mark.rotation.y=Math.atan2(-dx,-dz);notify(p.name+' сбил тебя с ног')}else{HIT.act='hurt';HIT.until=now+320;HIT.push=[dx/d*1.6,dz/d*1.6]}}
+addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName)||!lifeRoam())return;if(e.code==='KeyJ'){e.preventDefault();streetHit()}else if(e.code==='KeyQ'&&JOB.spot!==null){e.preventDefault();lifeJob()}});
+
+/* ---- every frame ---- */
+const lifeHold=()=>!!HIT.down||JOB.sweep>0;   // the hero stays where he is
+const lifeSlow=()=>JOB.on;
+const lifeAct=()=>HIT.down?'down':performance.now()<HIT.until?HIT.act:JOB.sweep>0?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
+let lifeWait=0,lifePrize=null;
+function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>lifeAdd(n?3:1,n?60:30,'Победа в бою'),600)}}
+function lifeStep(dt){   // before the pose of the own hero
+ const now=performance.now(),roam=lifeRoam();
+ lifeDuel();
+ if(mech.driving&&JOB.on)lifeEnd('Инструмент вернулся на место');if(!started&&JOB.on)JOB.on=false;
+ if(HIT.soon&&now>HIT.soon){HIT.soon=0;if(roam)lifeStrike()}
+ if(HIT.push){const [x,z]=HIT.push;if(!blocked(player.x+x*dt,player.z))player.x+=x*dt;if(!blocked(player.x,player.z+z*dt))player.z+=z*dt;const k=Math.exp(-7*dt);HIT.push=Math.hypot(x,z)<.1?null:[x*k,z*k]}
+ if(HIT.down){HIT.down=Math.max(0,HIT.down-dt);if(!HIT.down){HIT.safe=now+3000}if(!roam)HIT.down=0}
+ HIT.fall=mix(HIT.fall,HIT.down>.35?1:0,1-Math.exp(-(HIT.down>.35?11:7)*dt));if(!roam)HIT.fall=0;
+ const act=roam?lifeAct():'';if(mechAnim){const a=lifePose(HIT.pose,act,dt,t);if(a)mechAnim.act=a}
+ if(JOB.sweep>0){const p=JOB.piles[JOB.at];JOB.sweep-=dt;if(!p||p.gone)JOB.sweep=0;else{mark.rotation.y+=Math.atan2(Math.sin(Math.atan2(p.x-player.x,p.z-player.z)-mark.rotation.y),Math.cos(Math.atan2(p.x-player.x,p.z-player.z)-mark.rotation.y))*Math.min(1,dt*8);const k=Math.max(0,JOB.sweep/2.3);if((JOB.rub=(JOB.rub||0)-dt)<0){JOB.rub=.49;movesNoise(0,.3,.13,3200,.8,'bandpass',1700);movesPuff(p.x,.2,p.z,'dust',3,.7,.04,1,.4);p.k=.25+.75*k;lifeDraw()}
+   if(JOB.sweep<=0){JOB.sweep=0;p.gone=true;p.k=1;JOB.load++;LIFE.n++;lifeDraw();haptic('good');if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'clean',i:JOB.at,s:JOB.slot});lifeAdd(2,15,JOB.load>=5?'Тачка полная, вези к контейнеру':'Чисто')}}}
+ if(!started)return;
+ if((lifeWait-=dt)<0){lifeWait=.2;const s=lifeSlot();if(s!==JOB.slot&&JOB.sweep<=0)lifeNew(s);if(JOB.look!==phoneCfg.season)lifeDraw();
+  let spot=null,text='';if(roam&&!lifeHold()&&!NET.ask){const q=Math.hypot(player.x-JOB.stand[0],player.z-JOB.stand[1]);if(q<2.9){spot=!JOB.on?'take':JOB.load?'dump':'end';text={take:'Взять метлу и тачку',dump:'Высыпать в контейнер',end:'Вернуть метлу и тачку'}[spot]}
+   else if(JOB.on){let b=2.1;JOB.piles.forEach((p,i)=>{const d=Math.hypot(p.x-player.x,p.z-player.z);if(!p.gone&&d<b){b=d;spot=i}});if(spot!==null)text=JOB.load>=5?'Тачка полная':phoneCfg.season==='winter'?'Убрать снег':'Подмести'}}
+  JOB.spot=spot;const on=spot!==null;if(lifeEl.jobPill.hidden===on)lifeEl.jobPill.hidden=!on;if(on){const l=text+(PHONE?'':' · Q');if(lifeEl.jobPill.textContent!==l)lifeEl.jobPill.textContent=l}
+  const work=JOB.on&&roam;if(lifeEl.jobEnd.hidden===work)lifeEl.jobEnd.hidden=!work;if(work){const l='В тачке '+JOB.load+' из 5 · Закончить';if(lifeEl.jobEnd.textContent!==l)lifeEl.jobEnd.textContent=l}
+  const chip=roam&&(JOB.on||now<lifeShown);if(lifeEl.lifeChip.hidden===chip)lifeEl.lifeChip.hidden=!chip;
+  if(JOB.group){JOB.group.userData.cart.visible=JOB.group.userData.broom.visible=!JOB.on;JOB.group.visible=!duel}}
+}
+function lifeAfter(dt){   // after the pose: lying on the ground, tools in the hands
+ if(HIT.fall>.01){mark.rotation.x-=1.42*HIT.fall;mark.position.y+=.17*HIT.fall}
+ const act=lifeRoam()?lifeAct():'';if(JOB.on||JOB.tools.cart?.visible){lifeTools(JOB.tools,JOB.on?act||'cart':'',mark,body,floorY,dt,JOB.load);if(JOB.tools.broom&&mech.firstPerson)JOB.tools.broom.visible=act==='sweep'}}
+function lifeFriend(p,act,dt,floor){   // the same for a friend; his body has just been posed
+ const o=p.life??={};o.fall=mix(o.fall||0,act==='down'?1:0,1-Math.exp(-(act==='down'?11:7)*dt));if(o.fall>.01){p.root.rotation.x=-1.42*o.fall;p.root.position.y+=.17*o.fall}
+ if(act==='cart'||act==='sweep'||o.cart){p.root.updateMatrixWorld(true);lifeTools(o,act,p.root,p.rig,floor,dt,3)}}
+
+/* ---- the window: rating, money, what they are for ---- */
+LIFE_TAGS={sky:['Небесный',200,'#8fd0ff'],mint:['Мятный',200,'#9be8bd'],rose:['Розовый',300,'#ffb3c7'],lilac:['Сиреневый',300,'#cdb4ff'],gold:['Золотой',800,'#ffd766'],red:['Красный',800,'#ff8379']};
+try{const o=JSON.parse(localStorage.getItem('bratva-life')||'null');if(o)lifeTake(o)}catch{}lifeChipSet();
+function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box"><header><b>Рейтинг и деньги</b><button data-x class="main">Закрыть</button></header><div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p></div>
+ <dl><div><dt>Подмести кучу</dt><dd>рейтинг +2, 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>рейтинг +5, 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>рейтинг +3, 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>рейтинг +1, 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>рейтинг +3, 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>рейтинг −5</dd></div></dl>
+ <p>Метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
+ const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
+ add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c);w.hidden=false}
+window.HITS=()=>({...HIT,from:0,sent:0,pose:0});window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]'))lifeEl.lifeWin.hidden=true};lifeEl.lifeChip.onclick=lifeOpen;
+/* ---------- rooms with a password, voice, the owner's tools ---------- */
+const hex256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(v=>v.toString(16).padStart(2,'0')).join('');
+// A closed room lives at an address made of its name and its password: without both nobody can find it.
+const ROOMS={list:[],now:null};try{ROOMS.list=(JSON.parse(localStorage.getItem('bratva-rooms')||'[]')||[]).filter(r=>r&&/^x[0-9a-f]{20}$/.test(r.id)&&typeof r.t==='string').slice(0,8)}catch{}
+const roomKeep=()=>{try{localStorage.setItem('bratva-rooms',JSON.stringify(ROOMS.list))}catch{}};
+const roomClosed=()=>/^x[0-9a-f]{20}$/.test(NET.room);
+window.roomTitle=()=>roomClosed()?ROOMS.list.find(r=>r.id===NET.room)?.t||'Своя комната':/^bratva(-\d+)?$/.test(NET.room)?'Общая'+(NET.room==='bratva'?'':' '+NET.room.slice(7)):NET.room;
+const roomBox=document.createElement('section');roomBox.id='rooms';roomBox.className='win';roomBox.hidden=true;document.body.append(roomBox);
+{const q=new URLSearchParams(location.search).get('closed');if(q)ROOMS.want=netTidy(q,20)}
+function roomOpen(tab='list',bad=''){
+ if(NET.busy||duel)return;keys.clear();const form=tab==='new'||tab==='in';
+ roomBox.innerHTML=`<div class="box"><header><b>${tab==='new'?'Новая комната':tab==='in'?'Войти в комнату':'Играть по сети'}</b><button data-x class="main">${form?'Назад':'Закрыть'}</button></header>`+(form?`<form autocomplete="off"><label><span>Название</span><input name="t" maxlength="20" placeholder="Например, Наш двор"></label><label><span>Пароль</span><input name="p" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="bad" role="alert"></p><button class="main big">${tab==='new'?'Создать и войти':'Войти'}</button><p>${tab==='new'?'Скажи друзьям название и пароль. Посторонние сюда не попадут.':'Название и пароль даст тот, кто создал комнату.'}</p></form>`
+  :`<div class="rows"><button data-r="common" class="big"><b>Общая комната</b><small>Все игроки вместе</small></button><button data-r="new" class="big"><b>Создать свою</b><small>С паролем, только для друзей</small></button><button data-r="in" class="big"><b>Войти по паролю</b><small>В комнату друга</small></button></div><div class="own"></div>`)+'</div>';
+ const f=roomBox.querySelector('form');if(f){f.t.value=tab==='in'?ROOMS.want||'':'';f.querySelector('.bad').textContent=bad;f.onsubmit=async e=>{e.preventDefault();const t=netTidy(f.t.value,20).replace(/\s+/g,' '),p=f.p.value.trim();if(t.length<2){f.querySelector('.bad').textContent='Напиши название';f.t.focus();return}if(p.length<4){f.querySelector('.bad').textContent='Пароль нужен хотя бы из четырёх знаков';f.p.focus();return}
+   document.activeElement?.blur();const id='x'+(await hex256('bratva-room|'+t.toLowerCase()+'|'+p)).slice(0,20);ROOMS.list=[{id,t},...ROOMS.list.filter(r=>r.id!==id)].slice(0,8);roomKeep();ROOMS.want='';ROOMS.fresh=tab;roomGo(id)};if(!PHONE)(f.t.value?f.p:f.t).focus()}
+ else if(ROOMS.list.length){const o=roomBox.querySelector('.own'),h=document.createElement('h3');h.textContent='Мои комнаты';o.append(h);for(const r of ROOMS.list){const d=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button');b.textContent=r.t+(NET.on&&NET.room===r.id?' · ты здесь':'');b.onclick=()=>roomGo(r.id);x.textContent='Убрать';x.onclick=()=>{ROOMS.list=ROOMS.list.filter(q=>q!==r);roomKeep();roomOpen()};d.append(b,x);o.append(d)}}
+ roomBox.hidden=false}
+roomBox.onclick=e=>{if(e.target===roomBox){roomBox.hidden=true;return}const b=e.target.closest('button');if(!b)return;if('x'in b.dataset){if(roomBox.querySelector('form'))roomOpen();else roomBox.hidden=true;return}const k=b.dataset.r;if(k==='common')roomGo('bratva');else if(k)roomOpen(k)};
+async function roomGo(id){
+ roomBox.hidden=true;if(NET.on&&NET.room===id){if(!started)openPick();return}if(NET.on)netStop();NET.room=id;if(started)notify('Подключаюсь…');await netStart();
+ if(NET.on){const n=NET.bus.found;if(roomClosed())notify(ROOMS.fresh==='in'&&!n?'В комнате «'+roomTitle()+'» пока никого. Если друзья уже там, проверь пароль':'Комната «'+roomTitle()+'»'+(n?': игроков '+(n+1):''));ROOMS.fresh=''}else if(started)notify($('netBtn').textContent)}
+for(const n of ['keydown','keyup'])roomBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape')roomBox.hidden=true});
+$('netBtn').onclick=()=>{if(!regIn()||!NET.name){regOpen(()=>roomOpen());return}if(heroNeeded())return;if(ROOMS.want)roomOpen('in');else if(!/^bratva$/.test(NET.room)&&!roomClosed()&&!NET.on&&new URLSearchParams(location.search).get('room'))netStart();else roomOpen()};
+$('netJoin').onclick=()=>{if(!NET.on&&!duel)roomOpen()};
+
+/* ---- voice: straight from phone to phone, the microphone is off until the button is pressed ---- */
+const VOICE={on:false,track:null,mute:new Set(),busy:false};window.VOICE=VOICE;try{for(const u of JSON.parse(localStorage.getItem('bratva-mute')||'[]'))VOICE.mute.add(u)}catch{}
+const uidOf=id=>id.slice(0,id.lastIndexOf('_'));
+const micBtn=document.createElement('button');micBtn.id='micBtn';micBtn.setAttribute('aria-label','Микрофон');micBtn.title='Микрофон · Y';
+function voiceLook(){micBtn.classList.toggle('on',VOICE.on);document.body.classList.toggle('talking',VOICE.on)}
+async function voiceToggle(on=!VOICE.on){
+ if(VOICE.busy)return;if(!on){VOICE.track?.stop();VOICE.track=null;NET.bus?.voice(null);if(VOICE.on){VOICE.on=false;notify('Микрофон выключен')}voiceLook();return}
+ if(!NET.on){notify('Голосовой чат работает в игре по сети');return}VOICE.busy=true;
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});VOICE.track=s.getAudioTracks()[0];VOICE.track.onended=()=>voiceToggle(false);VOICE.on=true;NET.bus?.voice(VOICE.track);haptic('good');notify(roomClosed()?'Микрофон включён, тебя слышит вся комната':'Микрофон включён, тебя слышат те, кто рядом')}
+ catch(e){notify(/NotAllowed|Security/.test(e?.name)?'Нет доступа к микрофону. Разреши его в настройках':'Микрофон не найден')}
+ VOICE.busy=false;voiceLook()}
+micBtn.onclick=()=>{voiceToggle();PHONE||renderer.domElement.focus()};window.voiceToggle=voiceToggle;
+addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&NET.on&&started&&!choosing&&!/INPUT/.test(e.target.tagName)){e.preventDefault();voiceToggle()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&VOICE.on)voiceToggle(false)});
+function voiceCame(id,receiver){const p=NET.players.get(id);if(!p)return;p.ear?.pause?.();const a=p.ear=new Audio();a.autoplay=true;a.srcObject=new MediaStream([receiver.track]);p.hear=receiver;a.volume=0;a.play().catch(()=>{})}
+function voiceGone(p){if(p.ear){p.ear.pause();p.ear.srcObject=null;p.ear=null}p.hear=null}
+let voiceWait=0,voiceTex=null;
+function voiceStep(dt){
+ if(!NET.on){if(VOICE.on)voiceToggle(false);return}if((voiceWait-=dt)>0)return;voiceWait=.12;const all=roomClosed();
+ for(const p of NET.players.values()){if(!p.ear)continue;const m=VOICE.mute.has(uidOf(p.id)),d=p.x===undefined?1e9:Math.hypot(p.x-player.x,p.z-player.z),near=all||duel?.net?.peer===p.id||mechRace&&p.busy===4||mech.riding?.id===p.id?1:Math.max(0,Math.min(1,1-(d-6)/40)),v=m?0:near*near;if(Math.abs(p.ear.volume-v)>.01)p.ear.volume=v;p.ear.muted=v<.01;
+  if(p.ear.paused&&v>0)p.ear.play().catch(()=>{});const l=p.hear.getSynchronizationSources?.()[0],loud=l&&performance.timeOrigin+performance.now()-l.timestamp<400?l.audioLevel||0:0;p.loud=loud>.012?performance.now():p.loud||0;const show=v>.01&&performance.now()-p.loud<420;
+  if(show&&!p.mic&&p.root){voiceTex??=tex(96,96,g=>{g.fillStyle='#b5342c';g.beginPath();g.arc(48,48,44,0,7);g.fill();g.strokeStyle=g.fillStyle='#fff';g.lineWidth=6;g.lineCap='round';g.beginPath();g.roundRect(38,20,20,34,10);g.fill();g.beginPath();g.arc(48,46,19,.15,Math.PI-.15);g.moveTo(48,66);g.lineTo(48,76);g.stroke()});p.mic=new T.Sprite(new T.SpriteMaterial({map:voiceTex,transparent:true,depthWrite:false}));p.mic.scale.set(.24,.24,1);p.mic.position.y=2.44;p.root.add(p.mic)}if(p.mic)p.mic.visible=show&&!p.bubble}}
+function voiceRow(p){const b=document.createElement('button'),u=uidOf(p.id),set=()=>b.textContent=VOICE.mute.has(u)?'Вернуть звук':'Заглушить';set();b.onclick=()=>{VOICE.mute.has(u)?VOICE.mute.delete(u):VOICE.mute.add(u);try{localStorage.setItem('bratva-mute',JSON.stringify([...VOICE.mute].slice(-60)))}catch{}set()};return b}
+
+/* ---- the owner: who played, bans, new nicknames. The database gives these lists to his account only ---- */
+const OWNER={ip:'',ban:null,off:null};window.OWNER=OWNER;
+const ownerIs=()=>REG.acc?.a===1,ownDb=()=>netApp?.database();
+// the address as the internet sees it, from the same service that joins two phones
+function ownerIp(){if(OWNER.ip||typeof RTCPeerConnection==='undefined')return Promise.resolve(OWNER.ip);return new Promise(r=>{let done=false;const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),end=()=>{if(done)return;done=true;pc.close();r(OWNER.ip)};pc.createDataChannel('i');pc.onicecandidate=e=>{const c=e.candidate;if(!c){end();return}const m=/ (\S+) \d+ typ srflx/.exec(c.candidate);if(m){OWNER.ip=m[1];end()}};pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(end);setTimeout(end,4000)})}
+async function ownerSeen(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||!REG.me)return;const ip=await ownerIp();ownDb().ref('seen/'+u.uid).update({n:NET.name,e:u.email||'',ip:ip||'',t:firebase.database.ServerValue.TIMESTAMP,r:roomTitle()}).catch(()=>{})}
+async function ownerGate(){if(NET_CONFIG.test||!regNeed)return;await window.regUser?.();ownerWatch();const u=netApp?.auth?.().currentUser;if(!u)return;const v=await Promise.race([ownDb().ref('bans/'+u.uid+'/t').get().then(s=>+s.val()||0).catch(()=>0),new Promise(r=>setTimeout(r,3000,0))]);if(v>Date.now())throw Error(banText(v).replace(/\.$/,''));await nickSettle()}
+const banText=v=>v>=8e15?'Владелец закрыл тебе игру по сети.':'Владелец удалил тебя из комнаты. Вернуться можно в '+new Date(v).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+'.';
+function ownerWatch(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||OWNER.off)return;const r=ownDb().ref('bans/'+u.uid+'/t'),f=s=>{const v=+s.val()||0;OWNER.ban=v>Date.now()?v:null;if(OWNER.ban&&NET.on){if(duel?.net)leaveDuel();netStop();notify(banText(v));$('netBtn').textContent='Играть по сети'}};r.on('value',f,()=>{});const n=ownDb().ref('names/'+u.uid),g=s=>{const v=s.val();if(typeof v==='string'&&v&&REG.me&&(v!==REG.me.n||!REG.me.k)){const other=v!==REG.me.n;regKeep({...REG.me,n:v,h:v,k:1});meNames();mePortrait();if(NET.on){NET.bus.info({n:v});netPanel()}if(other)notify('Твой никнейм теперь '+v)}};n.on('value',g,()=>{});OWNER.off=()=>{r.off('value',f);n.off('value',g);OWNER.off=null}}
+const ownerBox=document.createElement('section');ownerBox.id='ownerWin';ownerBox.className='win';ownerBox.hidden=true;document.body.append(ownerBox);
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'сейчас':m<60?m+' мин назад':m<1440?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
+let ownerTab='here';
+async function ownerOpen(tab=ownerTab){ownerTab=tab;const db=ownDb();ownerBox.hidden=false;
+ ownerBox.innerHTML=`<div class="box wide"><header><b>Игроки</b><button data-x class="main">Закрыть</button></header><nav>${[['here','В этой комнате'],['all','Все'],['ask','Смена никнейма'],['ban','Забанены']].map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav><div class="list"><p>Загружаю…</p></div></div>`;
+ const list=ownerBox.querySelector('.list'),say=t=>{const p=document.createElement('p');p.textContent=t;list.replaceChildren(p)};let seen,bans;
+ try{if(!db)throw 0;[seen,bans]=(await Promise.all([db.ref('seen').get(),db.ref('bans').get()])).map(s=>s.val()||{})}catch{say('База пока не отдаёт этот список. Нужны правила в Firebase.');return}
+ if(ownerTab!==tab)return;const here=new Set([...NET.players.keys()].map(uidOf)),me=REG.acc?.u,now=Date.now();
+ let ids=Object.keys(seen).filter(u=>u!==me);if(tab==='here')ids=ids.filter(u=>here.has(u));if(tab==='ask')ids=ids.filter(u=>seen[u].w);if(tab==='ban')ids=Object.keys(bans).filter(u=>bans[u].t>now);ids.sort((a,b)=>(seen[b]?.t||0)-(seen[a]?.t||0));
+ if(!ids.length){say({here:'В комнате больше никого.',all:'Пока никто не заходил.',ask:'Просьб нет.',ban:'Никто не забанен.'}[tab]);return}
+ const act=async(f,b)=>{b.disabled=true;try{await f();haptic('good')}catch{notify('База не приняла изменение')}ownerOpen()};
+ list.replaceChildren(...ids.slice(0,200).map(u=>{const o=seen[u]||{},d=document.createElement('div'),i=document.createElement('div'),n=document.createElement('b'),s=document.createElement('small'),row=document.createElement('span'),bt=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=()=>act(f,b);row.append(b)},banned=bans[u]?.t>now;
+  n.textContent=netTidy(o.n,14)||bans[u]?.n||'Игрок';s.textContent=[netTidy(o.e,80)||bans[u]?.e,o.ip?'IP '+netTidy(o.ip,45):'',o.t?ago(o.t):'',netTidy(o.r,24)].filter(Boolean).join(' · ');i.append(n,s);if(o.w){const w=document.createElement('small');w.textContent='Хочет никнейм: '+netTidy(o.w,14);i.append(w)}
+  const ban=t=>db.ref('bans/'+u).set({t,n:netTidy(o.n,14),e:netTidy(o.e,80)});
+  if(o.w&&tab!=='ban'){bt('Разрешить',async()=>{const w=netTidy(o.w,14),k=nickKey(w);const q=(await db.ref('nicks/'+k).get()).val();if(q&&q!==u){notify('Никнейм '+w+' уже занят');return}const was=(await db.ref('names/'+u).get()).val();const up={['nicks/'+k]:u,['names/'+u]:w,['seen/'+u+'/w']:null,['seen/'+u+'/n']:w};if(was&&nickKey(was)!==k)up['nicks/'+nickKey(was)]=null;await db.ref().update(up)},'main');bt('Отказать',()=>db.ref('seen/'+u+'/w').remove())}
+  else if(banned)bt('Вернуть',()=>db.ref('bans/'+u).remove(),'main');else{if(here.has(u))bt('Выгнать на 10 минут',()=>ban(Date.now()+6e5));bt('Забанить',()=>ban(9e15),'red')}
+  d.append(i,row);return d}))}
+ownerBox.onclick=e=>{if(e.target===ownerBox||e.target.closest('[data-x]')){ownerBox.hidden=true;return}const t=e.target.closest('[data-t]');if(t)ownerOpen(t.dataset.t)};
+
+/* ---- a nickname is chosen once; the database keeps it and lets nobody take it twice ---- */
+const nickKey=n=>n.toLowerCase().replace(/[^a-zа-яё0-9_-]/g,'_');
+const RUEN={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+const nickLatin=s=>netTidy([...String(s||'')].map(c=>{const l=c.toLowerCase(),r=RUEN[l];return r===undefined?c:l===c?r:r[0]?r[0].toUpperCase()+r.slice(1):''}).join('').replace(/[^A-Za-z0-9 _.-]/g,''),14);
+// rude words, also in Latin letters, with figures for letters, stretched or split by signs
+const NICK_RUDE=/ху[йеёяию]|пизд|пидо?р|педик|[её]бан|[её]бат|(?<!л)[её]бал|[её]буч|[её]блан|уеб|бляд|блят|бля$|мудак|муди?л|гандон|гондон|залуп|шлюх|говн|жоп|дроч|сучк|^сук|сука|мраз|чмо|даун|(?<![cs])(hu[iyj]|huy|xu[yij])|huev|huev|hueso|pi[zs]d|pido?r|pidar|pedik|(?<![dr])[ey]?eba[ntl]|ebuch|eblan|uebok|uebis|dolboe|blyad|blyat|bliad|bliat|blea[dt]|^bly?a$|mudak|mudil|gandon|gondon|zalup|shlyu[hx]|shlu[hx]|govn|gavno|zhop|jop[aeu]|droch|suchk|^suka|suka$|fuck|fuk|fck|shit|bitch|cunt|nig+[ae]|fag+ot|^fag|dick(?!en|son)|pussy|whore|slut|porn|^sex|rapist|nazi$|hitler|gitler|penis|vagin|as+hole|jerkof|wank/;
+const NICK_OWNER=/admin|moderat|vladelec|owner|gradinar|админ|модерат|владелец/;
+const nickRude=n=>{const low=String(n||'').toLowerCase(),plain=low.replace(/[^a-zа-яё0-9@$!|]/g,''),map=(s,t)=>s.replace(/[0134678@$!|]/g,c=>t[c]||c),forms=[plain,map(plain,{0:'o',1:'i',3:'e',4:'a',6:'b',7:'t',8:'b','@':'a',$:'s','!':'i','|':'i'}),map(plain,{0:'o',1:'l',3:'z',4:'ch',6:'b',7:'t',8:'v','@':'a',$:'s'}),map(plain,{0:'о',3:'з',4:'ч',6:'б','@':'а'}),low.replace(/[^a-zа-яё]/g,'')];return forms.some(f=>NICK_RUDE.test(f)||NICK_RUDE.test(f.replace(/(.)\1+/g,'$1')))};
+const nickShow=n=>{const t=netTidy(n,14);return t&&nickRude(t)?'Player':t};
+const nickBad=n=>n.length<2?'Напиши никнейм, хотя бы две буквы':nickRude(n)?'Такой никнейм нельзя. Придумай другой.':NICK_OWNER.test(n.toLowerCase())&&!ownerIs()&&regNeed?'Этот никнейм занят владельцем игры.':!regMember()&&!/^[A-Za-z0-9][A-Za-z0-9 _.-]*$/.test(n)?'Никнейм пиши английскими буквами':'';
+// {ok} taken for good, {busy} somebody has it, {off} the database does not keep names
+async function nickTake(n){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous)return{off:1};const db=ownDb(),k=nickKey(n);try{const mine=(await db.ref('names/'+u.uid).get()).val();if(mine)return{ok:mine};const who=(await db.ref('nicks/'+k).get()).val();if(who&&who!==u.uid)return{busy:1};await db.ref('nicks/'+k).set(u.uid);await db.ref('names/'+u.uid).set(n);return{ok:n}}catch(e){return{off:1}}}
+async function nickMine(uid){try{return(await ownDb().ref('names/'+uid).get()).val()||''}catch{return''}}
+const nickAsk=n=>{const u=netApp?.auth?.().currentUser;return u?ownDb().ref('seen/'+u.uid).update({w:n,n:NET.name,e:u.email||'',t:firebase.database.ServerValue.TIMESTAMP}):Promise.reject()};
+// a player from before the nicknames were kept: his name is written down now, or he is asked for another one
+async function nickSettle(){if(!REG.me?.n||REG.me.k)return;const again=t=>{regBox.classList.add('first');regOpen(()=>roomOpen());regForm.n.value=nickLatin(REG.me.n);regBad(t);throw Error('Нужен новый никнейм')};if(nickBad(REG.me.n))again('Никнейм пиши английскими буквами');const r=await nickTake(REG.me.n);if(r.busy)again('Такой никнейм уже есть. Придумай другой');if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})}
+// only for the owner: his own nickname may be changed at once
+async function nickOwn(n){const u=netApp?.auth?.().currentUser;if(!u)return{off:1};const db=ownDb(),k=nickKey(n);try{const who=(await db.ref('nicks/'+k).get()).val();if(who&&who!==u.uid)return{busy:1};const was=(await db.ref('names/'+u.uid).get()).val(),up={['nicks/'+k]:u.uid,['names/'+u.uid]:n};if(was&&nickKey(was)!==k)up['nicks/'+nickKey(was)]=null;await db.ref().update(up);return{ok:n}}catch{return{off:1}}}
 /* ---------- who is playing: filled in once, kept on the device ---------- */
 // me: l surname, f first name, n nickname (over the head and in the chat), h name of the own hero.
 // A player is recognised by the number his browser got from the server (the first part of his id, checked by the server).
 const REG={me:null,known:{}};window.REG=REG;
-const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy(s,n).replace(/\s+/g,' ');const r={l:w(o.l,24),f:w(o.f,20),n:w(o.n,14),h:w(o.h,14)};if(o.g===1)r.g=1;return r.n?r:null};
+const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy(s,n).replace(/\s+/g,' ');const r={l:w(o.l,24),f:w(o.f,20),n:w(o.n,14),h:w(o.h,14)};if(o.g===1)r.g=1;if(o.k===1)r.k=1;return r.n?r:null};
 try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.known=JSON.parse(localStorage.getItem('bratva-known')||'{}')||{}}catch{}
 if(REG.me)NET.name=REG.me.n;meNames();
 // Google is the only way in, once per device. acc: {u number of the account, h print of the address, m may play the heroes of the bratva}.
 const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
-REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0}}catch{}
+REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1?1:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
-async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
+async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;REG.sup=Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:'';const a=Array.isArray(o.admin)&&o.admin.includes(REG.acc.h)?1:0;if(a!==REG.acc.a){REG.acc.a=a;regAccKeep()}if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
 // where Google does not let anybody sign in: windows inside other apps
 const regInside=!regApp&&/; wv\)|FBAN|FBAV|Instagram|TelegramBot|Telegram-|VKAndroidApp|Viber|WhatsApp|Line\//.test(navigator.userAgent);
 const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header><p class="lead"></p>
 <div class="or"><button type="button" data-r="google"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.600v5.500h7.100c4.200-3.800 6.600-9.500 6.600-16.100z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.600-5.400l-7.100-5.500c-2 1.300-4.500 2.100-7.500 2.100-5.700 0-10.600-3.900-12.300-9.100H4.300v5.700C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.700 28.100c-.4-1.300-.7-2.700-.7-4.100s.2-2.800.7-4.100v-5.700H4.300C2.800 17.200 2 20.500 2 24s.8 6.800 2.300 9.800z"/><path fill="#EA4335" d="M24 10.800c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C35 4.200 30 2 24 2 15.400 2 8 6.900 4.300 14.200l7.400 5.700c1.700-5.200 6.600-9.100 12.300-9.100z"/></svg><span>Войти через Google</span></button><button type="button" data-r="chrome" class="main">Открыть в браузере</button></div>
 <label><span>Никнейм</span><input name="n" maxlength="14" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Например, Kolya"></label><p class="bad" role="alert"></p>
-<footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer><p class="tip"></p><button type="button" data-r="out">Сменить аккаунт</button></form>`;document.body.append(regBox);
+<p class="see">Владелец игры видит почту, никнейм и IP-адрес игроков.</p><footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer><p class="tip"></p><button type="button" data-r="out">Сменить аккаунт</button></form>`;document.body.append(regBox);
 let regThen=null,regFireOn=null;window.regOpen=(...a)=>regOpen(...a);
 const regForm=regBox.querySelector('form'),regBad=t=>regBox.querySelector('.bad').textContent=t,regQ=k=>regBox.querySelector('[data-r='+k+']');
 // the login window may only be opened straight from the press, so its scripts are fetched beforehand
@@ -4025,18 +4361,23 @@ function regShow(){const inn=regIn(),full=[REG.me?.f,REG.me?.l].filter(Boolean).
  const lead=regBox.querySelector('.lead');lead.hidden=inn;lead.textContent=regInside?'Эта страница открыта внутри другого приложения, а Google разрешает вход только в обычном браузере.':'Вход через Google нужен один раз на этом устройстве.';
  regBox.querySelector('.or').hidden=inn;regQ('google').hidden=regInside;regQ('chrome').hidden=!regInside;regBox.querySelector('label').hidden=regBox.querySelector('footer').hidden=!inn;
  regForm.querySelector('footer .main').textContent=REG.me?.n&&!regBox.classList.contains('first')?'Сохранить':'Дальше';regQ('close').hidden=!REG.me?.n||regBox.classList.contains('first');
+ {const set=!!REG.me?.k&&regNeed&&!ownerIs();regBox.querySelector('label span').textContent=set?'Никнейм (сменить может только владелец игры)':regMember()?'Никнейм':'Никнейм английскими буквами';if(set&&inn)regForm.querySelector('footer .main').textContent='Попросить сменить';regBox.querySelector('.see').hidden=inn&&!regBox.classList.contains('first')}
  const tip=regBox.querySelector('.tip');tip.textContent=inn&&full?'Аккаунт Google: '+full:'';tip.hidden=!tip.textContent;regQ('out').hidden=!(regNeed&&inn)||regBox.classList.contains('first')}
-function regOpen(then=null){regThen=then;regForm.n.value=REG.me?.n||NET.name||REG.me?.f||'';regShow();regBad('');keys.clear();regBox.hidden=false;if(!regIn()&&!regApp&&!regInside)regFire().catch(()=>{});if(regIn()&&!PHONE)regForm.n.focus()}
+function regOpen(then=null){regThen=then;{const v=REG.me?.n||NET.name||REG.me?.f||'';regForm.n.value=regMember()||REG.me?.k?v:nickLatin(v)}regShow();regBad('');keys.clear();regBox.hidden=false;if(!regIn()&&!regApp&&!regInside)regFire().catch(()=>{});if(regIn()&&!PHONE)regForm.n.focus()}
 function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));localStorage.setItem('bratva-name',NET.name);return true}catch{return false}}
-regForm.onsubmit=e=>{e.preventDefault();if(!regIn())return;const n=netTidy(regForm.n.value,14);if(n.length<2){regBad('Напиши никнейм, хотя бы две буквы');regForm.n.focus();return}
- const first=regBox.classList.contains('first'),kept=regKeep({...REG.me,n,h:n});navigator.storage?.persist?.().catch(()=>{});document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;meNames();mePortrait();if(!choosing&&started)mechCard();
+let regBusy=false;
+regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const n=netTidy(regForm.n.value,14).replace(/\s+/g,' '),first=regBox.classList.contains('first'),set=!!REG.me?.k&&regNeed,done=()=>{document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
+ if(set&&n===REG.me.n){done();return}const bad=nickBad(n);if(bad){regBad(bad);regForm.n.focus();return}
+ let name=n;regBusy=true;regBad('');try{if(set&&!ownerIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
+  if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([set?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n}}finally{regBusy=false}
+ const kept=regKeep({...REG.me,n:name,h:name,k:regNeed?1:0});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
- if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
+ if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();done()};
 async function regEnter(user){   // the account is known: from now on this device stays signed in
- REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),saved=await Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]);
- const old=REG.me?.n||saved?.id?.n||'';REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
+ REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickMine(user.uid),new Promise(r=>setTimeout(r,3500,''))])]);
+ await regList();const kept=REG.me?.n||saved?.id?.n||'',old=named||(nickBad(kept)?'':kept);if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:REG.me?.k,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
- await regList();const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
+ const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
 const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
 async function regGoogle(){const b=regQ('google');regBad('');b.disabled=true;
  try{if(regApp){   // Google signs nobody in inside an app: the browser does it and brings the player back
@@ -4047,25 +4388,24 @@ async function regGoogle(){const b=regQ('google');regBad('');b.disabled=true;
 window.regToken=async(s,t)=>{let want='';try{want=localStorage.getItem('bratva-login');localStorage.removeItem('bratva-login')}catch{}if(!want||want!==s||!t)return;regBad('Вхожу…');
  try{const app=netApp||await regFire();await regEnter((await app.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t))).user)}catch(e){regBad(regWhy(e)||'Не получилось войти. Нажми ещё раз.')}};
 {const m=/^#login=([0-9a-f]+),([\w.-]+)$/.exec(location.hash);if(m){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>regToken(m[1],m[2]),300)}}
-async function regOut(){if(NET.on)netStop();REG.acc=null;regAccKeep();REG.me=null;NET.name='';try{localStorage.removeItem('bratva-id');localStorage.removeItem('bratva-name')}catch{}try{(netApp||await regFire()).auth().signOut()}catch{}if(started)$('menuBack').click();regHeroes();regOpen()}
+async function regOut(){if(NET.on)netStop();OWNER.off?.();REG.acc=null;regAccKeep();REG.me=null;NET.name='';try{localStorage.removeItem('bratva-id');localStorage.removeItem('bratva-name')}catch{}try{(netApp||await regFire()).auth().signOut()}catch{}if(started)$('menuBack').click();regHeroes();regOpen()}
 // the online game asks for the same account
 window.regUser=async()=>{if(!regNeed)return null;const app=await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(u&&!u.isAnonymous)return u;REG.acc=null;regAccKeep();regOpen(netStart);throw Error('Войди через Google')};
 // the profile in the account: works when the database allows it, otherwise everything stays on the device
 async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
-function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg})).catch(()=>{})}
+function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg,life:{r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own}})).catch(()=>{})}
 regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle();if(k==='out')regOut();
  if(k==='chrome'){const u=location.host+location.pathname+location.search;if(/Android/.test(navigator.userAgent))location.href='intent://'+u+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';else{navigator.clipboard?.writeText('https://'+u).catch(()=>{});regBad('Ссылка скопирована. Вставь её в Safari или Chrome.')}}};
 for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me?.n&&regIn()&&!regBox.classList.contains('first'))regBox.hidden=true});
 // nothing behind the entrance may be used before it
 addEventListener('keydown',e=>{if(!regIn()&&!regBox.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}},true);
-/* the heroes of the bratva are only for the bratva: everybody else plays the hero he has made */
-function regHeroes(){const own=!regMember();document.body.classList.toggle('ownhero',own);if(own&&selected!==ME_ID&&ME.cfg&&!duel&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}}
+/* the heroes of the bratva are only for the bratva: everybody else plays the hero he has made, with the common super.
+   members.json may give somebody a super of his own: "supers": {"print of the address": "name of the script"} */
+function regHeroes(){const own=!regMember();if(ME.cfg){ME.cfg.sup=supMine(ME.cfg.sup);movesByHero[ME_ID]=ME.cfg.sup}document.body.classList.toggle('ownhero',own);if(own&&selected!==ME_ID&&ME.cfg&&!duel&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}}
 window.heroNeeded=()=>{if(heroOk(selected)&&(selected!==ME_ID||ME.cfg))return false;if(ME.cfg){selected=ME_ID;if(!choosing&&!duel){dress(body,skins,ME_ID);mechCard()}return false}notify('Сначала создай своего героя');meOpen();return true};
 readyFaces.then(()=>setTimeout(()=>{regHeroes();regList()},0));
-function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:REG.me})},250)}
-function regGot(p,v){const r=regClean(v);if(!r)return;const uid=p.id.slice(0,p.id.lastIndexOf('_')),full=r.g?(r.f+' '+r.l).trim().toLowerCase():'',old=REG.known[uid],twin=Object.entries(REG.known).some(([u,w])=>u!==uid&&w===full);
- r.mark=!full?'':old===full?'':twin?' · новое устройство':'';if(full&&old!==full){delete REG.known[uid];REG.known[uid]=full;const all=Object.keys(REG.known);for(const u of all.slice(0,Math.max(0,all.length-80)))delete REG.known[u];try{localStorage.setItem('bratva-known',JSON.stringify(REG.known))}catch{}}
- const first=!p.who;p.who=r;if(p.own)names[p.own]=r.h||p.name;if(first&&r.f)notify(p.name+' — это '+(r.f+' '+r.l).trim());netPanel()}
+function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:{n:REG.me.n,h:REG.me.h}})},250)}
+function regGot(p,v){const r=regClean(v);if(!r)return;r.f=r.l='';delete r.g;r.n=nickShow(r.n);r.h=nickShow(r.h);p.who=r;if(p.own)names[p.own]=r.h||p.name;netPanel()}
 if(!regIn()||!REG.me)regOpen();
 {const b=document.createElement('button');b.id='regBtn';b.textContent='Мой профиль';b.onclick=()=>regOpen();$('netBtn').after(b)}
 
@@ -4074,10 +4414,10 @@ if(!PHONE){
  const gear=document.createElement('button');gear.id='padGear';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
  const box=document.createElement('div');box.id='padPanel';box.hidden=true;document.body.append(box);let tab='game';
  const seg=(n,t,l)=>`<div class="row"><span>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
- const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
+ const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
- <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}</section>
+ <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="life">Рейтинг и деньги</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
  <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
  const show=()=>{const real=duel?'duel':'walk';for(const i of box.querySelectorAll('input'))i.value=phoneCfg[i.name];for(const b of box.querySelectorAll('[data-in]'))b.hidden=b.dataset.in!==real||b.dataset.do==='netJoin'&&NET.on;
@@ -4086,11 +4426,11 @@ if(!PHONE){
   box.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран'};
  const can=()=>started&&!choosing&&$('intro').hidden&&regBox.hidden&&meBox.hidden,open=on=>{keys.clear();box.hidden=!on;phonePaused=on;if(on){tab=mech.driving?'car':'game';show()}else renderer.domElement.focus()};
  gear.onclick=()=>open(true);phoneLook=phoneCfg.look;
- box.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave()};
+ box.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;uiTop();phoneSave()};
  box.onclick=async e=>{if(e.target===box){open(false);return}const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;show();return}
   if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
   const d=b.dataset.do;if(d==='full'){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await document.documentElement.requestFullscreen?.().catch(()=>{});show();return}
-  open(false);if(d==='reg')regOpen();else if(d==='garage')NET.garage();else if(d!=='close')$(d).click()};
+  open(false);if(d==='reg')regOpen();else if(d==='life')lifeOpen();else if(d==='garage')NET.garage();else if(d!=='close')$(d).click()};
  addEventListener('keydown',e=>{if(e.repeat||/INPUT/.test(e.target.tagName)&&e.target.type!=='range')return;if(!box.hidden){if(e.code==='KeyO'||e.code==='Escape'){e.preventDefault();open(false)}e.stopImmediatePropagation();return}if(e.code==='KeyO'&&can()){e.preventDefault();open(true)}},true);
  setInterval(()=>{const h=!can()||$('ring').classList.contains('cine');if(gear.hidden!==h)gear.hidden=h},250);
 }
@@ -4354,6 +4694,7 @@ function rcResult(){
  <ol>${l.map((q,i)=>`<li class="${q.me?'me':''}"><b>${i+1}</b><i style="background:${q.color}"></i><span>${rcEsc(q.name)}</span><em>${q.fin!=null?rcTime(q.fin):q.out?'сошёл':q.me?'—':'едет'}</em></li>`).join('')}</ol>
  <div class="btns"><button data-e="again" class="main">${net?(r.wantMe?'Жду соперника…':r.wantHim?'Реванш! Соперник готов':'Реванш'):'Ещё раз'}</button>${net?'':'<button data-e="menu">Другая трасса</button>'}<button data-e="leave">Выйти</button></div>`;
  rcEl.end.hidden=false;rcEl.msg.hidden=true;
+ if(!r.paid&&r.fin!=null&&p===1&&l.length>1){r.paid=true;lifeAdd(3,100,'Победа в гонке')}
 }
 setInterval(()=>{if(RC&&!rcEl.end.hidden&&RC.rivals.some(b=>b.fin==null&&!b.out)&&!phonePaused){const b=rcEl.end.querySelectorAll('li').length;if(b)rcResult()}},1000);
 rcEl.end.onclick=e=>{const k=e.target.closest('[data-e]')?.dataset.e;if(!k||!RC)return;const o=RC.o;haptic('tap');
@@ -4446,7 +4787,7 @@ const CR_FACES=[['Тёмные',4,0,'#2a1c14'],['Русый, борода',3,0,'
 const CR_CUTS=[[0,4,'Объёмная'],[0,3,'Зачёс'],[0,0,'Взъерошенная'],[0,5,'Завитки'],[0,2,'Кудри'],[0,1,'Под машинку'],[0,6,'Ёжик'],[17,4,'Пикси'],[18,4,'Кудряшки'],[6,4,'Афро'],[7,4,'Ирокез'],[16,4,'До плеч'],[15,4,'Дреды'],[1,4,'Длинные прямые'],[2,4,'Волнистые'],[12,4,'Длинные кудри'],[3,4,'Каре'],[4,4,'С чёлкой'],[5,4,'Хвост'],[13,4,'Высокий хвост'],[14,4,'Два хвостика'],[9,4,'Пучок'],[11,4,'Коса'],[10,4,'Две косы'],[8,4,'Без волос']];
 const CR_BUILD={'Худощавая':{fat:-.75,arms:-.5,belly:-.2,shoulders:-.2},'Обычная':{fat:0,arms:0,belly:0,shoulders:0},'Спортивная':{fat:-.3,arms:.65,belly:-.3,shoulders:.35},'Сильная':{fat:.1,arms:1,belly:0,shoulders:.7},'Крепкая':{fat:.45,arms:.45,belly:.25,shoulders:.45},'Полная':{fat:.9,arms:0,belly:.6,shoulders:.1}};
 const CR_UI=[['face','Лицо',[['Основа','head',[['sex'],['cam'],['faces'],['like','Точность формы',0]]],['Кожа','head',[['c','skinC','Цвет кожи',CR_PAL.skin,1],['skin','Светлее или темнее'],['freck','Веснушки',0],['blush','Румянец',0],['age','Возраст',0]]],['Глаза','eyes',[['c','iris','Цвет глаз',CR_PAL.iris,1],['eyeS','Размер'],['eyeW','Ширина'],['eyeH','Открытость'],['eyeD','Расстояние'],['eyeY','Высота'],['eyeT','Наклон'],['lash','Ресницы',0],['shad','Тени',0],['c','shadC','Цвет теней',CR_PAL.shad]]],['Брови','eyes',[['tiles','brow',CR_BROWS,'brow'],['c','browC','Цвет бровей',CR_PAL.hair,1],['browT','Толщина'],['browY','Высота'],['browA','Изгиб'],['browD','Расстояние']]],['Нос','head',[['nosW','Ширина'],['nosL','Длина'],['nosD','Выступ'],['nosT','Кончик'],['nosB','Переносица'],['nose','Крылья']]],['Губы','mouth',[['c','lipsC','Помада',CR_PAL.lips,1],['lipA','Яркость помады',0],['lipF','Полнота'],['lipW','Ширина'],['lipY','Высота'],['lipC','Уголки']]],['Овал','head',[['fw','Ширина лица'],['jaw','Челюсть'],['chinW','Подбородок, ширина'],['chinL','Подбородок, длина'],['chinF','Подбородок, выступ'],['cheekB','Скулы'],['cheek','Щёки'],['line','Высота лба'],['foreH','Выступ лба'],['head','Размер головы'],['skull','Затылок']]],['Уши','ear',[['earS','Размер'],['earO','Отстоят']]]]],
- ['hair','Волосы',[['Причёска','hair',[['cuts'],['c','hair','Цвет волос',CR_PAL.hair,1]]],['Борода','mouth',[['tiles','beard',CR_BEARD,'beard'],['c','beardC','Цвет бороды',CR_PAL.hair,1],['beardA','Густота',0]]]]],
+ ['hair','Волосы',[['Причёска','hair',[['cuts']]],['Цвет волос','hair',[['c','hair','Цвет волос',CR_PAL.hair,1]]],['Борода','mouth',[['tiles','beard',CR_BEARD,'beard'],['c','beardC','Цвет бороды',CR_PAL.hair,1],['beardA','Густота',0]]]]],
  ['body','Тело',[['Фигура','body',[['builds'],['tall','Рост'],['fat','Вес'],['arms','Мышцы']]],['Верх','bust',[['shoulders','Плечи'],['bust','Грудь'],['back','Спина'],['neck','Шея']]],['Живот и бёдра','waist',[['waist','Талия'],['belly','Живот'],['hips','Бёдра'],['butt','Ягодицы']]],['Руки','arms',[['upper','Плечо'],['fore','Предплечье'],['hands','Кисти']]],['Ноги','legs',[['legs','Бедро'],['calf','Икры'],['feet','Ступни']]]]],
  ['wear','Одежда',[['Образы','body',[['fits'],['mine']]],['Верх','bust',[['wear','top'],['txt']]],['Куртки','bust',[['wear','outer']]],['Низ','legs',[['wear','bot']]],['Обувь','feet',[['wear','shoe']]]]],
  ['gear','Вещи',[['Шапки','hair',[['wear','hat']]],['Очки','head',[['wear','eye']]],['На шею','bust',[['wear','neck']]],['Серьги','ear',[['wear','ear']]],['Руки','arms',[['wear','wrist'],['wear','hand']]],['Сумки','back',[['wear','back']]],['Ремень','waist',[['wear','waist']]]]],
@@ -4494,6 +4835,7 @@ function crPage(){
   else if(k==='fits'){const d=item('Готовые образы'),g=document.createElement('div');g.className='tiles';CR_FITS.forEach(([t,w],i)=>g.append(crTile('fit.'+i,t,JSON.stringify(crWear(w))===JSON.stringify(meDraft.wear),()=>{meDraft.wear=crWear(JSON.parse(JSON.stringify(w)))})));d.append(g)}
   else if(k==='mine'){const d=item('Мои образы'),row=document.createElement('div');row.className='mine';const M=crMine();for(let i=0;i<3;i++){const b=document.createElement('div');const w=M[i];b.innerHTML=`<b>${i+1}</b>`;const a=document.createElement('button');a.textContent=w?'Надеть':'Пусто';a.disabled=!w;a.onclick=()=>{crPush();meDraft.wear=crWear(w);meTouch();crPage()};const s=document.createElement('button');s.textContent=w?'Заменить':'Сохранить';s.onclick=()=>{const m=crMine();while(m.length<3)m.push(null);m[i]=JSON.parse(JSON.stringify(meDraft.wear));try{localStorage.setItem('bratva-looks',JSON.stringify(m));notify('Образ '+(i+1)+' сохранён')}catch{notify('Не хватило места')}crPage()};b.append(a,s);row.append(b)}d.append(row)}
   else if(k==='txt'){const d=item('Надпись на одежде, до 8 знаков'),i=document.createElement('input');i.type='text';i.maxLength=8;i.value=meDraft.txt||'';i.placeholder='Например, KOLYA 7';i.className='line';i.onfocus=crPush;i.oninput=()=>{meDraft.txt=i.value;meTouch()};d.append(i)}
+  else if(k==='sup'&&!supFree()){const d=item('Суперудар'),b=document.createElement('p');b.className='supnote';b.innerHTML='<b></b><span>Свои суперудары есть только у персонажей братвы. У остальных он общий.</span><span>Хочешь личный? Напиши Коле в личные сообщения и коротко опиши, каким он должен быть.</span>';b.firstChild.textContent=movesSuperName[supMine()];d.append(b)}
   else if(k==='sup')chips(item('Суперприём в бою'),Object.values(movesSuperName),t=>movesSuperName[meDraft.sup]===t,t=>{meDraft.sup=Object.keys(movesSuperName).find(q=>movesSuperName[q]===t)});
   else if(k==='like'&&!meDraft.face)continue;else L.push(crSlider(k,r[1],r[2]??-1))}
  page.dataset.key=key;page.replaceChildren(...L);page.scrollTop=keep;meBox.querySelector('[data-m=undo]').disabled=!crUndo.length}
@@ -4525,7 +4867,9 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=39;
+const UI_VERSION=40;
+// size and transparency of the buttons that are not under the thumbs
+function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
  const I={gear:L('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2',"<circle cx='15' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='16' cy='17' r='2'/>"),
   car:L('M3 16v-3.2l2-1.3 2.2-4.3C7.500 6.500 8 6.200 8.800 6.200h6c.7 0 1.300.3 1.700.9l2.700 4.400 1.800 1.300V16|M9.500 16.500h5M3 16.200h1.500M19.500 16.200H21M6 11.500h12',"<circle cx='7' cy='16.8' r='2'/><circle cx='17' cy='16.8' r='2'/>"),
@@ -4535,16 +4879,17 @@ const UI_VERSION=39;
   map:L('M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z|M9 4v13M15 7v13'),door:L('M13 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5|M4 12h10M10.500 8.500L14 12l-3.500 3.500'),
   wheel:L('M4 11.500c5-2.600 11-2.600 16 0M10.500 14.500L8 19.500M13.500 14.500L16 19.500',"<circle cx='12' cy='12' r='8.700'/><circle cx='12' cy='13' r='1.8'/>"),
   drift:L('M5 20c0-6 3-6.500 6-9s3-5 3-7|M10 20c0-5 3-6 5.500-8.500S19 7 19 4'),eye:L('M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z',"<circle cx='12' cy='12' r='3'/>"),
-  view:L('M4.500 7.500h3L9 5h6l1.500 2.500h3a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500V9a1.500 1.500 0 0 1 1.500-1.500z',"<circle cx='12' cy='13' r='3.4'/>"),
-  up:L('M12 19V6M6.500 11L12 5.500 17.500 11|M5 20.500h14'),send:L('M4 12L20 4l-5 16-3.500-6.500z|M11.500 13.500L20 4')};
+  view:L('M4.500 7h9A1.500 1.500 0 0 1 15 8.500v7a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 3 15.500v-7A1.500 1.500 0 0 1 4.500 7z|M15 10.600l6-3v8.800l-6-3',dot(6.6,10.2,1.1)),mic:L('M12 3.500a2.800 2.800 0 0 1 2.800 2.800v5a2.800 2.800 0 0 1-5.600 0v-5A2.800 2.800 0 0 1 12 3.500z|M5.500 11.500c0 8 13 8 13 0M12 17.500v3M8.500 20.500h7'),more:L('M9 5.500L15.500 12 9 18.500'),star:L('M12 3.800l2.500 5.300 5.700.7-4.200 4 1.100 5.700-5.100-2.800-5.100 2.800L8 13.800l-4.200-4 5.700-.7z'),coin:L('M10 16.500V8h3a2.400 2.400 0 0 1 0 4.800H8.700M8.700 14.800h4',"<circle cx='12' cy='12' r='8.7'/>"),
+  hit:L('M5 11.500V9a1.800 1.800 0 0 1 3.500 0M8.500 9.500V7.500a1.800 1.800 0 0 1 3.500 0V9.500M12 9.500v-1.700a1.800 1.800 0 0 1 3.500 0v2M15.500 10a1.700 1.700 0 0 1 3.400 0v4c0 3.500-2.300 6-6 6h-2C7.500 20 5 17.800 5 14.500v-3h5.500a1.700 1.700 0 0 1 0 3.400H8'),up:L('M12 19V6M6.500 11L12 5.500 17.500 11|M5 20.500h14'),send:L('M4 12L20 4l-5 16-3.500-6.500z|M11.500 13.500L20 4')};
  const css=(sel,k)=>`${sel}{--i:url("data:image/svg+xml,${encodeURIComponent(I[k]).replace(/'/g,'%27')}")}`,st=document.createElement('style');
- st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#viewBtn','view'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send']].map(a=>css(...a)).join('\n')+'\n#sayForm button::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
- const dock=document.createElement('nav');dock.id='dock';document.body.append(dock);const hero=document.createElement('button');hero.id='heroChip';hero.title='Сменить героя · Tab';hero.setAttribute('aria-label','Сменить героя');hero.onclick=()=>document.querySelector('.char').click();dock.append(hero);
+ st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#viewBtn','view'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send'],['#micBtn','mic'],['#hitBtn','hit'],['#dockMore','more'],['.ico.star','star'],['.ico.coin','coin']].map(a=>css(...a)).join('\n')+'\n#sayForm button::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
+ const dock=document.createElement('nav');dock.id='dock';document.body.append(dock);const hero=document.createElement('button');hero.id='heroChip';hero.title='Сменить героя · Tab';hero.setAttribute('aria-label','Сменить героя');hero.onclick=()=>document.querySelector('.char').click();dock.append(hero);{const m=document.createElement('button');m.id='dockMore';m.setAttribute('aria-label','Показать кнопки');const set=()=>{document.body.classList.toggle('dockoff',!phoneCfg.dock);m.title=phoneCfg.dock?'Свернуть кнопки':'Показать кнопки'};m.onclick=()=>{phoneCfg.dock=phoneCfg.dock?0:1;phoneSave();haptic('tap');set()};set();dock.append(m)}
  {const b=document.createElement('button');b.id='viewBtn';b.onclick=()=>{mechApi.view();PHONE||renderer.domElement.focus()};document.body.append(b)}
- for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['sayOpen','Чат','T'],['viewBtn','Вид камеры','V'],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
+ for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
  for(const [id,name,key] of [['mechCar','Сесть в машину или выйти','F'],['mechDrift','Дрифт','C'],['inspect','Осмотреть','E'],['atlas','Посмотреть с высоты','']]){const b=$(id);b.title=name;b.setAttribute('aria-label',name);if(key)b.dataset.key=key}
- document.querySelector('.mini').append($('place'));
- let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';hero.after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
+ {const talk=document.createElement('div');talk.id='talk';document.body.append(talk);for(const [b,n,k] of [[micBtn,'Микрофон','Y'],[$('sayOpen'),'Чат','T']]){b.title=n+' · '+k;b.setAttribute('aria-label',n);b.dataset.key=k;talk.append(b)}const v=$('viewBtn');v.title='Вид камеры · V';v.setAttribute('aria-label','Вид камеры');v.dataset.key='V';document.querySelector('.actions').append(v);const h=document.createElement('button');h.id='hitBtn';h.title='Удар · J';h.setAttribute('aria-label','Удар');h.dataset.key='J';h.onclick=()=>{streetHit();renderer.domElement.focus()};document.querySelector('.actions').prepend(h)}
+ document.querySelector('.mini').append($('place'));$('place').after(lifeEl.lifeChip);
+ let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';$('dockMore').after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
  const v=document.createElement('div');v.id='version';v.textContent='Версия '+UI_VERSION;document.body.append(v);
  // an old copy from the browser's memory replaces itself with the new one, once and only before the game starts
  if(location.protocol.startsWith('http')&&!/BratvaApp/.test(navigator.userAgent))fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{let was=0;try{was=+sessionStorage.getItem('bratva-new')||0}catch{}if(!o||!(o.v>UI_VERSION)||started||was===o.v)return;try{sessionStorage.setItem('bratva-new',o.v)}catch{return}const q=new URLSearchParams(location.search);q.set('v',o.v);location.replace(location.pathname+'?'+q)}).catch(()=>{});
@@ -4675,16 +5020,16 @@ const mech=mechInit({T,scene,camera,host,$,keys,player,vel,mark,shadow,collide,b
  active:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden});
 worldInit({T,scene,renderer,sun,sky,camera,campus,player,mech,$,notify,grassMesh,glass:dark,free:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden,jump:()=>jump,yaw:()=>yaw,heading:()=>mark.rotation.y,skip:()=>[mark,...mech.cars.map(o=>o.root)],
  halt:()=>{keys.clear();drag=null;touches.clear();phoneStick.x=phoneStick.y=phoneStick.wheel=0;phoneStick.on=false},back:()=>renderer.domElement.focus(),friends:()=>NET.on?[...NET.players.values()].filter(p=>p.buf.length&&!p.away).map(p=>{const b=p.buf.at(-1);return{x:b[1],z:b[2],h:b[3],name:p.name}}):[]});
-phoneInit.jump=()=>{if(jump===0)vert=5.9};phoneInit.air=()=>jump;
+phoneInit.jump=()=>{if(jump===0&&!lifeSlow()&&!lifeHold())vert=5.9};phoneInit.air=()=>jump;
 phoneInit({renderer,resize,keys,driving:()=>mech.driving,riding:()=>!!mech.riding,drift:()=>mech.drift,tap:code=>movesTap(code),hold:(code,on)=>on?heldFight.add(code):heldFight.delete(code),redraw:()=>renderer.render(scene,camera)});
-function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){showcase(dt);return}if(duel){stepDuel(dt);return}
+function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){showcase(dt);return}if(duel){stepDuel(dt);lifeDuel();return}
  let moving=false,sprint=false;if(started){front.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));delta.set(0,0,0);
  const held=(a,b)=>keys.has(a)||keys.has(b);
  if(held('KeyW','ArrowUp'))delta.add(front);if(held('KeyS','ArrowDown'))delta.sub(front);if(held('KeyD','ArrowRight'))delta.add(right);if(held('KeyA','ArrowLeft'))delta.sub(right);
  if(phoneStick.on&&!mech.driving)delta.addScaledVector(front,-phoneStick.y).addScaledVector(right,phoneStick.x);
- let pressed=delta.lengthSq()>0;
+ if(lifeHold())delta.set(0,0,0);let pressed=delta.lengthSq()>0;
  if(mech.driving){mech.update(dt);moving=sprint=false;}
- else{mech.update(dt);const step=mech.walk(dt,delta,held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94);moving=step.moving;sprint=step.sprint;}
+ else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;}
  const nearest=metas.reduce((a,b)=>Math.hypot(player.x-b.x,player.z-b.z)<Math.hypot(player.x-a.x,player.z-a.z)?b:a);
  near=Math.hypot(player.x-nearest.x,player.z-nearest.z)<3.25?nearest:null;if($('inspect').hidden===!!near)$('inspect').hidden=!near;
  $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(campus.north.street(player.x,player.z)||'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6;$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
@@ -4693,7 +5038,7 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  else if(!overview)mech.follow(dt,camPos,aim);
  else if(!mech.driving)mark.visible=!mech.firstPerson;
  }else{camPos.set(-11+Math.sin(t*.14)*1.6,4.2,27.4);aim.set(-1,6,4);}
- const rail=campus.north.railway;rail.foot=jump+floorY;if(!mech.driving){if(rail.carry&&rail.flat&&jump===0&&Math.abs(floorY-rail.lift(player.x,player.z))<.1&&rail.onFlat(player.x,player.z)){player.x+=rail.carry[0];player.z+=rail.carry[1]}const q=rail.touch(player.x,player.z,.32,rail.foot);if(q){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=mech.driving?mech.carY:campus.north.ground(player.x,player.z),up=lift-floorY;if(mech.driving)floorY=lift;else if(jump>0&&Math.abs(up)>.25){const n=Math.max(0,jump-up);floorY+=jump-n;jump=n}else floorY+=up*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();if(NET.on)netSeats();
+ const rail=campus.north.railway;rail.foot=jump+floorY;if(!mech.driving){if(rail.carry&&rail.flat&&jump===0&&Math.abs(floorY-rail.lift(player.x,player.z))<.1&&rail.onFlat(player.x,player.z)){player.x+=rail.carry[0];player.z+=rail.carry[1]}const q=rail.touch(player.x,player.z,.32,rail.foot);if(q){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=mech.driving?mech.carY:campus.north.ground(player.x,player.z),up=lift-floorY;if(mech.driving)floorY=lift;else if(jump>0&&Math.abs(up)>.25){const n=Math.max(0,jump-up);floorY+=jump-n;jump=n}else floorY+=up*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);lifeStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();lifeAfter(dt);if(NET.on)netSeats();
  shadow.position.y=.104;shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=(WORLD.frozen?.55:1)*(1-jump*.38)*(1-(mechAnim?.swim?.deep||0));
  pins.forEach((p,i)=>{p.pin.position.y=.75+Math.sin(t*2.3+i)*.15;p.pin.rotation.y=t+i;p.pin.visible=!seen.has(metas[i].id);});
  if(overview){

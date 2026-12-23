@@ -5,7 +5,7 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 const phoneStick={x:0,y:0,on:false,wheel:0};   // wheel: analogue steering, -1 left .. 1 right
 let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
 const phoneView={w:innerWidth,h:innerHeight,turned:false};
-const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'cool',clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'cool',dock:0,top:.9,topAlpha:.75,clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
 const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify(phoneCfg))}catch{}};
 // Short vibration for things that matter: never for steps, driving or holding a button. 0 off, 1 light, 2 strong.
 const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],crash:[45],hit:[14],hurt:[30],heavy:[22,30,38],good:[12,50,12,50,24],call:[40,60,40]},ORDER=['tap','pick','hit','door','bump','hurt','good','heavy','crash','call'];let until=0,rank=0;
@@ -47,6 +47,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   let ratio=top,last=0,sum=0,count=0,good=0,cap=top;
   pace=now=>{
    const ms=now-last;last=now;if(ms<=0||ms>250||document.hidden||phonePaused){sum=count=0;return}
+   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.9:1.55);if(Math.abs(ratio-fine)>.01){ratio=fine;renderer.setPixelRatio(ratio);resize()}sum=count=0;top=0;return}
    sum+=ms;if(++count<45)return;
    const mean=sum/count,cool=phoneCool();sum=count=0;const now2=best();if(now2!==top){top=cap=now2;ratio=top;good=0;renderer.setPixelRatio(ratio);resize();return}
    if(mean>(cool?42:29)&&ratio>low){cap=ratio;ratio=Math.max(low,ratio*(mean>45?.72:.86));good=0}
@@ -68,7 +69,8 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  if(/BratvaApp/.test(navigator.userAgent))body.classList.add('whole');document.addEventListener('fullscreenchange',()=>{body.classList.toggle('whole',!!document.fullscreenElement);setTimeout(phoneFit,120)});
  if(canFull){const big=document.createElement('button');big.id='introFull';big.className='primary';big.textContent='На весь экран';$('double').after(big);
   big.onclick=async()=>{if(!await goFull())big.textContent='Открой ссылку в Chrome'};document.addEventListener('fullscreenchange',()=>{big.hidden=!!document.fullscreenElement})}
- for(const id of ['start','duel','cup','netBtn'])$(id).addEventListener('click',()=>{if(canFull&&!document.fullscreenElement)goFull()});
+ // the browser's own bar: the first touch hides it, and every later one if it has come back (after signing in, after a call)
+ let fullAt=0;if(canFull)document.addEventListener('click',e=>{if(document.fullscreenElement||phoneInit.noFull||e.target.closest?.('[data-r=google],[data-r=chrome],[data-do=full],a,input')||performance.now()-fullAt<1500)return;fullAt=performance.now();goFull()},true);
 
  // ---------- steering by turning the phone ----------
  let level=0,levelAt=0;
@@ -78,13 +80,14 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  if(phoneCfg.wheel==='tilt')addEventListener('devicemotion',sway);
 
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
+ const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
-  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},look:{t:'Осмотр',r:138,b:142,d:66}},
-  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',r:62,b:172,d:84,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98}},
-  ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'}},
+  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},look:{t:'Осмотр',r:222,b:112,d:58},...TALK},
+  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',r:62,b:172,d:84,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
+  ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
   duel:{stick:{l:84,b:84,d:144},super:{t:'Супер',r:122,b:124,d:86,tone:'gold'},...Object.fromEntries([['KeyJ','Рука','red'],['KeyK','Нога','red'],['KeyU','Апперкот','red'],['KeyI','Бросок',''],['KeyO','Подсечка',''],['KeyL','Блок','blue']]
-   .map(([id,t,tone],n)=>{const a=[180,240,120,60,0,300][n]*Math.PI/180;return [id,{t,tone,d:66,r:122-Math.cos(a)*86,b:124+Math.sin(a)*86}]}))}};
+   .map(([id,t,tone],n)=>{const a=[180,240,120,60,0,300][n]*Math.PI/180;return [id,{t,tone,d:66,r:122-Math.cos(a)*86,b:124+Math.sin(a)*86}]})),...TALK}};
  // Pictures instead of words: a small fighter doing the move.
  const dot=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`,line=d=>`<path d="${d}"/>`,thin=d=>`<path d="${d}" stroke-width="2.6"/>`;
  const ICONS={
@@ -102,6 +105,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   left:line('M31 9L15 24L31 39'),right:line('M17 9L33 24L17 39'),
   drift:line('M8 40Q10 27 22 25T38 9')+line('M20 42Q22 33 31 31T44 21')+thin('M38 9L30 9M38 9L38 17'),
   hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
+ Object.assign(ICONS,{mic:'<rect x="17" y="5" width="14" height="24" rx="7"/>'+line('M9 22Q9 36 24 36T39 22M24 36V44M16 44H32'),say:line('M9 8H39Q43 8 43 12V29Q43 33 39 33H22L12 42V33H9Q5 33 5 29V12Q5 8 9 8ZM14 17H34M14 24H27'),view:'<rect x="4" y="13" width="27" height="22" rx="5"/>'+line('M31 21L43 14V34L31 27')+dot(12,20,2.4)});ICONS.hit=ICONS.KeyJ;
  const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
  const layer=document.createElement('div');layer.id='pads';body.append(layer);
  const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
@@ -129,6 +133,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- pressing ----------
  const fingers=new Map();   // pointer id -> control id
  const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
+  if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}
   if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
   if(id==='turbo'){if(on)haptic('pick');window.raceTurbo?.(on);return}
   if(id==='car'){if(on)$('mechCar').click();return}
@@ -160,11 +165,11 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   const id=fingers.get(e.pointerId);if(!id)return;e.stopPropagation();
   if(id==='stick'){tilt(e);return}
   if(mode!=='duel')return;               // in a fight the finger may slide from one button to the next
-  const next=under(e.clientX,e.clientY,0);if(next&&next!==id&&next!=='stick'){fingers.set(e.pointerId,next);if(![...fingers.values()].includes(id))press(id,false);press(next,true)}
+  const next=under(e.clientX,e.clientY,0);if(next&&next!==id&&!['stick','mic','say'].includes(next)&&id!=='mic'&&id!=='say'){fingers.set(e.pointerId,next);if(![...fingers.values()].includes(id))press(id,false);press(next,true)}
  };
  const up=e=>{
   if(drag?.p===e.pointerId){drag=null;phoneSave();return}
-  const id=fingers.get(e.pointerId);if(!id)return;fingers.delete(e.pointerId);e.stopPropagation();
+  const id=fingers.get(e.pointerId);if(!id)return;fingers.delete(e.pointerId);e.stopPropagation();if(e.type==='pointerup'){if(id==='mic')voiceToggle();if(id==='say')setTimeout(()=>$('sayOpen').click(),0)}
   if(id==='stick'){phoneStick.on=false;lean(0,0)}else if(![...fingers.values()].includes(id))press(id,false)};
  body.addEventListener('pointerdown',down,{capture:true});body.addEventListener('pointermove',move,{capture:true});
  for(const n of ['pointerup','pointercancel'])body.addEventListener(n,up,{capture:true});
@@ -176,10 +181,10 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const seg=(name,title,list)=>`<div class="row"><span>${title}</span><div class="seg" data-seg="${name}">${list.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`,
   slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
  panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
- <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="full">На весь экран</button></div>
+ <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="life">Рейтинг и деньги</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['cool','Не греть'],['smooth','Плавнее, но теплее']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
  <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,.05,'тише','громче')}<div class="quick"><button data-do="garage" data-in="walk car">Вызвать другую машину</button><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
- <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
+ <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${slide('top','Размер верхних кнопок',.6,1.5,.05,'меньше','больше')}${slide('topAlpha','Видимость верхних кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
  const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);
  strip.innerHTML='<p></p><div><button data-do="set-walk">Пешком</button><button data-do="set-car">Машина</button><button data-do="set-duel">Бой</button></div><div><button data-do="less">Меньше</button><button data-do="more">Больше</button><button data-do="back">Как было</button><button data-do="done" class="main">Готово</button></div>';
  let real='';
@@ -196,9 +201,9 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   panel.querySelector('[data-do=full]').hidden=!canFull;panel.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран'};
  const open=on=>{free();panel.hidden=!on;phonePaused=on;if(on){page=real==='car'?'car':'game';show()}};
  gear.onclick=()=>open(true);
- panel.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;phoneSave();place()};
- const doing={close:()=>open(false),reg:()=>{open(false);regOpen()},garage:()=>{open(false);NET.garage()},moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
-  full:async()=>{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await goFull();show()},
+ panel.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;uiTop();phoneSave();place()};
+ const doing={close:()=>open(false),reg:()=>{open(false);regOpen()},life:()=>{open(false);lifeOpen()},garage:()=>{open(false);NET.garage()},moves:()=>{open(false);$('helpBtn').click()},leave:()=>{open(false);$('exitRing').click()},sky:()=>{open(false);$('atlas').click()},home:()=>{open(false);$('reset').click()},menu:()=>{open(false);$('menuBack').click()},
+  full:async()=>{phoneInit.noFull=!!document.fullscreenElement;if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await goFull();show()},
   arrange:()=>{panel.hidden=true;edit=true;picked=null;mode=real||'walk';strip.hidden=false;layer.classList.add('edit');place();bar()},
   arrangeCar:()=>{doing.arrange();doing['set-car']()},net:()=>{open(false);$('netJoin').click()},places:()=>{open(false);$('placesOpen').click()},
   less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
@@ -225,8 +230,9 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   if(next!==real){real=next;if(!edit){free();mode=next;place()}}
   if(edit||!mode)return;
   const cine=fight&&$('ring').classList.contains('cine'),power=fight?parseFloat($('pow'+(window.bratvaSide||0)).style.width)||0:0;
-  if(mode==='car'&&placedRace!==!!mechRace){placedRace=!!mechRace;place()}const carOn=!$('mechCar').hidden,see=!$('note').hidden,sign=mode+cine+power+carOn+see+drift();if(sign===state)return;state=sign;
+  if(mode==='car'&&placedRace!==!!mechRace){placedRace=!!mechRace;place()}const carOn=!$('mechCar').hidden,see=!$('inspect').hidden&&!$('note').hidden,net=cl.contains('online'),loud=cl.contains('talking'),sign=mode+cine+power+carOn+see+drift()+net+loud;if(sign===state)return;state=sign;
   layer.classList.toggle('cine',cine);
+  for(const k of ['mic','say'])els[mode+k]?.classList.toggle('off',!net);els[mode+'mic']?.classList.toggle('on',loud);
   if(mode==='duel'){const s=els.duelsuper;s.style.setProperty('--full',power+'%');s.classList.toggle('ready',power>=100)}
   if(mode==='car')els.cardrift.classList.toggle('on',drift());
   if(mode==='walk'){els.walkcar.classList.toggle('off',!carOn);els.walklook.classList.toggle('off',!see)}
