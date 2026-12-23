@@ -16,10 +16,10 @@ W.open=buf=>{const n=new DataView(buf).getUint32(4,true);M=JSON.parse(new TextDe
 W.weights=c=>{const w={},f=c.sex?'f':'m',put=(k,v,a=1,b=1)=>{if(v>0)w[k+'+']=v*a;else if(v<0)w[k+'-']=-v*b},mus=(k,v)=>{if(v>0)w[k+'+'+f]=v;else if(v<0)w[k+'-'+f]=-v};
  if(c.sex)w.sex=1;mus('fat',c.fat>0?c.fat*.92:c.fat*.85);mus('mus',c.arms*(c.arms>0?.9:.8));
  if(c.sex)put('bust',c.bust,.85,.9);else put('pec',c.bust,1.1,.8);
- put('sho',c.shoulders,.95,.8);put('bac',c.back,1,.8);put('wai',c.waist,1,.9);put('bel',c.belly,.95,.7);put('hip',c.hips,.9,.8);put('but',c.butt,.9,.8);put('thi',c.legs,.8,.75);put('cal',c.calf,.9,.75);put('upa',c.upper,.9,.7);put('foa',c.fore,.9,.8);put('nec',c.neck,.8,.7);put('han',c.hands,.8,.8);put('foo',c.feet,.8,.8);return w};
+ put('sho',c.shoulders,.95,.8);put('bac',c.back,1,.8);put('wai',c.waist,1,.9);put('bel',c.belly,.95,.7);put('hip',c.hips,.9,.8);put('but',c.butt,.9,.8);put('thi',c.legs,.8,.75);put('cal',c.calf,.9,.75);put('upa',c.upper,.9,.7);put('foa',c.fore,.9,.8);put('nec',c.neck,.8,.7);put('han',c.hands,.8,.8);put('foo',c.feet,.8,.8);if(c.tall<-1){const q={'sho-':1.7,'bac-':1.3,'upa-':1.4,'foa-':1.3};for(const k in q)if(w[k])w[k]*=q[k];if(w['fat-f'])w['fat-f']*=1.25}return w};
 W.shape=c=>{const D=new Float32Array(B.n*3),J={},w=W.weights(c);
  for(const k in w){const h=W.ch[k];if(!h)continue;const s=h.s*w[k];for(let i=0;i<h.i.length;i++){const o=h.i[i]*3;D[o]+=h.d[i*3]*s;D[o+1]+=h.d[i*3+1]*s;D[o+2]+=h.d[i*3+2]*s}for(const n in h.j){const a=J[n]??=[0,0,0];for(let q=0;q<3;q++)a[q]+=h.j[n][q]*w[k]}}
- const P=new Float32Array(B.n*3);for(let i=0;i<P.length;i++)P[i]=B.P[i]+D[i];chest(P,B.n,i=>B.part[i]===0,4,D);return{D,J,P,N:normals(P,B.idx)}};
+ const P=new Float32Array(B.n*3);for(let i=0;i<P.length;i++)P[i]=B.P[i]+D[i];chest(P,B.n,i=>B.part[i]===0,4,D);return{D,J,P,N:normals(P,B.idx),thin:c.tall<-1?.5:0}};
 // the chest is one calm, round shape, the way cloth lies over it
 function chest(P,n0,ok,it,D){const G=.011,nx=33,ny=31,x0=-.176,y0=1.14,Z=new Float32Array(nx*ny).fill(-9),C=new Float32Array(nx*ny),L=[];for(let i=0;i<n0;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!ok(i)||z<.03||Math.abs(x)>.17||y<y0+.004||y>1.46)continue;L.push(i);const a=Math.round((x-x0)/G),b=Math.round((y-y0)/G);if(a<0||b<0||a>=nx||b>=ny)continue;const o=b*nx+a;if(!C[o])Z[o]=0;Z[o]+=z;C[o]++}
  for(let o=0;o<Z.length;o++)if(C[o])Z[o]/=C[o];for(let k=0;k<40;k++){const Q=Z.slice();let gap=0;for(let o=0;o<Z.length;o++)if(Q[o]<-5){let s=0,n=0;const a=o%nx,b=o/nx|0;for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=a+u,d=b+v;if(c<0||d<0||c>=nx||d>=ny)continue;const q=Q[d*nx+c];if(q>-5){s+=q;n++}}if(n)Z[o]=s/n;else gap=1}if(!gap)break}
@@ -48,7 +48,7 @@ function weldOf(p){const m=new Map(),W2=new Uint32Array(p.n);for(let i=0;i<p.n;i
 const SLACK={tee:5,longsleeve:5,tank:3,shirt:7,shirtshort:7,polo:6,sweater:10,turtleneck:9,hoodie:12,blouse:8,crop:4,denimjacket:12,leatherjacket:12,bomber:14,puffer:22,vest:20,blazer:12,cardigan:12,coat:16,parka:22,jeans:4,slim:3,wide:8,classic:7,joggers:8,cargo:8,shorts:6,sportshorts:8,skirt:10,pleated:10,pencil:6,longskirt:12,dress:5,sundress:5,longdress:7,knitdress:5};
 const SOFT={tee:22,longsleeve:22,tank:12,shirt:30,shirtshort:30,polo:26,sweater:34,turtleneck:28,hoodie:44,blouse:26,crop:16,denimjacket:44,leatherjacket:40,bomber:50,puffer:60,vest:60,blazer:40,cardigan:36,coat:50,parka:60,dress:16,sundress:14,longdress:18,knitdress:16};
 W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height the piece lies flat under another one   // -> places of the garment on this body
- const p=piece(k),n=p.n,d=new Float32Array(n*3),P=new Float32Array(n*3);
+ if(S.thin&&thin0===1&&k==='hoodie')thin0=S.thin;const p=piece(k),n=p.n,d=new Float32Array(n*3),P=new Float32Array(n*3);
  for(let i=0;i<n;i++)for(let a=0;a<3;a++){let s=0;for(let q=0;q<3;q++)s+=S.D[p.I[i*3+q]*3+a]*p.w[i*3+q];d[i*3+a]=s}
  const it=SLACK[k]||0;if(it){const A=new Float32Array(n*3),c=new Float32Array(n);for(let r=0;r<it;r++){A.fill(0);c.fill(0);for(const e of p.ed){const a=e/65536|0,b=e%65536;for(let q=0;q<3;q++){A[a*3+q]+=d[b*3+q];A[b*3+q]+=d[a*3+q]}c[a]++;c[b]++}for(let i=0;i<n;i++)if(c[i]&&p.main[i])for(let q=0;q<3;q++)d[i*3+q]+=.6*(A[i*3+q]/c[i]-d[i*3+q])}for(let i=0;i<n;i++){const j=p.weld[i];if(j!==i)for(let q=0;q<3;q++)d[i*3+q]=d[j*3+q]}}
  const S0=SOFT[k];if(S0){   // over the chest the cloth spans from side to side
@@ -60,6 +60,7 @@ W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height
   if(p.P[o+1]>tuck){const q=1-.07*ss(tuck,tuck+.03,p.P[o+1]);x*=q;z=-.004+(z+.004)*q}
   P[o]=x;P[o+1]=y;P[o+2]=z}
  if(S0)chest(P,n,i=>p.main[i]&&p.cls[i]===0,9);
+ if(S.thin&&k==='hoodie')for(let i=0;i<n;i++){const o=i*3,y=P[o+1],f=ss(-.03,.04,P[o+2])*(1-ss(.085,.135,Math.abs(P[o])));if(y>1.505&&f>0){const v=1-ss(.0,.085,Math.abs(P[o])),k2=ss(1.505,1.53,y)*f;P[o+1]=y-(y-1.505)*(.42+.42*v)*f;P[o]*=1+.10*k2;P[o+2]+=.016*k2}}   // an open neck
  if(p.near)for(let i=0;i<n;i++){if(p.main[i])continue;for(let a=0;a<3;a++){let s=0;for(let q=0;q<3;q++){const j=p.near[i*3+q]*3+a;s+=(P[j]-p.P[j])*p.nw[i*3+q]}P[i*3+a]=p.P[i*3+a]+s}}   // pockets, buttons and collars ride on the cloth
  return P};
 /* ---- one heap of cloth: vertices of all pieces with colour, kind of cloth and pattern ---- */
