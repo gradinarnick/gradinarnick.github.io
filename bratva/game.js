@@ -5449,7 +5449,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=59;
+const UI_VERSION=60;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5477,8 +5477,15 @@ function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',pho
  document.querySelector('.mini').append($('place'));$('place').after(lifeEl.lifeChip);
  let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';$('dockMore').after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
  const v=document.createElement('div');v.id='version';v.textContent='Версия '+UI_VERSION;document.body.append(v);
- // an old copy from the browser's memory replaces itself with the new one, once and only before the game starts
- if(location.protocol.startsWith('http')&&!/BratvaApp/.test(navigator.userAgent))fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{let was=0;try{was=+sessionStorage.getItem('bratva-new')||0}catch{}if(!o||!(o.v>UI_VERSION)||started||was===o.v)return;try{sessionStorage.setItem('bratva-new',o.v)}catch{return}const q=new URLSearchParams(location.search);q.set('v',o.v);location.replace(location.pathname+'?'+q)}).catch(()=>{});
+ // a new version: asked for at the start, every hour and on coming back to the page. In an idle main menu the page takes it by itself, in play a small notice waits for a tap
+ {const app=/BratvaApp/.test(navigator.userAgent),site=app?'https://gradinarnick.github.io/bratva/':'';let last=0,touched=0,first=true,box=null;
+  for(const n of ['pointerdown','keydown'])addEventListener(n,()=>touched=Date.now(),true);
+  const take=v=>{let was=0;try{was=+sessionStorage.getItem('bratva-new')||0}catch{}if(was===v)return false;try{sessionStorage.setItem('bratva-new',v)}catch{return false}const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q);return true};
+  const say=v=>{if(box?.v===v)return;box?.remove();box=document.createElement('div');box.v=v;box.id='newVer';box.innerHTML='<span>Вышла версия '+v+'</span><button type="button" class="main" data-n="go"><i class="bi s-again"></i>Обновить</button><button type="button" data-n="no"><i class="bi s-close"></i>Позже</button>';
+   box.onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.n==='go'){if(app)location.href=site+'install/#android';else{try{sessionStorage.removeItem('bratva-new')}catch{}take(v)}}box.hidden=true};document.body.append(box)};
+  const ask=async()=>{if(Date.now()-last<6e4)return;last=Date.now();try{const r=await fetch(site+'version.json?'+Date.now(),{cache:'no-store'}),o=r.ok?await r.json():null,at=first;first=false;if(!o||!(o.v>UI_VERSION))return;
+    if(!app&&!started&&!NET.on&&(at||Date.now()-touched>12e4)&&take(o.v))return;say(o.v)}catch{}};
+  if(location.protocol.startsWith('http')&&!window.BRATVA_FILE){ask();setInterval(ask,window.__hour||36e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>12e5)ask()})}}
 }
 
 /* the way to the main menu; it asks first when there is something to lose */
