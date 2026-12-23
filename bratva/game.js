@@ -1031,7 +1031,7 @@ function enterDuel(two){
  echo.visible=echoShadow.visible=true;keys.clear();heldFight.clear();overview=portraitMode=false;
  document.body.classList.remove('aerial','closeup');document.body.classList.add('fighting');
  movesReset();$('ring').hidden=false;$('journal').hidden=true;$('opponent').textContent=two?'ИГРОК 2 · ← → ↑  1 2 3':'КОМПЬЮТЕР';
- duel={two,round:1,wins:[0,0],time:0};newRound();duel.camPos=null;movesTick(0);tone(360,760,.28);
+ duel={two,round:1,wins:[0,0],time:0};newRound();for(const p of pins)p.pin.visible=false;duel.camPos=null;movesTick(0);tone(360,760,.28);
 }
 function leaveDuel(){
  cup=null;$('progressCup').hidden=$('champ').hidden=true;$('again').textContent='Реванш';
@@ -2611,6 +2611,56 @@ movesScripts.monk={length:6.2,impact:2.35,
  }
 };
 if(renderer.isWebGLRenderer)movesByHero[5]='monk';
+/* ---------- the super of everybody who is not in the bratva: «Сессия» ---------- */
+movesSuperName.exam='СЕССИЯ';
+function examBook(w,h,d,color,title){   // lies flat: w across, h thick, d deep
+ const g=new T.Group(),cover=movesMat(color,{roughness:.55}),page=movesMat(0xf0e9d8,{roughness:.95}),gold=movesMat(0xd9b25a,{metalness:.5,roughness:.4}),t=h*.12;
+ movesBox(g,cover,0,h/2-t/2,0,w,t,d);movesBox(g,cover,0,-h/2+t/2,0,w,t,d);movesBox(g,cover,-w/2+t/2,0,0,t,h,d);movesBox(g,page,t*.3,0,0,w-t*1.6,h-t*2,d*.95);
+ for(const y of [-.3,.3])movesBox(g,gold,-w/2,0,y*d,t*.5,h*1.01,d*.03);
+ if(title){const map=tex(512,384,(c,W,H)=>{c.fillStyle='#'+new T.Color(color).getHexString();c.fillRect(0,0,W,H);c.strokeStyle='#d9b25a';c.lineWidth=10;c.strokeRect(22,22,W-44,H-44);c.fillStyle='#f0dfae';c.textAlign='center';c.textBaseline='middle';c.font='800 92px Golos,system-ui';c.fillText(title,W/2,H/2)}),m=movesPart(g,new T.PlaneGeometry(w*.98,d*.98),new T.MeshStandardMaterial({map,roughness:.6}),0,h/2+.004,0,-Math.PI/2);m.name='face'}
+ return g}
+movesScripts.exam={length:5.7,impact:2.0,
+ start(c){
+  const col=[0x7a1f24,0x1f4a7a,0x23603f,0x5a3a78,0xa86a22,0x2b2f38,0x8a2f52,0x2f7076];
+  c.books=col.concat(col).map((k,i)=>{const b=movesProp(c,examBook(.3+.05*(i%3),.06+.018*(i%4),.42,k));b.visible=false;b.rotation.order='YXZ';return b});
+  c.big=movesProp(c,examBook(2.0,.42,1.5,0x7a1f24,'СЕССИЯ'));c.big.visible=false;
+  c.shade=movesProp(c,new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0,transparent:true,opacity:0,depthWrite:false})));c.shade.rotation.x=-Math.PI/2;
+  c.blows=[2.0,2.3,2.58,2.84,3.75];c.lying=true;c.endVictim=c.vx;
+ },
+ update(c){
+  const t=c.t,{p,o,dir}=c,z=movesZ,B=c.blows,n=c.books.length;
+  c.books.forEach((b,i)=>{
+   const a0=i/n*Math.PI*2,rise=movesEase(.85+i*.035,1.35+i*.035,t),out=movesEase(3.3,3.7,t);b.visible=rise>0&&t<4.9;if(!b.visible)return;
+   const spin=Math.max(0,t-.85)*4.6*(1-.75*out),a=a0+spin,r=mix(.25,1.02+.1*(i%3),rise),y=mix(.15,.45+(i%5)*.36,rise);
+   let x=c.vx+Math.cos(a)*r,Y=y+Math.sin(t*5+i)*.05,Z=z+Math.sin(a)*r*.8,rx=Math.sin(t*6+i)*.5,rz=t*5+i;
+   // four of them leave the ring and strike
+   for(let k=0;k<4;k++)if(i===k*4+1){const s=k%2?1:-1,q=Math.max(0,1-Math.abs(t-B[k])/.17),e=q*q*(3-2*q),hy=[1.5,1.05,1.6,1.2][k];x=mix(x,c.vx+s*.24*dir,e);Y=mix(Y,hy,e);Z=mix(Z,z+.12,e)}
+   // after the great volume lands they drop round it
+   if(out>0){const f=movesEase(3.62+i*.02,3.95+i*.02,t),R=1.25+.25*(i%3),fx=c.vx+Math.cos(a0)*R*1.15,fz=z-.15+Math.sin(a0)*R*.55;x=mix(x,fx,out);Z=mix(Z,fz,out);Y=mix(Y+.5*Math.sin(Math.PI*out),movesGround+.05,f);rx=mix(rx,0,f);rz=mix(rz%6.28,0,f)}
+   const gone=1-movesEase(4.6,4.9,t);b.position.set(x,Y,Z);b.rotation.set(rx,-a,rz);b.scale.setScalar(Math.max(.01,rise*gone))});
+  // the great volume
+  const fall=Math.max(0,Math.min(1,(t-3.2)/.55)),lift=movesEase(4.55,5.05,t);c.big.visible=t>3.15&&t<5.1;
+  if(c.big.visible){const y=mix(8.5,.5,fall*fall)+Math.max(0,Math.sin((t-3.75)*16))*.1*Math.exp(-(Math.max(0,t-3.75))*7)*(t>3.75)+lift*7;c.big.position.set(c.vx,y,z);c.big.rotation.set(.12*(1-fall)+.05,dir*.12,.18*(1-fall)*dir)}
+  c.shade.visible=t>2.9&&t<5;c.shade.material.opacity=.4*fall*(1-lift);c.shade.position.set(c.vx,.112,z);c.shade.scale.set(.5+.75*fall,.4+.5*fall,1);
+  movesAt(c,.72,'snap',()=>{movesNoise(0,.05,.4,3600,3);movesNote(1500,0,.06,.12,'square',900);movesPuff(c.ax+dir*.35,1.75,z+.2,'spark',8,1.4,.018,3,.3)});
+  movesAt(c,.9,'whirl',()=>{movesNoise(0,2.3,.13,500,.9,'bandpass',1500);movesSfx.rustle(0,2,.09)});
+  B.forEach((at,k)=>movesAt(c,at,'blow'+k,()=>{const last=k===4;movesSfx.hit(last?1.5:.95);if(last){movesSfx.thud();movesNoise(0,.3,.35,300,.8,'lowpass');movesPuff(c.vx,.2,z,'dust',34,3.2,.09,1,.8);movesPuff(c.vx,.7,z+.3,'white',16,2.6,.05,2,.8)}else movesPuff(c.vx,[1.5,1.05,1.6,1.2][k],z+.25,'white',7,1.8,.035,3,.4);duel.shake=last?.5:.12;if(!k)movesImpact(c)}));
+  movesAt(c,4.95,'ding',()=>{for(const [f,a] of [[784,0],[1046,.12],[1318,.24]])movesNote(f,a,.35,.09,'triangle')});
+  if(t>.45){
+   const call=movesPose({sx:-.04,hx:-.1,aR:-2.2,aRz:.2,eR:-.7,aL:-.2,eL:-1.2,gR:.05,kR:.06,gL:-.12,kL:.1}),lead=movesPose({sx:.05,aR:-1.55+.22*Math.sin(t*9),aRz:.18*Math.cos(t*9),eR:-.3,aL:-.3,eL:-1.4,gR:.06,kR:.08,gL:-.2,kL:.15}),slam=movesPose({sx:.4,hx:.15,aR:-.75,eR:-.1,aL:-.5,eL:-.8,gR:-.2,kR:.5,gL:-.5,kL:.6}),up=movesPose({sx:-.1,hx:-.4,aR:-2.8,aRz:.15,eR:-.15,aL:-.2,eL:-1.1,gR:.05,kR:.05,gL:-.12,kL:.1});
+   p.view={x:c.ax,yaw:dir*1.15};p.rate=13;p.target=t<.95?call:t<3.1?lead:t<3.6?up:t<4.4?slam:movesP.win;
+   o.target=c.guardPose&&t<2.1?movesP.block:movesPose({hy:Math.sin(t*7)*.5,hx:-.15,sx:-.05,aR:-.9,eR:-1.4,aL:-.8,eL:-1.5});o.rate=12}
+  if(t>=B[0]){
+   let kick=0,k=0;B.forEach((at,i)=>{if(t>=at){kick=Math.max(kick,Math.exp(-(t-at)*10));k=i}});const s=k%2?-1:1;
+   if(t<B[4]){o.view={x:c.vx+dir*.12*kick*s,roll:-s*dir*kick*.2};o.target=c.guardPose&&c.guarded?movesP.block:movesPose(Object.assign({},k%2?movesP.hurtLow:movesP.hurt,{hz:.35*s}));o.rate=28}
+   else{const d=movesEase(B[4]-.04,B[4]+.1,t),puff=movesEase(4.75,5.25,t);o.view={x:c.vx,fall:d,y:0,deep:mix(1,.42,d*(1-puff)),wide:1+.22*d*(1-puff),stars:t>4.7};o.target=movesP.down;o.rate=20}}
+  if(t<1.1)movesShot([c.ax+dir*1.1,1.5,z+movesFit(3.1,1.8)],[c.ax+dir*.1,1.3,z],42,!c.done.has('cam'));
+  else if(t<3.15)movesShot([c.vx-dir*.5+Math.sin(t*1.6)*.5,1.6,z+movesFit(4.7,3.4)],[c.vx-dir*.35,1.2,z],44);
+  else if(t<4.6)movesShot([c.mid+dir*.5,1.25,z+movesFit(5.4,4.4)],[c.mid+dir*.35,mix(2.1,1.1,movesEase(3.4,3.75,t)),z],50);
+  else movesFront(c);
+  c.done.add('cam');
+ }
+};
 /* ---------- own hero, part two: wardrobe catalogue, assembly of the dressed hero (wardrobe.js holds the body and the cloth) ---------- */
 // cfg.wear: slot -> [item, colour, second colour, pattern]; slots without an entry are empty.
 const CR_ITEMS={
@@ -4093,7 +4143,7 @@ netEl.netPanel.onclick=async e=>{const k=e.target.dataset?.n;if(!k)return;const 
  if(k==='leave'){close();netStop();notify('Дальше играешь один')}};
 NET.spin=v=>{spin=v};NET.draft=o=>{Object.assign(meDraft,o);mePage();meTouch()};   // used by the tests
 /* ---------- who has which super ---------- */
-var SUP_COMMON='ally';const supFree=()=>{try{return regMember()}catch{return true}};
+var SUP_COMMON='exam';const supFree=()=>{try{return regMember()}catch{return true}};
 const supMine=was=>supFree()?movesScripts[was]?was:SUP_COMMON:REG.sup||SUP_COMMON;
 /* ---------- life on the campus: a blow in the street, cleaning with a broom and a wheelbarrow, rating and money ---------- */
 const LIFE={r:0,m:0,c:'',own:[],n:0};window.LIFE=LIFE;
@@ -4236,7 +4286,7 @@ function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box"><header
  <p>Метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
  const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
  add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c);w.hidden=false}
-window.HITS=()=>({...HIT,from:0,sent:0,pose:0});window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]'))lifeEl.lifeWin.hidden=true};lifeEl.lifeChip.onclick=lifeOpen;
+window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]'))lifeEl.lifeWin.hidden=true};lifeEl.lifeChip.onclick=lifeOpen;
 /* ---------- rooms with a password, voice, the owner's tools ---------- */
 const hex256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(v=>v.toString(16).padStart(2,'0')).join('');
 // A closed room lives at an address made of its name and its password: without both nobody can find it.
@@ -4867,7 +4917,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=40;
+const UI_VERSION=41;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
