@@ -78,7 +78,11 @@ if(uWorld.x+uWorld.y>.004){vec3 q=diffuseColor.rgb;float l=dot(q,vec3(.3,.6,.1))
 
 /* ---- the hour ---- */
 // 24 hours of the game last 48 minutes; everybody has the same hour because it is counted from the real clock.
-const worldHour=()=>{const k=phoneCfg.clock||'run';return k==='day'?15.6:k==='evening'?20.15:k==='night'?23.6:Date.now()/120000%24};
+const worldMsk=()=>(Date.now()/36e5+3)%24;
+// Real Moscow time. In winter the sun rises late and sets early, so the light goes by its own table.
+const WORLD_WINTER=[[0,0],[7.4,4.6],[8.5,5.8],[9.3,7],[10.6,9.5],[12.5,13],[14.5,16],[15.5,18.6],[16.2,20.2],[17,21.4],[17.8,22.4],[24,24]];
+const worldLight=h=>{if(phoneCfg.clock!=='msk'||phoneCfg.season!=='winter')return h;let i=0;while(h>=WORLD_WINTER[i+1][0]&&i<WORLD_WINTER.length-2)i++;const [a,b]=WORLD_WINTER[i],[c,d]=WORLD_WINTER[i+1];return b+(d-b)*(h-a)/(c-a)};
+const worldHour=()=>{const k=phoneCfg.clock||'run';if(k==='msk')return worldLight(worldMsk());return k==='day'?15.6:k==='evening'?20.15:k==='night'?23.6:Date.now()/120000%24};
 // hour, sun, its colour, sky light, its two colours, haze, sky above, sky at the horizon, night
 const WORLD_KEYS=[
  [0,.8,'#a3b6de',.78,'#6f83b0','#474c5c','#131b2c','#070c18','#1a2740',1],
@@ -149,10 +153,9 @@ if(GL){const at=[],M=new T.Matrix4(),e=M.elements;
 
 /* ---- sky ---- */
 const paper=GL&&scene.background?.image,A=new T.Color(),B=new T.Color(),mixHex=(a,b,k)=>A.set(a).lerp(B.set(b),k);
-const clock=document.createElement('b');clock.id='clockNow';document.querySelector('.mini').append(clock);
 function lights(h){
  let i=0;while(i<WORLD_KEYS.length-2&&h>=WORLD_KEYS[i+1][0])i++;const a=WORLD_KEYS[i],b=WORLD_KEYS[i+1],k=clamp((h-a[0])/(b[0]-a[0]),0,1),n=j=>a[j]+(b[j]-a[j])*k,winter=WORLD.season==='winter';
- sun.intensity=n(1);sun.color.copy(mixHex(a[2],b[2],k));hemi.intensity=n(3)*(winter?1.12:1);hemi.color.copy(mixHex(a[4],b[4],k));hemi.groundColor.copy(mixHex(a[5],b[5],k));if(winter)hemi.groundColor.lerp(hemi.color,.4);
+ const cloud=WORLD.air?.cloud||0;sun.intensity=n(1)*(1-.5*cloud);sun.color.copy(mixHex(a[2],b[2],k));hemi.intensity=n(3)*(winter?1.12:1);hemi.color.copy(mixHex(a[4],b[4],k));hemi.groundColor.copy(mixHex(a[5],b[5],k));if(winter)hemi.groundColor.lerp(hemi.color,.4);
  sky.copy(mixHex(a[6],b[6],k));if(winter)sky.lerp(B.set('#dfe6ec'),.75*(1-n(9)));scene.fog.color.copy(sky);
  WORLD.night=n(9);WORLD.day.value=.17+.83*Math.pow(clamp((n(1)*.55+n(3)-.72)/1.85,0,1),1.7);WORLD.state[2]=smooth(WORLD.night,.18,.7)*1.05;
  // the sun goes from the east over the south to the west; at night the moon stands where it is brightest
@@ -166,16 +169,16 @@ function lights(h){
   const soft=1-.8*WORLD.night,z=W/1024;for(let i=0;i<112;i++){const x=(i*43%1080)*z,y=(113+42*Math.sin(i*43*.014)+36*Math.sin(i*43*.042))*z,R=67*z,t=g.createRadialGradient(x,y,0,x,y,R),col='#'+A.set(low).lerp(B.set('#ffffff'),.45).getHexString();t.addColorStop(0,col+Math.round((winter?70:58)*soft).toString(16).padStart(2,'0'));t.addColorStop(1,col+'00');g.fillStyle=t;g.fillRect(x-R,y-R,R*2,R*2)}
   scene.background.needsUpdate=true}
  for(const [m,,,tone] of dyes)if(m.isMeshBasicMaterial)m.color.copy(tone).multiplyScalar(WORLD.day.value);
- clock.textContent=worldClock(h);
 }
 function season(k){
  WORLD.season=k;WORLD.frozen=k==='winter';WORLD.state[0]=k==='winter'?1:0;WORLD.state[1]=k==='autumn'?1:0;WORLD.ice.value=WORLD.frozen?1:0;north.water_.free=WORLD.frozen;
  for(const [m,kind,base,tone] of dyes){const q=TONE[kind][k];m.color.copy(base);m.color.r*=q[0];m.color.g*=q[1];m.color.b*=q[2];tone.copy(m.color)}
  for(const o of blades)o.visible=k!=='winter';
- if(fall){fall.visible=k!=='summer';fall.material.uniforms.leaf.value=k==='autumn'?1:0}
+ if(fall){fall.visible=k==='autumn'||k==='winter'&&(!WORLD.air||WORLD.air.snow>0);fall.geometry.setDrawRange(0,k==='winter'&&WORLD.air?Math.round(fall.geometry.attributes.position.count*Math.min(1,.35+WORLD.air.snow)):Infinity);fall.material.uniforms.leaf.value=k==='autumn'?1:0}
  if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;shown=-9;
 }
 let shown=-9,wasSeason='';
+WORLD.weather=o=>{WORLD.air=o;wasSeason='';shown=-9};
 WORLD.touch=()=>{WORLD.frame(0,0);renderer.render(scene,camera)};
 
 /* ---- water under the feet ---- */

@@ -635,11 +635,11 @@ function animateActor(group,time,air,swing,fighter){
  j['foot'+s].rotation.x=fighter?0:-leg-knee+gait*(-.19*f+.24*recovery+.18*runBlend);
  }
  if(fighter?.shape)movesApplyPose(j,fighter.shape);else if(mechAnim?.act&&!choosing)lifeBlend(j,mechAnim.act);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
- const skate=!fighter&&!choosing&&mechAnim?.skate,own=actors.get(group);if(skate)skatePose(own,skate.k*(1-air*.5),skate.v,skate.push);else if(own.blades)for(const m of own.blades)m.visible=false;
+ const skate=!fighter&&!choosing&&mechAnim?.skate,own=actors.get(group);if(skate){skatePose(own,skate.k*(1-air*.5),skate.v,skate.push);if(mechAnim.act?.trick)lifeBlend(j,mechAnim.act)}else if(own.blades)for(const m of own.blades)m.visible=false;
  group.updateWorldMatrix(true,false);group.updateMatrixWorld(true);
  const v=new T.Vector3();let bottom=2;
  for(const i of sole){v.fromBufferAttribute(model.geometry.attributes.position,i);model.applyBoneTransform(i,v);bottom=Math.min(bottom,v.y)}
- group.position.y=.074-Math.min(.12,bottom)*group.scale.y*(1-air)+air*.02+(skate?.047*skate.k*(1-air):0);if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
+ group.position.y=.074-Math.min(mechAnim?.act?.trick?1.4:.12,bottom)*group.scale.y*(1-air)+air*.02+(skate?.047*skate.k*(1-air):0);if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
 }
 
 let stride=0,gait=0,runBlend=0;
@@ -741,7 +741,7 @@ journal();$('score').textContent='Места • 0 / '+metas.length;
 function notify(msg){$('note').hidden=false;$('note').textContent=msg;noticeUntil=performance.now()+2550;}
 function inspect(){if(!started)return;if(Math.abs(player.x)<4&&Math.abs(player.z)<5.9){notify('Вестибюль · Выход через арку к площади');return}if(!near){notify('Подойди к золотому указателю');return;}if(!seen.has(near.id))seen.add(near.id);journal();$('score').textContent='Места • '+seen.size+' / '+metas.length;notify(seen.size===metas.length?'Все места кампуса открыты!':near.hint);}
 const interactive=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','ShiftLeft','ShiftRight','KeyE','KeyM','KeyC'];
-addEventListener('keydown',e=>{if(!started)return;if(interactive.includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat){if(e.code==='Space'&&jump===0)vert=(Math.abs(player.x)<4&&player.z<8&&player.z>-6)?4.6:5.9;if(e.code==='KeyE')inspect();if(e.code==='KeyM')$('placesOpen').click();if(e.code==='KeyR')spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
+addEventListener('keydown',e=>{if(!started)return;if(interactive.includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat){if(e.code==='Space'&&jump===0)vert=(Math.abs(player.x)<4&&player.z<8&&player.z>-6)?4.6:5.9;if(e.code==='KeyE')inspect();if(e.code==='KeyM')$('placesOpen').click();if(e.code==='KeyR'&&!mechApi.onIce)spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
  if(e.code==='KeyC')overview=!overview;}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();drag=null;});
 $('start').onclick=()=>{started=true;reset();$('intro').hidden=true;renderer.domElement.focus();};
@@ -3768,7 +3768,7 @@ const netNum=(v,a,b,d=0)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
 try{NET.name=netTidy(localStorage.getItem('bratva-name'),14);}catch{}
 NET.room=netRoomName(new URLSearchParams(location.search).get('room')||'')||'bratva';
 const netHome=/BratvaApp/.test(navigator.userAgent)||location.protocol==='file:'?'https://gradinarnick.github.io/bratva/':location.origin+location.pathname;
-const netLink=()=>netHome+(NET.room==='bratva'?'':roomClosed()?'?closed='+encodeURIComponent(roomTitle()):'?room='+encodeURIComponent(NET.room));
+const netLink=()=>netHome+(NET.room==='bratva'?'':roomOwn()?'?closed='+encodeURIComponent(roomTitle()):'?room='+encodeURIComponent(NET.room));
 
 /* ---- joining ---- */
 async function netStart(){
@@ -3779,20 +3779,20 @@ async function netStart(){
  if(heroNeeded())return;
  NET.busy=true;$('netBtn').textContent='Подключаюсь…';
  try{
-  const common=/^bratva(-\d+)?$/.test(NET.room),open=()=>netOpen(NET.room,{n:NET.name,h:selected},{voice:voiceCame,join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
+  worldEnter();const common=/^bratva(-\d+)?$/.test(NET.room),open=()=>netOpen(NET.room,{n:NET.name,h:selected},{voice:voiceCame,join:netJoin,change:netInfo,leave:netGone,state:netState,message:netMessage,fast:netFast,online:up=>{NET.online=up;netPanel()},error:()=>notify('Сервер не пустил в комнату')});
   await ownerGate();for(let n=1;;n++)try{NET.bus=await open();break}catch(e){if(!e.full||!common||n>30)throw e;NET.room=n>0?'bratva-'+(n+1):NET.room}   // the common campus is full: the next one opens
-  NET.on=true;document.body.classList.add('online');$('netBtn').textContent='По сети';if(!started)openPick();ownerSeen();
+  NET.on=true;document.body.classList.add('online');$('netBtn').textContent='По сети';if(!started)openPick();ownerSeen();lobbyPut();worldDb();
  }catch(e){$('netBtn').textContent=(e.message||'Не получилось')+'. Ещё раз';NET.bus=null}
- NET.busy=false;netPanel();
+ NET.busy=false;if(!NET.on)worldLeave();netPanel();
 }
 function netStop(){
- if(!NET.on)return;if(duel?.net)leaveDuel();NET.on=false;NET.show=null;NET.fans.clear();netEl.netEye.hidden=true;netEl.say.hidden=true;netEl.sayLog.replaceChildren();NET.bus?.close();NET.bus=null;
+ if(!NET.on)return;if(duel?.net)leaveDuel();NET.on=false;NET.show=null;NET.fans.clear();netEl.netEye.hidden=true;netEl.say.hidden=true;netEl.sayLog.replaceChildren();lobbyOff();NET.bus?.close();NET.bus=null;worldLeave();
  for(const id of [...NET.players.keys()])netGone(id);NET.ask=NET.asked=null;netEl.netAsk.hidden=netEl.netPanel.hidden=netEl.netFight.hidden=rcEl.near.hidden=true;
  document.body.classList.remove('online','netpanel');mech.free();netPanel();
 }
 function netJoin(id,info){
  const p={id,name:nickShow(info.n)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone&&!p.off?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone&&!p.off?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,c:phoneCfg.clock,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
 }
 function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=nickShow(info.n)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
@@ -3916,7 +3916,8 @@ function netMessage(id,m){
   if(NET.asked?.id===id){if(NET.bus.id<id)netBegin(id,0);return}   // both pressed at once
   NET.ask={id,until:performance.now()+30000};netEl.netAsk.firstElementChild.textContent=p.name+' вызывает тебя на бой';netEl.netAsk.hidden=false;haptic('call')
  }else if(m.k==='sea'){   // one season for the whole room: the last change wins, else that of whoever came first
-  if(['summer','autumn','winter'].includes(m.v)&&+m.r>(NET.seaRank??=-Date.now())){NET.seaRank=Math.min(+m.r,Date.now()+6e4);if(phoneCfg.season!==m.v){const was=NET.sea!==undefined;phoneCfg.season=NET.sea=m.v;WORLD.touch();if(was)notify({summer:'В комнате лето',autumn:'В комнате осень',winter:'В комнате зима'}[m.v])}}}else if(m.k==='yes'){if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
+  worldGot(m);
+ }else if(m.k==='yes'){if(NET.asked?.id===id&&!duel&&!choosing&&started)netBegin(id,0);else NET.bus.send(id,{k:'bye'})}
  else if(m.k==='no'){if(NET.asked?.id===id){NET.asked=null;notify(m.busy?p.name+' занят':p.name+' отказался')}}
  else if(m.k==='go'){
   const h=[netHero(p,netNum(m.h?.[0]|0,0,HEROES-1)),netNum(m.h?.[1]|0,0,HEROES-1)];   // [the other one, me]
@@ -4126,7 +4127,7 @@ function netFrame(dt){
  if(NET.heroSent!==selected){NET.heroSent=selected;NET.bus.info({h:selected})}
  {const show=started&&!choosing&&$('intro').hidden&&$('choose').hidden;if(netEl.say.hidden===show)netEl.say.hidden=!show}
  if(!choosing)netPeople(dt);
- if(phoneCfg.season!==NET.sea){if(NET.sea!==undefined){NET.seaRank=Date.now();for(const id of NET.players.keys())NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank})}NET.sea=phoneCfg.season}
+ worldStep();
  if(NET.ask&&now>NET.ask.until){NET.bus.send(NET.ask.id,{k:'no'});NET.ask=null;netEl.netAsk.hidden=true}
  if(NET.asked&&now>NET.asked.until){NET.asked=null;notify('Нет ответа')}
  const roam=started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden;
@@ -4173,12 +4174,27 @@ function lifeGot(p,m){p.score={r:Math.round(netNum(+m.r,-500,1e6)),s:netNum(+m.s
 
 /* ---- poses shared by the own hero and by friends: what the arms do while the legs walk ---- */
 const lifeCart=movesPose({sx:.16,hx:-.1,aR:-.5,aRz:.06,eR:-.3,aL:-.5,aLz:.06,eL:-.3,in:-.12}),lifeSweepA=movesPose({sx:.26,sy:.42,hx:.24,aR:-.62,aRz:-.12,eR:-1.95,aL:-.62,aLz:-.12,eL:-.38,in:.34}),lifeSweepB=movesPose({sx:.3,sy:-.38,hx:.24,aR:-.5,aRz:.05,eR:-1.9,aL:-.82,aLz:.12,eL:-.3,in:.18});
-const lifeActs={jab:1,jab2:1,upper:1,hurt:1,down:2,sweep:1,cart:1};
+const lifeActs={jab:1,jab2:1,upper:1,hurt:1,down:2,sweep:1,cart:1,swallow:1,whirl:1,pistol:1,axel:1,flip:1};
+// figures on the ice: name, length, pose of the whole body, turn (how far round, how far over) at the time t of the figure
+const TRICKS={
+ swallow:['Ласточка',2.4,{sx:1.02,hx:-.75,aR:-.35,aRz:1.45,eR:-.05,aL:-.35,aLz:1.45,eL:-.05,gR:-.12,kR:.12,gL:1.25,kL:.05,in:0},()=>[0,0]],
+ whirl:['Волчок',2.6,{sx:-.03,hx:-.12,aR:-2.95,aRz:.16,eR:-.12,aL:-2.95,aLz:.16,eL:-.12,gR:.02,kR:.04,gL:-.5,kL:1.25,gLz:-.1,in:0},t=>[17*Math.min(t,2.35)-1.6*Math.sin(Math.min(t,.6)*2.6),0]],
+ pistol:['Пистолетик',2.3,{sx:.42,hx:-.35,aR:-1.45,aRz:.12,eR:-.1,aL:-1.45,aLz:.12,eL:-.1,gR:-1.75,kR:2.25,gL:-1.5,kL:.05,in:.05},()=>[0,0]],
+ axel:['Аксель',.86,{sx:0,hx:0,aR:-.95,aRz:-.25,eR:-1.9,aL:-.95,aLz:-.25,eL:-1.9,gR:.02,kR:.06,gL:-.22,kL:.35,gLz:-.12,in:.6},t=>[Math.PI*5*Math.min(1,t/.8),0]],
+ flip:['Сальто',.9,{sx:.5,hx:.35,aR:-1.1,eR:-1.5,aL:-1.1,eL:-1.5,gR:-1.75,kR:2.0,gL:-1.75,kL:2.0,in:.2},t=>[0,-Math.PI*2*Math.min(1,Math.max(0,t-.04)/.78)]]};
+for(const k in TRICKS)TRICKS[k][2]=movesPose(TRICKS[k][2]);
+const TRICK={k:'',t:0,n:{air:0,ice:0}};
+function trickGo(){if(!mech.onIce||!lifeRoam()||JOB.on||HIT.down||TRICK.k)return;const air=jump>.05,v=Math.hypot(vel.x,vel.z);let k;if(air||v>5.5){k=['axel','flip'][TRICK.n.air++%2];if(!air)vert=7.1;else vert=Math.max(vert,4.4)}else k=['whirl','swallow','pistol'][TRICK.n.ice++%3];TRICK.k=k;TRICK.t=0;haptic('pick');notify(TRICKS[k][0])}
+function trickStep(dt){if(!TRICK.k)return;TRICK.t+=dt;const T_=TRICKS[TRICK.k],air=TRICK.k==='axel'||TRICK.k==='flip';if(TRICK.t>T_[1]||!lifeRoam()||!mech.onIce&&!air||air&&jump===0&&vert===0&&TRICK.t>.2){if(air&&jump===0)haptic('good');TRICK.k=''}}
+// turns the whole figure, over the hips and not over the feet
+function trickTurn(g,k,t){const [y,x]=TRICKS[k][3](t);if(y)g.rotation.y+=y;if(x){const h=.98,a=g.rotation.y;g.rotation.x+=x;g.position.y+=h-h*Math.cos(x);const b=-h*Math.sin(x);g.position.x+=Math.sin(a)*b;g.position.z+=Math.cos(a)*b}}
+window.trickGo=trickGo;window.icePush=()=>mechApi.icePush();
+addEventListener('keydown',e=>{if(e.repeat||!mech.onIce||!lifeRoam()||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(/^Shift/.test(e.code))mech.icePush();else if(e.code==='KeyR'){e.preventDefault();trickGo()}});
 // o keeps the smoothed pose; returns {shape,k,legs} for animateActor
 function lifePose(o,act,dt,time){
- let goal=null,legs=0;if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
+ let goal=null,legs=0;if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(TRICKS[act]){goal=TRICKS[act][2];legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
  o.shape??=movesPose({});if(goal){if(!o.k)for(const i in goal)o.shape[i]=goal[i]*.4+o.shape[i]*.6;const m=1-Math.exp(-(act==='down'?12:act==='sweep'||act==='cart'?14:30)*dt);for(const i in o.shape)o.shape[i]+=((goal[i]??0)-o.shape[i])*m}
- o.k=mix(o.k||0,goal?1:0,1-Math.exp(-(goal?24:9)*dt));if(o.k<.02&&!goal){o.k=0;return null}o.legs=mix(o.legs||0,legs,1-Math.exp(-12*dt));return{shape:o.shape,k:o.k,legs:o.legs}}
+ o.k=mix(o.k||0,goal?1:0,1-Math.exp(-(goal?24:9)*dt));if(o.k<.02&&!goal){o.k=0;return null}o.legs=mix(o.legs||0,legs,1-Math.exp(-12*dt));return{shape:o.shape,k:o.k,legs:o.legs,trick:!!TRICKS[act]}}
 const lifeUpper=['spine','chest','neck','head','clav1','clav-1','arm1','arm-1','elbow1','elbow-1','palm1','palm-1'],lifeLower=['hips','leg1','leg-1','knee1','knee-1','foot1','foot-1'],lifeQ=new Map(),lifeTmp=new T.Quaternion();
 function lifeBlend(j,a){   // called by animateActor
  for(const n of [...lifeUpper,...lifeLower])if(j[n]){let q=lifeQ.get(n);if(!q)lifeQ.set(n,q=new T.Quaternion());q.copy(j[n].quaternion)}
@@ -4287,7 +4303,7 @@ addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagNa
 /* ---- every frame ---- */
 const lifeHold=()=>!!HIT.down||JOB.sweep>0||!!SITE.now&&!SITE.now.go;   // the hero stays where he is
 const lifeSlow=()=>JOB.on;
-const lifeAct=()=>HIT.down?'down':performance.now()<HIT.until?HIT.act:JOB.sweep>0||SITE.now&&!SITE.now.go?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
+const lifeAct=()=>HIT.down?'down':TRICK.k?TRICK.k:performance.now()<HIT.until?HIT.act:JOB.sweep>0||SITE.now&&!SITE.now.go?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
 let lifeWait=0,lifePrize=null;
 function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
@@ -4297,6 +4313,7 @@ function lifeStep(dt){   // before the pose of the own hero
  if(JOB.on&&roam&&!document.hidden){if(JOB.sweep>0||SITE.now||vel.lengthSq()>.2)JOB.busy=now;if(now-(JOB.busy||0)<1e4)LIFE.s+=dt}
  if(SITE.now){if(roam)siteStep(dt,now);else siteStop(false)}
  if(mech.driving&&JOB.on)lifeEnd('Инструмент вернулся на место');if(!started&&JOB.on)JOB.on=false;
+ trickStep(dt);if(!roam)mech.glideOff();
  if(HIT.soon&&now>HIT.soon){HIT.soon=0;if(roam)lifeStrike()}
  if(HIT.push){const [x,z]=HIT.push;if(!blocked(player.x+x*dt,player.z))player.x+=x*dt;if(!blocked(player.x,player.z+z*dt))player.z+=z*dt;const k=Math.exp(-7*dt);HIT.push=Math.hypot(x,z)<.1?null:[x*k,z*k]}
  if(HIT.down){HIT.down=Math.max(0,HIT.down-dt);if(!HIT.down){HIT.safe=now+3000}if(!roam)HIT.down=0}
@@ -4315,10 +4332,11 @@ function lifeStep(dt){   // before the pose of the own hero
   if(JOB.group){JOB.group.userData.cart.visible=JOB.group.userData.broom.visible=!JOB.on;JOB.group.visible=!duel}}
 }
 function lifeAfter(dt){   // after the pose: lying on the ground, tools in the hands
+ if(TRICK.k)trickTurn(mark,TRICK.k,TRICK.t);
  if(HIT.fall>.01){mark.rotation.x-=1.42*HIT.fall;mark.position.y+=.17*HIT.fall}
  const act=lifeRoam()?lifeAct():'';if(JOB.on||JOB.tools.cart?.visible){lifeTools(JOB.tools,JOB.on?act||'cart':'',mark,body,floorY,dt,JOB.load);if(JOB.tools.broom&&mech.firstPerson)JOB.tools.broom.visible=act==='sweep'}}
 function lifeFriend(p,act,dt,floor){   // the same for a friend; his body has just been posed
- const o=p.life??={};o.fall=mix(o.fall||0,act==='down'?1:0,1-Math.exp(-(act==='down'?11:7)*dt));if(o.fall>.01){p.root.rotation.x=-1.42*o.fall;p.root.position.y+=.17*o.fall}
+ const o=p.life??={};if(TRICKS[act]){o.tt=o.tk===act?(o.tt||0)+dt:0;o.tk=act;trickTurn(p.root,act,Math.min(o.tt,TRICKS[act][1]))}else o.tk='';o.fall=mix(o.fall||0,act==='down'?1:0,1-Math.exp(-(act==='down'?11:7)*dt));if(o.fall>.01){p.root.rotation.x=-1.42*o.fall;p.root.position.y+=.17*o.fall}
  if(act==='cart'||act==='sweep'||o.cart){p.root.updateMatrixWorld(true);lifeTools(o,act,p.root,p.rig,floor,dt,3)}}
 
 /* ---- the window: rating, money, what they are for ---- */
@@ -4346,27 +4364,68 @@ async function topOpen(k=topKey){topKey=k;const w=lifeEl.lifeWin,def=TOPS.find(t
 window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]')){lifeEl.lifeWin.hidden=true;return}const l=e.target.closest('[data-l]')?.dataset.l,k=e.target.closest('[data-k]')?.dataset.k;if(l==='me')lifeOpen();else if(l==='top')topOpen();else if(k)topOpen(k)};lifeEl.lifeChip.onclick=lifeOpen;
 /* ---------- rooms with a password, voice, the owner's tools ---------- */
 const hex256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(v=>v.toString(16).padStart(2,'0')).join('');
-// A closed room lives at an address made of its name and its password: without both nobody can find it.
-const ROOMS={list:[],now:null};try{ROOMS.list=(JSON.parse(localStorage.getItem('bratva-rooms')||'[]')||[]).filter(r=>r&&/^x[0-9a-f]{20}$/.test(r.id)&&typeof r.t==='string').slice(0,8)}catch{}
+// Rooms. The common one is "bratva"; a room of the players lives at an address made of its name (o…) or of its name and password (x…),
+// so a closed room cannot be found without the password. Who is where is told in the "lobby": one short line per player, gone when he leaves.
+const ROOMS={list:[],live:[],stop:null,make:{v:'winter',c:'evening'}};try{ROOMS.list=(JSON.parse(localStorage.getItem('bratva-rooms')||'[]')||[]).filter(r=>r&&/^[xo][0-9a-f]{20}$/.test(r.id)&&typeof r.t==='string').slice(0,8)}catch{}
 const roomKeep=()=>{try{localStorage.setItem('bratva-rooms',JSON.stringify(ROOMS.list))}catch{}};
-const roomClosed=()=>/^x[0-9a-f]{20}$/.test(NET.room);
-window.roomTitle=()=>roomClosed()?ROOMS.list.find(r=>r.id===NET.room)?.t||'Своя комната':/^bratva(-\d+)?$/.test(NET.room)?'Общая'+(NET.room==='bratva'?'':' '+NET.room.slice(7)):NET.room;
+const roomClosed=()=>/^x[0-9a-f]{20}$/.test(NET.room),roomOwn=()=>/^[xo][0-9a-f]{20}$/.test(NET.room),roomCommon=()=>/^bratva(-\d+)?$/.test(NET.room);
+const roomId=async(t,p)=>p?'x'+(await hex256('bratva-room|'+t.toLowerCase()+'|'+p)).slice(0,20):'o'+(await hex256('bratva-open|'+t.toLowerCase())).slice(0,20);
+window.roomTitle=()=>roomOwn()?ROOMS.list.find(r=>r.id===NET.room)?.t||'Своя комната':roomCommon()?'Общая'+(NET.room==='bratva'?'':' '+NET.room.slice(7)):NET.room;
+const SEASONS={summer:'Лето',autumn:'Осень',winter:'Зима'},HOURS={msk:'Московское время',run:'Быстрое время',day:'День',evening:'Вечер',night:'Ночь'};
+
+/* ---- the season and the hour belong to the room: in the common one only the owner of the game changes them ---- */
+const COMMON={v:'winter',c:'msk'};
+const worldMine=()=>!NET.on||ownerIs()||!roomCommon()&&(!roomOwn()||!!ROOMS.list.find(r=>r.id===NET.room)?.o);window.worldMine=()=>worldMine();
+function worldSet(v,c,tell){const was=NET.sea!==undefined&&(NET.sea!==v||NET.clk!==c);phoneCfg.season=NET.sea=v;phoneCfg.clock=NET.clk=c;if(started&&!duel)WORLD.touch();if(tell&&was)notify('В комнате '+SEASONS[v].toLowerCase()+', '+HOURS[c].toLowerCase());airAsk()}
+function worldEnter(){NET.solo??={season:phoneCfg.season,clock:phoneCfg.clock};NET.sea=NET.clk=undefined;NET.seaRank=undefined;const r=ROOMS.list.find(q=>q.id===NET.room),l=ROOMS.live.find(q=>q.r===NET.room)||(r&&ROOMS.live.find(q=>q.l&&q.t.toLowerCase()===r.t.toLowerCase())),w=roomCommon()?COMMON:roomOwn()?l&&SEASONS[l.v]&&HOURS[l.c]?l:r?.v?r:COMMON:NET.solo&&{v:NET.solo.season,c:NET.solo.clock};worldSet(w.v,w.c)}
+function worldLeave(){NET.worldOff?.();NET.worldOff=null;NET.worldFixed=false;const s=NET.solo;if(!s)return;NET.solo=null;NET.sea=NET.clk=undefined;phoneCfg.season=s.season;phoneCfg.clock=s.clock;WORLD.weather(null);if(!duel)WORLD.touch()}
+function worldGot(m){const c=HOURS[m.c]?m.c:phoneCfg.clock;if(NET.worldFixed&&roomCommon()||!SEASONS[m.v]||!(+m.r>(NET.seaRank??=-Date.now())))return;NET.seaRank=Math.min(+m.r,Date.now()+6e4);if(phoneCfg.season!==m.v||phoneCfg.clock!==c)worldSet(m.v,c,true)}
+function worldStep(){   // somebody has moved the switches in the settings
+ if(phoneCfg.season===NET.sea&&phoneCfg.clock===NET.clk)return;if(NET.sea!==undefined&&!worldMine()){phoneCfg.season=NET.sea;phoneCfg.clock=NET.clk;WORLD.touch();notify(roomCommon()?'В общей комнате это меняет только администратор':'Это меняет тот, кто создал комнату');return}
+ NET.sea=phoneCfg.season;NET.clk=phoneCfg.clock;NET.seaRank=Date.now();for(const id of NET.players.keys())NET.bus?.send(id,{k:'sea',v:NET.sea,c:NET.clk,r:NET.seaRank});const r=ROOMS.list.find(q=>q.id===NET.room);if(r){r.v=NET.sea;r.c=NET.clk;roomKeep()}lobbySay();airAsk();
+ if(roomCommon()&&ownerIs()&&!NET_CONFIG.test)netApp?.database().ref('world').set({v:NET.sea,c:NET.clk}).catch(()=>{})}
+// what the owner has chosen for the common room is kept in the database, also when nobody is there
+function worldDb(){if(!roomCommon()||NET_CONFIG.test)return;const r=netApp.database().ref('world'),f=s=>{const o=s.val();if(!o){NET.worldFixed=true;return}if(!SEASONS[o.v]||!HOURS[o.c])return;NET.worldFixed=true;if(o.v!==phoneCfg.season||o.c!==phoneCfg.clock)worldSet(o.v,o.c,true)};r.on('value',f,()=>{});NET.worldOff=()=>r.off('value',f)}
+// the weather of Moscow for the common room: snow falls when it falls there. No answer means light snow, as always
+let airAt=0;async function airAsk(){if(!NET.on&&!NET.busy||!roomCommon()||phoneCfg.season!=='winter'||NET_CONFIG.test){WORLD.weather(null);return}if(Date.now()-airAt<9e5&&WORLD.air)return;airAt=Date.now();try{const o=(await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=55.75&longitude=37.62&current=snowfall,weather_code,cloud_cover')).json()).current,k=+o.weather_code,snow=k>=71&&k<=77||k===85||k===86;if(roomCommon()&&phoneCfg.season==='winter')WORLD.weather({cloud:Math.max(0,Math.min(1,+o.cloud_cover/100||0)),snow:snow?Math.min(1,.25+(+o.snowfall||0)):0})}catch{}}
+setInterval(()=>{if(NET.on)airAsk()},3e5);
+
+/* ---- the lobby ---- */
+const lobbyRef=()=>netApp.database().ref('rooms/lobby/s');let lobbyMine=null,lobbyTimer=0;
+function lobbySay(){if(!lobbyMine)return;const r=ROOMS.list.find(q=>q.id===NET.room);lobbyMine.set(JSON.stringify({t:roomTitle(),r:roomClosed()?'':NET.room,l:roomClosed()?1:0,v:NET.sea,c:NET.clk,u:Date.now(),o:r?.o?1:0})).catch(()=>{})}
+function lobbyPut(){lobbyOff();if(!roomOwn()&&!roomCommon())return;lobbyMine=lobbyRef().child(NET.bus.id);lobbyMine.onDisconnect().remove();lobbySay();lobbyTimer=setInterval(lobbySay,25000)}
+function lobbyOff(){clearInterval(lobbyTimer);if(!lobbyMine)return;lobbyMine.onDisconnect().cancel();lobbyMine.remove().catch(()=>{});lobbyMine=null}
+function lobbyRead(v){const by=new Map();for(const line of Object.values(v||{})){let o;try{o=JSON.parse(line)}catch{continue}if(!o||typeof o.t!=='string'||Date.now()-o.u>12e4)continue;const t=netTidy(o.t,20),r=/^o[0-9a-f]{20}$|^bratva(-\d+)?$/.test(o.r)?o.r:'';if(!t||!r&&!o.l||nickRude(t))continue;const k=r||'x|'+t.toLowerCase(),q=by.get(k);if(!q)by.set(k,{t,r,l:r?0:1,v:o.v,c:o.c,n:1,u:o.o?1:0});else{q.n++;if(o.o&&!q.u){q.v=o.v;q.c=o.c;q.u=1}}}return[...by.values()].sort((a,b)=>b.n-a.n||a.t.localeCompare(b.t))}
+async function lobbyWatch(on){ROOMS.stop?.();ROOMS.stop=null;try{await netLogin();const r=lobbyRef(),f=s=>{ROOMS.live=lobbyRead(s.val());on()};r.on('value',f,()=>on(true));ROOMS.stop=()=>r.off('value',f)}catch{on(true)}}
+
+/* ---- the window ---- */
 const roomBox=document.createElement('section');roomBox.id='rooms';roomBox.className='win';roomBox.hidden=true;document.body.append(roomBox);
 {const q=new URLSearchParams(location.search).get('closed');if(q)ROOMS.want=netTidy(q,20)}
-function roomOpen(tab='list',bad=''){
- if(NET.busy||duel)return;keys.clear();const form=tab==='new'||tab==='in';
- roomBox.innerHTML=`<div class="box"><header><b>${tab==='new'?'Новая комната':tab==='in'?'Войти в комнату':'Играть по сети'}</b><button data-x class="main">${form?'Назад':'Закрыть'}</button></header>`+(form?`<form autocomplete="off"><label><span>Название</span><input name="t" maxlength="20" placeholder="Например, Наш двор"></label><label><span>Пароль</span><input name="p" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="bad" role="alert"></p><button class="main big">${tab==='new'?'Создать и войти':'Войти'}</button><p>${tab==='new'?'Скажи друзьям название и пароль. Посторонние сюда не попадут.':'Название и пароль даст тот, кто создал комнату.'}</p></form>`
-  :`<div class="rows"><button data-r="common" class="big"><b>Общая комната</b><small>Все игроки вместе</small></button><button data-r="new" class="big"><b>Создать свою</b><small>С паролем, только для друзей</small></button><button data-r="in" class="big"><b>Войти по паролю</b><small>В комнату друга</small></button></div><div class="own"></div>`)+'</div>';
- const f=roomBox.querySelector('form');if(f){f.t.value=tab==='in'?ROOMS.want||'':'';f.querySelector('.bad').textContent=bad;f.onsubmit=async e=>{e.preventDefault();const t=netTidy(f.t.value,20).replace(/\s+/g,' '),p=f.p.value.trim();if(t.length<2){f.querySelector('.bad').textContent='Напиши название';f.t.focus();return}if(p.length<4){f.querySelector('.bad').textContent='Пароль нужен хотя бы из четырёх знаков';f.p.focus();return}
-   document.activeElement?.blur();const id='x'+(await hex256('bratva-room|'+t.toLowerCase()+'|'+p)).slice(0,20);ROOMS.list=[{id,t},...ROOMS.list.filter(r=>r.id!==id)].slice(0,8);roomKeep();ROOMS.want='';ROOMS.fresh=tab;roomGo(id)};if(!PHONE)(f.t.value?f.p:f.t).focus()}
- else if(ROOMS.list.length){const o=roomBox.querySelector('.own'),h=document.createElement('h3');h.textContent='Мои комнаты';o.append(h);for(const r of ROOMS.list){const d=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button');b.textContent=r.t+(NET.on&&NET.room===r.id?' · ты здесь':'');b.onclick=()=>roomGo(r.id);x.textContent='Убрать';x.onclick=()=>{ROOMS.list=ROOMS.list.filter(q=>q!==r);roomKeep();roomOpen()};d.append(b,x);o.append(d)}}
- roomBox.hidden=false}
-roomBox.onclick=e=>{if(e.target===roomBox){roomBox.hidden=true;return}const b=e.target.closest('button');if(!b)return;if('x'in b.dataset){if(roomBox.querySelector('form'))roomOpen();else roomBox.hidden=true;return}const k=b.dataset.r;if(k==='common')roomGo('bratva');else if(k)roomOpen(k)};
+const roomHide=()=>{roomBox.hidden=true;ROOMS.stop?.();ROOMS.stop=null},roomWord=n=>n+' '+(n%10===1&&n%100!==11?'игрок':n%10>1&&n%10<5&&(n%100<12||n%100>14)?'игрока':'игроков');
+function roomOpen(tab='list',o={}){
+ if(NET.busy||duel)return;keys.clear();const make=tab==='new',ask=tab==='pass',M=ROOMS.make;
+ roomBox.innerHTML=`<div class="box"><header><b></b><button data-x class="main">${tab==='list'?'Закрыть':'Назад'}</button></header>`+(tab==='list'?`<div class="rows"><button data-r="common" class="big"><b>Общая комната</b><small></small></button><button data-r="new" class="big"><b>Создать комнату</b><small>С паролем или открытую для всех</small></button></div><h3>Комнаты игроков</h3><div class="live"><p>Загружаю список…</p></div>`
+  :`<form autocomplete="off">${make?'<div class="two"><label><span>Название</span><input name="t" maxlength="20" placeholder="Например, Наш двор"></label><label><span>Пароль из цифр, можно без него</span><input name="p" maxlength="8" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Войдёт любой"></label></div><div class="field"><span>Время года</span><div class="pick" data-p="v"></div></div><div class="field"><span>Время</span><div class="pick" data-p="c"></div></div>':'<label><span>Пароль</span><input name="p" maxlength="8" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>'}<p class="bad" role="alert"></p><button class="main big">${make?'Создать и войти':'Войти'}</button></form>`)+'</div>';
+ roomBox.querySelector('header b').textContent=make?'Новая комната':ask?o.t:'Играть по сети';const f=roomBox.querySelector('form');roomBox.hidden=false;
+ if(f){const bad=t=>f.querySelector('.bad').textContent=t;bad(o.bad||'');f.p.oninput=()=>{const v=f.p.value.replace(/\D/g,'');if(v!==f.p.value)f.p.value=v};
+  if(make)for(const [k,set] of [['v',SEASONS],['c',HOURS]]){const row=f.querySelector('[data-p='+k+']');for(const [id,t] of Object.entries(set)){const b=document.createElement('button');b.type='button';b.textContent=t.replace(' время','');b.className=M[k]===id?'on':'';b.onclick=()=>{M[k]=id;for(const q of row.children)q.className=q===b?'on':''};row.append(b)}}
+  f.onsubmit=async e=>{e.preventDefault();const t=make?netTidy(f.t.value,20).replace(/\s+/g,' '):o.t,p=f.p.value.replace(/\D/g,'');if(t.length<2){bad('Напиши название');return}if(make&&nickRude(t)){bad('Такое название нельзя. Придумай другое');return}if(make&&(ROOMS.live.some(r=>r.t.toLowerCase()===t.toLowerCase())||/^общая/i.test(t))){bad('Комната с таким названием уже есть');return}if((ask||p)&&p.length<4){bad('В пароле должно быть от 4 до 8 цифр');return}
+   document.activeElement?.blur();const id=await roomId(t,p),r={id,t,...(make?{o:1,v:M.v,c:M.c}:{})};ROOMS.list=[r,...ROOMS.list.filter(q=>q.id!==id)].slice(0,8);roomKeep();ROOMS.want='';ROOMS.fresh=make?'new':'in';roomGo(id)};if(!PHONE)(make?f.t:f.p).focus();return}
+ const draw=fail=>{if(roomBox.hidden||!roomBox.querySelector('.live'))return;const n=ROOMS.live.filter(r=>/^bratva/.test(r.r)).reduce((a,r)=>a+r.n,0);roomBox.querySelector('[data-r=common] small').textContent=n?'Сейчас там '+roomWord(n):'Все игроки вместе';const box=roomBox.querySelector('.live'),L=ROOMS.live.filter(r=>!/^bratva/.test(r.r)),say=t=>{const p=document.createElement('p');p.textContent=t;box.replaceChildren(p)};
+  if(fail){say('Список не загрузился. Проверь интернет и открой окно ещё раз.');return}if(!L.length){say('Пока ни одной. Создай первую.');return}
+  box.replaceChildren(...L.map(r=>{const b=document.createElement('button'),t=document.createElement('b'),s=document.createElement('small'),i=document.createElement('i'),known=r.l&&ROOMS.list.find(q=>q.id[0]==='x'&&q.t.toLowerCase()===r.t.toLowerCase());t.textContent=r.t;s.textContent=roomWord(r.n)+' · '+(SEASONS[r.v]||'')+' · '+(HOURS[r.c]||'').replace(' время','');i.textContent=r.l?'С паролем':'Открытая';i.className=r.l?'shut':'';b.append(t,s,i);
+   b.onclick=()=>{if(!r.l){ROOMS.list=[{id:r.r,t:r.t,...(ROOMS.list.find(q=>q.id===r.r)||{})},...ROOMS.list.filter(q=>q.id!==r.r)].slice(0,8);roomKeep();roomGo(r.r)}else if(known){ROOMS.fresh='in';roomGo(known.id)}else roomOpen('pass',{t:r.t})};return b}));
+  if(ROOMS.want){const r=L.find(q=>q.t.toLowerCase()===ROOMS.want.toLowerCase());if(r){ROOMS.want='';box.children[L.indexOf(r)].click()}}};
+ lobbyWatch(draw)}
+roomBox.onclick=e=>{if(e.target===roomBox){roomHide();return}const b=e.target.closest('button');if(!b)return;if('x'in b.dataset){if(roomBox.querySelector('form'))roomOpen();else roomHide();return}const k=b.dataset.r;if(k==='common')roomGo('bratva');else if(k)roomOpen(k)};
 async function roomGo(id){
- roomBox.hidden=true;if(NET.on&&NET.room===id){if(!started)openPick();return}if(NET.on)netStop();NET.room=id;if(started)notify('Подключаюсь…');await netStart();
- if(NET.on){const n=NET.bus.found;if(roomClosed())notify(ROOMS.fresh==='in'&&!n?'В комнате «'+roomTitle()+'» пока никого. Если друзья уже там, проверь пароль':'Комната «'+roomTitle()+'»'+(n?': игроков '+(n+1):''));ROOMS.fresh=''}else if(started)notify($('netBtn').textContent)}
-for(const n of ['keydown','keyup'])roomBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape')roomBox.hidden=true});
-$('netBtn').onclick=()=>{if(!regIn()||!NET.name){regOpen(()=>roomOpen());return}if(heroNeeded())return;if(ROOMS.want)roomOpen('in');else if(!/^bratva$/.test(NET.room)&&!roomClosed()&&!NET.on&&new URLSearchParams(location.search).get('room'))netStart();else roomOpen()};
+ roomHide();if(NET.on&&NET.room===id){if(!started)openPick();return}const back=NET.on;if(back)netStop();NET.room=id;if(started)notify('Подключаюсь…');await netStart();
+ if(!NET.on){if(started)notify($('netBtn').textContent);return}const n=NET.bus.found,t=roomTitle();
+ if(roomClosed()&&ROOMS.fresh==='in'&&!n){   // nobody there: the password does not fit
+  ROOMS.fresh='';ROOMS.list=ROOMS.list.filter(r=>r.id!==id||r.o);roomKeep();netStop();NET.room='bratva';if(choosing)$('cancelPick').click();roomOpen('pass',{t,bad:'Пароль не подошёл, или из комнаты уже все вышли'});return}
+ if(!roomCommon())notify('Комната «'+t+'»'+(n?': '+roomWord(n+1):''));ROOMS.fresh=''}
+for(const n of ['keydown','keyup'])roomBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape')roomHide()});
+$('netBtn').onclick=()=>{if(!regIn()||!NET.name){regOpen(()=>roomOpen());return}if(heroNeeded())return;if(!roomCommon()&&!roomOwn()&&!NET.on&&new URLSearchParams(location.search).get('room'))netStart();else roomOpen()};
 $('netJoin').onclick=()=>{if(!NET.on&&!duel)roomOpen()};
 
 /* ---- voice: straight from phone to phone, the microphone is off until the button is pressed ---- */
@@ -4523,14 +4582,15 @@ if(!PHONE){
  const gear=document.createElement('button');gear.id='padGear';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
  const box=document.createElement('div');box.id='padPanel';box.hidden=true;document.body.append(box);let tab='game';
  const seg=(n,t,l)=>`<div class="row"><span>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
- const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
+ const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['На коньках: разгон','Shift много раз'],['На коньках: трюк','R'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="life">Рейтинг и деньги</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
  <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}${slide('dash','Размер спидометра',.6,1.7,'меньше','больше')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
  const show=()=>{const real=duel?'duel':'walk';for(const i of box.querySelectorAll('input'))i.value=phoneCfg[i.name];for(const b of box.querySelectorAll('[data-in]'))b.hidden=b.dataset.in!==real||b.dataset.do==='netJoin'&&NET.on;
   for(const b of box.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===tab);for(const p of box.querySelectorAll('[data-page]'))p.hidden=p.dataset.page!==tab;
+  for(const k of ['season','clock'])box.querySelector('[data-seg='+k+']').parentElement.hidden=!worldMine();
   for(const g of box.querySelectorAll('[data-seg]')){const v=g.dataset.seg==='drift'?+mech.drift:phoneCfg[g.dataset.seg];for(const b of g.children)b.classList.toggle('on',b.dataset.v===String(v))}
   box.querySelector('[data-do=full]').textContent=document.fullscreenElement?'Обычный экран':'На весь экран'};
  const can=()=>started&&!choosing&&$('intro').hidden&&regBox.hidden&&meBox.hidden,open=on=>{keys.clear();box.hidden=!on;phonePaused=on;if(on){tab=mech.driving?'car':'game';show()}else renderer.domElement.focus()};
@@ -4976,7 +5036,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=46;
+const UI_VERSION=47;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5113,7 +5173,7 @@ addEventListener('keydown',e=>{
  if(/^Digit[1-8]$/.test(e.code))showCandidate(+e.code.at(-1)-1);
  if(e.code==='ArrowRight')showCandidate(candidate+1);
  if(e.code==='ArrowLeft')showCandidate(candidate-1);
- if(e.code==='KeyR')spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
+ if(e.code==='KeyR'&&!mechApi.onIce)spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
  if(e.code==='KeyV')$('detail').click();
  if(e.code==='Escape')closePick(false);
  if(e.code==='Enter'||e.code==='Tab')closePick(true);

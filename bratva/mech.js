@@ -552,6 +552,13 @@ button.onclick=()=>{toggle();c.focus()};
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&c.active()){e.preventDefault();toggle()}});
 
 // ---------- Walking ----------
+// Skating faster: every press of the button is a push. No presses, and the speed goes back to an ordinary glide.
+let iceBoost=0,iceTap=0,glide=null;
+function icePush(){if(!onIce||c.jump>0)return false;iceBoost=Math.min(1,iceBoost+.15);iceTap=performance.now();if(vel.lengthSq()<4){vel.set(Math.sin(mark.rotation.y)*3,0,Math.cos(mark.rotation.y)*3)}haptic('tap');return true}
+// The sound of a blade: one soft hiss that follows the speed and breathes with the strides, no separate knocks.
+function glideSound(speed,sway,dt){
+ if(!audio||audio.state!=='running')return;if(!glide){if(speed<.4)return;const s=audio.createBufferSource(),hi=audio.createBiquadFilter(),lo=audio.createBiquadFilter(),g=audio.createGain();s.buffer=noiseBuf;s.loop=true;hi.type='highpass';hi.frequency.value=1500;lo.type='lowpass';lo.frequency.value=3200;lo.Q.value=.4;g.gain.value=0;s.connect(hi);hi.connect(lo);lo.connect(g);g.connect(audio.destination);s.start(0,Math.random()*.5);glide={s,hi,lo,g}}
+ const n=audio.currentTime,k=clamp(speed/12,0,1);glide.g.gain.setTargetAtTime(speed<.4?0:(.006+.03*k)*(.55+.45*sway),n,.09);glide.lo.frequency.setTargetAtTime(2300+1900*k+500*sway,n,.12);glide.hi.frequency.setTargetAtTime(1200+500*k,n,.12)}
 let skates=0,onIce=false,lean=0,pitchLean=0,crouch=0,crouchV=0,dip=0,heading=null,fall=0,stamina=100,tired=false,stepIndex=0;
 function walk(dt,dir,running){
  const input=dir.lengthSq()>0;
@@ -559,13 +566,13 @@ function walk(dt,dir,running){
  else{stamina=Math.min(100,stamina+(input?11:22)*dt);if(stamina>30)tired=false}
  const run=running&&!tired,deep=WORLD.swim(player.x,player.z),icy=WORLD.frozen&&c.north.wet(player.x,player.z);if(deep>.45&&c.jump===0)c.vert=0;
  let speed=vel.length(),a=speed>.01?Math.atan2(vel.x,vel.z):mark.rotation.y,accel=0;
- const grounded=c.jump===0,top=icy?(run?10.4:6):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(icy&&!onIce){onIce=true;notify('На коньках · '+(PHONE?'джойстик до края':'Shift')+' — быстрее');burst(2400,.12,.3,'bandpass')}else if(!icy&&skates<.02)onIce=false;
+ const grounded=c.jump===0,top=icy?lerp(6.2,17.5,iceBoost):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(performance.now()-iceTap>420)iceBoost=Math.max(0,iceBoost-dt*.34);if(icy&&!onIce){onIce=true;iceBoost=0;notify(PHONE?'Ты на коньках. Жми кнопку с коньком много раз, чтобы разогнаться':'Ты на коньках. Много раз жми Shift, чтобы разогнаться, R — трюк')}else if(!icy&&skates<.02){onIce=false;iceBoost=0}glideSound(icy&&c.jump===0?speed:0,.5+.5*Math.abs(Math.sin(c.stride)),dt);
  if(input){
   const want=Math.atan2(dir.x,dir.z),diff=angle(want-a),plant=grounded&&speed>2.6&&Math.abs(diff)>2.2;
   if(speed<1.2&&grounded)a=want;
   else if(!plant){const rate=(grounded?lerp(13,4.6,clamp((speed-2)/6,0,1))*(icy?.34:lerp(1,.3,deep)):1.8),d=clamp(diff,-rate*dt,rate*dt);a+=d}
   const target=plant?0:top*(1-.3*clamp((Math.abs(diff)-.6)/1.6,0,1));
-  const limit=(target>speed?(speed<4.3?19:8.5):(plant?30:13))*(icy?.28:lerp(1,.3,deep));
+  const limit=(target>speed?(speed<4.3?19:8.5):(plant?30:13))*(icy?.28+.75*iceBoost:lerp(1,.3,deep));
   const next=grounded?speed+clamp(target-speed,-limit*dt,limit*dt):damp(speed,target,1,dt);
   accel=(next-speed)/Math.max(dt,.001);speed=next;
  }else if(grounded){const next=Math.max(0,speed-(icy?1.1:lerp(9,2.6,deep)+speed*.9)*dt);accel=(next-speed)/Math.max(dt,.001);speed=next;}
@@ -579,7 +586,7 @@ function walk(dt,dir,running){
  const now=real>1?Math.atan2(vel.x,vel.z):null,turnRate=now!==null&&heading!==null?clamp(angle(now-heading)/Math.max(dt,.001),-9,9):0;heading=now;
  // Jump and landing: a damped spring bends the knees and dips the camera.
  if(c.vert!==0||c.jump>0){c.vert-=dt*14;fall=Math.max(0,-c.vert);c.jump+=c.vert*dt;
-  if(c.jump<=0){c.jump=0;c.vert=0;crouchV=Math.min(11,fall*1.7);burst(380,Math.min(.3,fall*.04),.16);vel.multiplyScalar(.72)}}
+  if(c.jump<=0){c.jump=0;c.vert=0;crouchV=Math.min(11,fall*1.7);if(skates>.4)burst(1500,Math.min(.1,fall*.016),.28,'bandpass');else burst(380,Math.min(.3,fall*.04),.16);vel.multiplyScalar(skates>.4?.96:.72)}}
  for(let i=0;i<4;i++){crouchV+=(-crouch*110-crouchV*13)*dt/4;crouch=clamp(crouch+crouchV*dt/4,-.05,.9);}dip=crouch*.3;
  lean=damp(lean,grounded?clamp(-turnRate*speed*.0062,-.2,.2):0,8,dt);
  pitchLean=damp(pitchLean,grounded?clamp(accel*.0075,-.11,.12):0,7,dt);
@@ -589,7 +596,7 @@ function walk(dt,dir,running){
  const lie=WORLD.float(swimmer,player.x,player.z,real,performance.now()/1000,dt);if(lie&&c.jump===0){mechAnim.swim=lie;swimNoise-=dt*(.35+real*.42);if(swimNoise<0){swimNoise=1;burst(1300,.05+real*.03,.32,'bandpass')}if(!swam&&lie.deep>.5){swam=true;burst(800,.32,.55,'bandpass');haptic('bump')}if(lie.deep>.5)return {moving:false,sprint:false}}else swam=false;
  const step=Math.floor((c.stride+dstride-Math.PI/2)/Math.PI);
  if(step!==stepIndex){stepIndex=step;const indoor=inHall(player.x,player.z);
-  if(dstride&&real>1&&skates>.4)burst(3100,.035+Math.min(.05,real*.005),.2,'bandpass');else if(dstride&&real>1)burst(indoor?900:560,(indoor?.11:.065)+Math.min(.07,real*.008),.085);}
+  if(dstride&&skates<=.4&&real>1)burst(indoor?900:560,(indoor?.11:.065)+Math.min(.07,real*.008),.085);}
  return {moving:real>.45,sprint:real>5.6};
 }
 const swimmer={};let swimNoise=0,swam=false;
@@ -877,7 +884,7 @@ const onAnyCarBut=(x,z)=>cars.some(o=>o!==car&&o.root.visible&&onCar(x,z,1.4,o))
 function raceIn(name,x,z,h){if(riding)rideStop('');if(driving)leave();const o=carNamed(name);if(!o)return null;Object.assign(o,{x,z,h,vx:0,vz:0,u:0,w:0,steer:0,gas:0,roll:0,pitch:0,slide:0,taken:null});for(const w of o.wheels)w.last=null;o.root.visible=true;place(o);car=o;setDriving(true);points=0;setDrift(false);c.jumpReset();vel.set(0,0,0);player.set(x,0,z);c.yaw=angle(h+Math.PI);orbit=0;snap=true;return o}
 function raceOut(x,z){if(driving)setDriving(false);car.vx=car.vz=car.u=car.w=0;const o=car;car=cars[0];if(CALLED.test(o.name)){c.onDrop?.(o.name);drop(o)}player.set(x,0,z);vel.set(0,0,0);snap=true}
 const raceSnap=()=>{snap=true;place(car);for(const w of car.wheels)w.last=null};
-return mechApi={get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
+return mechApi={get onIce(){return onIce&&!aboard()},get iceBoost(){return iceBoost},icePush,glideOff(){glideSound(0,0,.1)},get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
  view:nextView,get inside(){return indoors()},get firstPerson(){return !aboard()&&viewOf()===0},get gauge(){return gauge},get points(){return points},
  lens:()=>indoors()?66:55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1)+(mechRace?.fov||0),
  get driving(){return aboard()},get stamina(){return stamina},get crouch(){return crouch}};
