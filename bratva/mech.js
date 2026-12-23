@@ -828,7 +828,7 @@ function resume(){if(aboard()){mechDash?.(1);mark.visible=showDriver();engineSta
 // ---------- Switching heroes on the spot ----------
 const swap=id=>{if(!c.active())return;c.hero(id);haptic('pick');if(aboard())mark.visible=showDriver();};
 $('mechPrev').onclick=()=>{swap(c.heroId()-1);c.focus()};$('mechNext').onclick=()=>{swap(c.heroId()+1);c.focus()};
-addEventListener('keydown',e=>{const n=/^(Digit|Numpad)([1-7])$/.exec(e.code);if(n&&!e.repeat&&c.active()&&$('garage').hidden){e.preventDefault();swap(+n[2]-1)}});
+addEventListener('keydown',e=>{const n=/^(Digit|Numpad)([1-9])$/.exec(e.code);if(n&&!e.repeat&&c.active()&&$('garage').hidden){e.preventDefault();swap(+n[2]-1)}});
 function minimap(g,mapX,mapZ){
  for(const o of cars)if(o.root.visible&&!(driving&&o===car)){g.save();g.translate(mapX(o.x),mapZ(o.z));g.rotate(-o.h);g.fillStyle=o.spec.color;g.strokeStyle='#14181f';g.lineWidth=2;g.fillRect(-4,-8,8,16);g.strokeRect(-4,-8,8,16);g.restore();}
 }
