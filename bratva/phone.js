@@ -83,7 +83,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
   walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},look:{t:'Осмотр',r:222,b:112,d:58},...TALK},
-  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',r:62,b:172,d:84,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
+  car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',l:180,b:180,d:82,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
   duel:{stick:{l:84,b:84,d:144},super:{t:'Супер',r:122,b:124,d:86,tone:'gold'},...Object.fromEntries([['KeyJ','Рука','red'],['KeyK','Нога','red'],['KeyU','Апперкот','red'],['KeyI','Бросок',''],['KeyO','Подсечка',''],['KeyL','Блок','blue']]
