@@ -4525,7 +4525,7 @@ try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.k
 if(REG.me)NET.name=REG.me.n;meNames();
 // Google is the only way in, once per device. acc: {u number of the account, h print of the address, m may play the heroes of the bratva}.
 const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
-REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0}}catch{}
+REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string'&&a.p===NET_CONFIG.projectId)REG.acc={u:a.u,p:a.p,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
 // c: the player has written the nickname himself. Without it nobody gets into the game: everybody writes his own once.
 // a name written down before version 49 that only repeats the Google account: the game took it by itself
@@ -4564,8 +4564,8 @@ regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const 
 // the nickname lives in the account: with no answer from the database nobody is asked again, he is told to try once more
 const nickRead=async uid=>{try{return(await netApp.database().ref('names/'+uid).get()).val()||''}catch(e){if(/permission/i.test(e?.message||e?.code||''))return'';throw{code:'network'}}};
 async function regEnter(user){   // the account is known: from now on this device stays signed in
- REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickRead(user.uid),new Promise((_,r)=>setTimeout(r,9000,{code:'network'}))])]);
- await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:REG.me?.k,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
+ REG.acc={u:user.uid,p:NET_CONFIG.projectId,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickRead(user.uid),new Promise((_,r)=>setTimeout(r,9000,{code:'network'}))])]);
+ await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:0,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old){regKeep(REG.me);if(!named)nickTake(old).then(r=>{if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})})}
  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
  const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
 const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
@@ -5061,7 +5061,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=52;
+const UI_VERSION=53;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

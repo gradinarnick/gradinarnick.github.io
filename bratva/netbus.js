@@ -2,8 +2,8 @@
 // Players find each other through Firebase Realtime Database; the fast traffic goes phone to phone (WebRTC),
 // and falls back to the database where a direct connection is impossible.
 // Tables: rooms/{room}/p/{id} who is here, s/{id} last state, m/{to}/{…} letters, f/{to}/{from} fast letters (only the last one counts).
-const NET_CONFIG=window.NET_CONFIG||{apiKey:'AIzaSyBTsQs2SPUaNWsIkv4Bn7Zjs7QUi5e6UgM',authDomain:'bible-alias-99bcf.firebaseapp.com',projectId:'bible-alias-99bcf',
- databaseURL:'https://bible-alias-99bcf-default-rtdb.europe-west1.firebasedatabase.app',appId:'1:938579298977:web:aa968a19d47825c7f1fee0'};
+const NET_CONFIG=window.NET_CONFIG||{apiKey:'AIzaSyB0uUqyPnJM-cCELT-6eW8Ed59zCjOyf2E',authDomain:'bratva-zaokski.firebaseapp.com',projectId:'bratva-zaokski',
+ databaseURL:'https://bratva-zaokski-default-rtdb.europe-west1.firebasedatabase.app',appId:'1:543556609502:web:eb7b3c411edbd6b515a94f'};
 const NET_MAX=10;
 const netScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('Нет связи с сервером'));document.head.append(s)});
 let netApp=null;
