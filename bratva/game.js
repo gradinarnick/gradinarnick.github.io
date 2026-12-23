@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id), host=$('game'), T=THREE;
-let renderer;try{renderer=new T.WebGLRenderer({antialias:!(PHONE&&devicePixelRatio>1.9),powerPreference:'low-power'});}catch{renderer=new CampusCanvasRenderer(T);}
-renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
+let renderer;try{renderer=new T.WebGLRenderer({antialias:!LITE&&!(PHONE&&devicePixelRatio>1.9),powerPreference:PHONE?'low-power':'high-performance'});}catch{renderer=new CampusCanvasRenderer(T);}
+renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?1:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
 host.appendChild(renderer.domElement);renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Трёхмерная сцена кампуса');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(53,1,.1,230), sky=new T.Color('#a5cee5');
 scene.background=sky;scene.fog=new T.Fog(sky,121,246);scene.add(new T.HemisphereLight('#c4dcff','#b78a68',1.13));const sun=new T.DirectionalLight('#ffdeb4',2.73);sun.position.set(-36,60,41);scene.add(sun);
@@ -64,10 +64,10 @@ groundReady.then(()=>{if(renderer.texCache){renderer.texCache=new WeakMap();rend
 if(typeof mechTrees!=='undefined')mechTrees.push(...campus.trees); // [x,z,height,kind] for car and camera collision
 camera.far=520;camera.updateProjectionMatrix();
 if(renderer.shadowMap){
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=PHONE?T.PCFShadowMap:T.PCFSoftShadowMap;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=PHONE||LITE?T.PCFShadowMap:T.PCFSoftShadowMap;
  sun.castShadow=true;sun.position.set(-84,66,66);sun.target.position.set(0,0,-16);scene.add(sun.target);
  Object.assign(sun.shadow.camera,{left:-108,right:108,top:92,bottom:-92,near:1,far:300});
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(PHONE||LITE?1024:2048,PHONE||LITE?1024:2048);
  sun.shadow.normalBias=.06;sun.shadow.bias=-.00025;
  scene.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=o!==grassMesh&&o.material!==campus.noShadow&&!o.userData.noCast}});
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -4511,8 +4511,8 @@ if(REG.me)NET.name=REG.me.n;meNames();
 const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
 REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
-// c: the player has written the nickname himself. A name that only repeats the one in the Google account was never chosen: he is asked.
-const nickGuess=o=>{if(!regNeed||!o?.n||o.c||regMember())return false;const n=o.n.toLowerCase(),w=[o.f,...String(o.l||'').split(' ')].filter(Boolean);return!w.length&&!o.k||w.some(v=>v.toLowerCase()===n||nickLatin(v).toLowerCase()===n)||n==='игрок'||n==='player'};
+// c: the player has written the nickname himself. Without it nobody gets into the game: everybody writes his own once.
+const nickGuess=o=>regNeed&&!!o?.n&&!o.c;
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
 async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;REG.sup=Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:'';const a=Array.isArray(o.admin)&&o.admin.includes(REG.acc.h)?1:Array.isArray(o.mods)&&o.mods.includes(REG.acc.h)?2:0;if(a!==REG.acc.a){REG.acc.a=a;regAccKeep()}if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
@@ -4539,7 +4539,7 @@ let regBusy=false;
 regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const n=netTidy(regForm.n.value,14).replace(/\s+/g,' '),first=regBox.classList.contains('first'),set=!!REG.me?.k&&regNeed&&!first,done=()=>{document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
  if(set&&n===REG.me.n){done();return}const bad=nickBad(n);if(bad){regBad(bad);regForm.n.focus();return}
  let name=n;regBusy=true;regBad('');try{if(set&&!modIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
-  if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([set?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n;if(first&&name!==n){await nickAsk(n).catch(()=>{});notify('За тобой уже записан никнейм '+name+'. Просьба сменить его на '+n+' отправлена администратору')}}}finally{regBusy=false}
+  if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([modIs()?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n;if(first&&name!==n){await nickAsk(n).catch(()=>{});notify('За тобой уже записан никнейм '+name+'. Просьба сменить его на '+n+' отправлена администратору')}}}finally{regBusy=false}
  const kept=regKeep({...REG.me,n:name,h:name,k:regNeed?1:0,c:1,...(REG.acc?{g:1}:{})});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
  if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();done()};
@@ -4573,7 +4573,7 @@ addEventListener('keydown',e=>{if(!regIn()&&!regBox.contains(e.target)){e.stopIm
    members.json may give somebody a super of his own: "supers": {"print of the address": "name of the script"} */
 function regHeroes(){const own=!regMember();if(ME.cfg){ME.cfg.sup=supMine(ME.cfg.sup);movesByHero[ME_ID]=ME.cfg.sup}document.body.classList.toggle('ownhero',own);if(own&&selected!==ME_ID&&ME.cfg&&!duel&&!choosing){selected=ME_ID;dress(body,skins,ME_ID);mechCard()}}
 window.heroNeeded=()=>{if(heroOk(selected)&&(selected!==ME_ID||ME.cfg))return false;if(ME.cfg){selected=ME_ID;if(!choosing&&!duel){dress(body,skins,ME_ID);mechCard()}return false}notify('Сначала создай своего героя');meOpen();return true};
-readyFaces.then(()=>setTimeout(()=>{regHeroes();regList()},0));
+readyFaces.then(()=>setTimeout(()=>{regHeroes();regList();if(GPU_NONE&&!NET_CONFIG.test)notify('В браузере выключено аппаратное ускорение, поэтому игра идёт медленно. Включи его в настройках браузера, раздел «Система»')},0));
 function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:{n:REG.me.n,h:REG.me.h}})},250)}
 function regGot(p,v){const r=regClean(v);if(!r)return;r.f=r.l='';delete r.g;r.n=nickShow(r.n);r.h=nickShow(r.h);p.who=r;if(p.own)names[p.own]=r.h||p.name;netPanel()}
 if(!regIn())regOpen();else if(!REG.me||nickGuess(REG.me)){regBox.classList.add('first');regOpen()}
@@ -4588,7 +4588,7 @@ if(!PHONE){
  const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['На коньках: разгон','Shift много раз'],['На коньках: трюк','R'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="life">Рейтинг и деньги</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('gfx','Графика',[['auto','Сама'],['fast','Быстрая'],['full','Красивая']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
  <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}${slide('dash','Размер спидометра',.6,1.7,'меньше','больше')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
  const show=()=>{const real=duel?'duel':'walk';for(const i of box.querySelectorAll('input'))i.value=phoneCfg[i.name];for(const b of box.querySelectorAll('[data-in]'))b.hidden=b.dataset.in!==real||b.dataset.do==='netJoin'&&NET.on;
@@ -4600,7 +4600,7 @@ if(!PHONE){
  gear.onclick=()=>open(true);phoneLook=phoneCfg.look;
  box.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;uiTop();phoneSave()};
  box.onclick=async e=>{if(e.target===box){open(false);return}const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;show();return}
-  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
+  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='gfx'){if(phoneCfg.gfx!==b.dataset.v){phoneCfg.gfx=b.dataset.v;phoneSave();if(NET.on)netStop();location.reload()}return}if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
   const d=b.dataset.do;if(d==='full'){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await document.documentElement.requestFullscreen?.().catch(()=>{});show();return}
   open(false);if(d==='reg')regOpen();else if(d==='life')lifeOpen();else if(d==='garage')NET.garage();else if(d!=='close')$(d).click()};
  addEventListener('keydown',e=>{if(e.repeat||/INPUT/.test(e.target.tagName)&&e.target.type!=='range')return;if(!box.hidden){if(e.code==='KeyO'||e.code==='Escape'){e.preventDefault();open(false)}e.stopImmediatePropagation();return}if(e.code==='KeyO'&&can()){e.preventDefault();open(true)}},true);
@@ -5039,7 +5039,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=48;
+const UI_VERSION=49;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

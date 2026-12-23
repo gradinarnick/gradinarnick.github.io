@@ -122,7 +122,7 @@ const dyes=[[grassMesh.material,'grass'],...greens].map(([m,k])=>[m,k,m.color.cl
 
 /* ---- falling snow and leaves: points that live only in the shader ---- */
 let fall=null;
-if(GL){const n=PHONE?420:1100,p=new Float32Array(n*3);let q=11;for(let i=0;i<n*3;i++){q=q*16807%2147483647;p[i]=q/2147483647}
+if(GL){const n=PHONE||LITE?420:1100,p=new Float32Array(n*3);let q=11;for(let i=0;i<n*3;i++){q=q*16807%2147483647;p[i]=q/2147483647}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));
  fall=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},eye:{value:new T.Vector3()},px:{value:1},day:WORLD.day,leaf:{value:0}},
   vertexShader:`uniform float t,px,leaf;uniform vec3 eye;varying float vK;varying vec2 vR;void main(){vec3 B=vec3(34.,17.,34.),v=position*B;float s=.6+position.x*.8;

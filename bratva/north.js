@@ -4,7 +4,7 @@ function northBuild(env){
 const {T,scene,renderer,mat,tex,paving,unit,rand,geo,mats,campusTrees}=env;
 const asphalt=mats.gritty('#4b4b4a',5,['#2a2a2a55','#8a888444','#5e5d5a55']);
 const {prism,plane,disc,cyl,cone4,blob,barrel,spruceGeo,octa,bushGeo}=geo,{concrete,pave,rose,curb,glass,needles,trunk,vegetation,ao,bush,hosta,bushCore,boards,sheet,masonry,gritty,surfaced}=mats;
-const FAST=PHONE||!renderer.isWebGLRenderer,TAU=Math.PI*2;
+const FAST=PHONE||LITE||!renderer.isWebGLRenderer,TAU=Math.PI*2;
 const conv=(e,n)=>[.8829*(e-87)-.4695*(n+220.7),-.4695*(e-87)-.8829*(n+220.7)];
 const line=s=>s.split(' ').map(p=>p[0]==='@'?p.slice(1).split(',').map(Number):conv(...p.split(',').map(Number)));
 const inv=(x,z)=>[.8829*x-.4695*z+87,-.4695*x-.8829*z-220.7],REALRY=.4887;  // REALRY: turn of an object that runs east-west

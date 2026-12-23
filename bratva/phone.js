@@ -5,7 +5,7 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 const phoneStick={x:0,y:0,on:false,wheel:0};   // wheel: analogue steering, -1 left .. 1 right
 let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
 const phoneView={w:innerWidth,h:innerHeight,turned:false};
-const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'cool',dock:0,dash:1,top:.9,topAlpha:.75,clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'cool',gfx:'auto',dock:0,dash:1,top:.9,topAlpha:.75,clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
 const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify({...phoneCfg,...window.NET?.solo}))}catch{}};   // the season of a room is not the season of his own game
 // Short vibration for things that matter: never for steps, driving or holding a button. 0 off, 1 light, 2 strong.
 const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],crash:[45],hit:[14],hurt:[30],heavy:[22,30,38],good:[12,50,12,50,24],call:[40,60,40]},ORDER=['tap','pick','hit','door','bump','hurt','good','heavy','crash','call'];let until=0,rank=0;
@@ -13,7 +13,11 @@ const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],cras
 let phoneFit=()=>{};
 // How much work the phone does. 'cool': 30-40 pictures a second, a little softer and nearer; 'smooth': up to 60.
 // Without a limit a 120 Hz screen makes the game draw 120 pictures a second, and the phone gets hot.
-const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',phoneFar=()=>phoneCool()?170:235;
+// Computers with graphics built into the processor get a lighter picture: fewer dots, simpler shadows, no reflections.
+const GPU=PHONE?'':(()=>{try{const g=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'}),e=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));g.getExtension('WEBGL_lose_context')?.loseContext();return n}catch{return''}})();
+const GPU_NONE=/SwiftShader|Basic Render|llvmpipe|Software/i.test(GPU),gfxAsk=new URLSearchParams(location.search).get('gfx')||phoneCfg.gfx;
+const LITE=!PHONE&&(gfxAsk==='fast'||gfxAsk!=='full'&&(GPU_NONE||/Intel(?!.*Arc)|Radeon\(TM\) (Vega \d+ )?Graphics|Radeon Vega|Mali|Adreno|GeForce (MX|GT |9\d\dM|8\d\dM)/i.test(GPU)));if(LITE)document.body.classList.add('lite');
+const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',phoneFar=()=>phoneCool()||LITE?170:235;
 let phoneDrawn=0;const phoneTick=now=>{if(now-phoneDrawn<(phoneCool()?23:12.5))return false;phoneDrawn=now;return true};
 if(PHONE){
  // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
@@ -43,14 +47,14 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // Resolution follows the real frame rate, on computers too.
  let pace=()=>{};
  if(renderer.isWebGLRenderer){
-  const best=()=>Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:1.55);let top=best();const low=Math.min(top,PHONE?.75:.8);
+  const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),best=()=>Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?Math.min(1,dots(1.05e6)):1.55);let top=best();const floor=()=>Math.min(top,PHONE?.75:Math.max(.45,Math.min(.8,dots(LITE?4.2e5:7e5))));
   let ratio=top,last=0,sum=0,count=0,good=0,cap=top;
   pace=now=>{
-   const ms=now-last;last=now;if(ms<=0||ms>250||document.hidden||phonePaused){sum=count=0;return}
-   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.9:1.55);if(Math.abs(ratio-fine)>.01){ratio=fine;renderer.setPixelRatio(ratio);resize()}sum=count=0;top=0;return}
-   sum+=ms;if(++count<45)return;
-   const mean=sum/count,cool=phoneCool();sum=count=0;const now2=best();if(now2!==top){top=cap=now2;ratio=top;good=0;renderer.setPixelRatio(ratio);resize();return}
-   if(mean>(cool?42:29)&&ratio>low){cap=ratio;ratio=Math.max(low,ratio*(mean>45?.72:.86));good=0}
+   const ms=Math.min(now-last,400),gap=now-last>1200;last=now;if(ms<=0||gap||document.hidden||phonePaused){sum=count=0;return}
+   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.9:LITE?1:1.55);if(Math.abs(ratio-fine)>.01){ratio=fine;renderer.setPixelRatio(ratio);resize()}sum=count=0;top=0;return}
+   sum+=ms;if(++count<45&&(sum<1600||count<8))return;
+   const mean=sum/count,cool=phoneCool(),low=floor();sum=count=0;const now2=best();if(Math.abs(now2-top)>.01){top=cap=now2;ratio=top;good=0;renderer.setPixelRatio(ratio);resize();return}
+   if(mean>(cool?42:LITE?25:29)&&ratio>low){cap=ratio;ratio=Math.max(low,ratio*(mean>45?.72:.86));good=0}
    else if(mean<(cool?36:19)&&ratio<top){if(++good<8)return;good=0;const next=Math.min(top,ratio*1.12);if(next>=cap)return;ratio=next}
    else return;
    renderer.setPixelRatio(ratio);resize();
