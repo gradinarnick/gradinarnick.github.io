@@ -428,7 +428,8 @@ const railway=(()=>{
   if(i===0||i===N-1){const k=i?-1:1,w=new T.Mesh(new T.BoxGeometry(2.5,.95,.06),glassT);w.position.set(0,2.95,k*9.93);g.add(w);for(const s of [-1,1]){const q=new T.Mesh(new T.CircleGeometry(.17,14),head);q.position.set(s*1,1.6,k*9.95);if(k<0)q.rotation.y=Math.PI;g.add(q);}}
   if(i%2){const p=new T.Mesh(new T.BoxGeometry(1.5,.05,.05),glassT);p.position.set(0,6.2,0);g.add(p);for(const s of [-1,1]){const q=new T.Mesh(new T.BoxGeometry(.05,2.5,.05),glassT);q.position.set(s*.4,5.1,0);q.rotation.x=.35*s;g.add(q);}}
   g.traverse(o=>o.userData.noCast=true);g.visible=false;scene.add(g);cars.push(g);}
- const PERIOD=96,V=24,pos=[];let live=false,shut=0;
+ // A train every ten minutes: in turn the passenger one, which passes without a stop, and the goods train.
+ const PERIOD=1200,V=24,pos=[];let live=false,shut=0;
  const state=now=>{const n=Math.floor(now/PERIOD),q=(now%PERIOD)*V-10,t=tracks[0];return{t,q:n%2?t.L-q:q,dir:n%2?-1:1,on:q>-20&&q<t.L+N*LEN+20,run:q};};
  const crossQ=tracks.map(t=>{let b=1e9,q=0;for(let s=0;s<t.L;s+=4){const [x,z]=at(t,s),e=Math.hypot(x-O[0],z-O[1]);if(e<b){b=e;q=s;}}return q;});
  function step(t,x,z,far){const now=Date.now()/1000,S=state(now);if(api.race)S.on=false;pos.length=0;live=S.on;
@@ -445,8 +446,9 @@ const railway=(()=>{
  const loco=()=>{const r='#8f2b26',g='#d7d3c8',k='#1b2126',o=[...bogie(-5),...bogie(5),[2.9,.5,16.4,0,1.15,0,'#3a3e42'],[2.8,2.1,15.6,0,2.45,0,r],[2.84,.32,15.64,0,2.1,0,g],[2.6,.3,15,0,3.62,0,'#5b6064'],[2.5,.9,.1,0,2.95,7.83,k],[2.5,.9,.1,0,2.95,-7.83,k],[2.9,.7,.3,0,1.25,8.1,g],[2.9,.7,.3,0,1.25,-8.1,g]];for(const s of [-1,1]){o.push([.06,.7,1.3,s*1.42,2.95,6.4,k],[.06,.7,1.3,s*1.42,2.95,-6.4,k]);for(let z=-4.2;z<=4.3;z+=1.4)o.push([.06,.62,.9,s*1.42,2.95,z,'#4b2320']);for(const z of [8.0,-8.0])o.push([.34,.34,.3,s*.95,1.75,z,'#fff6d8']);}for(const z of [-3,0,3])o.push([1.5,.35,1.6,0,3.85,z,'#474c50']);return o;};
  const goodsM=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.12}),wagons=(()=>{const G={loco:paint(loco()),coal:paint(coal()),flat:paint(flatW())};return TYPES.map(k=>{const m=new T.Mesh(G[k],goodsM);m.castShadow=!PHONE;m.receiveShadow=true;m.visible=false;m.rotation.order='YXZ';scene.add(m);return m;});})();
  const offs=[];{let q=0;for(const k of TYPES){offs.push(q+LENG[k]/2);q+=LENG[k]+GAP;}offs.total=q;}
- const Fv=15,Fin=.55,Fout=.42,STAND=150,flatAt=offs[TYPES.indexOf('flat')],cq=crossQ[1],stop=cq+flatAt,brakeT=Fv/Fin,brakeS=Fv*Fv/2/Fin,arriveT=(stop-brakeS)/Fv+brakeT,goT=Fv/Fout,goS=Fv*Fv/2/Fout,CYCLE=Math.ceil(arriveT+STAND+goT+Math.max(0,tracks[1].L+offs.total-stop-goS)/Fv)+8;
- const headQ=now=>{let t=now%CYCLE;if(t<arriveT){const left=arriveT-t;return left>brakeT?stop-brakeS-(left-brakeT)*Fv:stop-Fin*left*left/2;}t-=arriveT;if(t<STAND)return stop;t-=STAND;return t<goT?stop+Fout*t*t/2:stop+goS+(t-goT)*Fv;};
+ const Fv=15,Fin=.55,Fout=.42,STAND=60,flatAt=offs[TYPES.indexOf('flat')],cq=crossQ[1],stop=cq+flatAt,brakeT=Fv/Fin,brakeS=Fv*Fv/2/Fin,arriveT=(stop-brakeS)/Fv+brakeT,goT=Fv/Fout,goS=Fv*Fv/2/Fout,CYCLE=Math.ceil(arriveT+STAND+goT+Math.max(0,tracks[1].L+offs.total-stop-goS)/Fv)+8;
+ if(CYCLE>PERIOD)console.warn('goods train too long');
+ const headQ=now=>{let t=(now+PERIOD/2)%PERIOD;if(t<arriveT){const left=arriveT-t;return left>brakeT?stop-brakeS-(left-brakeT)*Fv:stop-Fin*left*left/2;}t-=arriveT;if(t<STAND)return stop;t-=STAND;return t<goT?stop+Fout*t*t/2:stop+goS+(t-goT)*Fv;};
  function freight(now,x,z,far){api.carry=null;api.flat=null;if(api.race){for(const w of wagons)w.visible=false;return false;}const H=headQ(now),t=tracks[1];
   wagons.forEach((w,i)=>{const q=H-offs[i],k=TYPES[i],h=LENG[k]*.36;if(q<h||q>t.L-h){w.visible=false;w.userData.at=null;return;}const A=at(t,q+h),B=at(t,q-h),cx=(A[0]+B[0])/2,cz=(A[1]+B[1])/2,r=Math.atan2(A[0]-B[0],A[1]-B[1]),ya=railH(A[0],A[1]),yb=railH(B[0],B[1]),y=.2+(ya+yb)/2;w.position.set(cx,y,cz);w.rotation.set(-Math.atan2(ya-yb,h*2),r,0);w.visible=Math.hypot(cx-x,cz-z)<far+15;
    if(k==='flat'){const was=w.userData.at;api.flat={x:cx,z:cz,c:Math.cos(r),s:Math.sin(r),y};if(was)api.carry=[cx-was[0],cz-was[1]];w.userData.at=[cx,cz];}else pos.push([cx,cz,Math.cos(r),Math.sin(r),LENG[k]/2]);});

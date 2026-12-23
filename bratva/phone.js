@@ -51,23 +51,26 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  if(renderer.isWebGLRenderer){
   // Sixty pictures a second is the rule. When they are late, the picture first gets fewer dots, then the haze comes nearer;
   // when there is time to spare, everything comes back. 'level' 0 is the best picture, 1 the quickest.
-  const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),best=()=>Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?Math.min(1,dots(1.05e6)):1.55),floor=()=>Math.min(best(),PHONE?.62:clamp(dots(LITE?3.2e5:5e5),.38,.8));
-  let level=CHEAP?.35:0,last=0,sum=0,count=0,good=0,ceil=0,tries=0,before=0,rest=0,shown=0;
-  const apply=()=>{const t=best(),f=floor(),r=t+(f-t)*Math.min(1,level*1.45);viewNear=clamp((level-.3)/.7,0,1);if(Math.abs(r-shown)>.012){shown=r;renderer.setPixelRatio(r);resize()}};
+  const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fine=gfxAsk==='full',
+   // never below this: a picture that is soft like soap is worse than a few pictures less
+   best=()=>Math.min(devicePixelRatio,PHONE?fine?2.2:phoneCool()?1.6:1.8:LITE?Math.min(1,dots(1.3e6)):1.55),floor=()=>Math.min(best(),PHONE?fine?1.8:gfxAsk==='fast'?1.05:1.35:clamp(dots(LITE?5.2e5:7e5),.45,.9));
+  // soft 0..1: fewer dots; near 0..1: the haze comes nearer. Whatever does not make it quicker is given back at once.
+  let soft=0,near=0,last=0,sum=0,count=0,good=0,rest=0,shown=0,trial=null,held={soft:0,near:0};
+  const apply=()=>{const t=best(),r=t+(floor()-t)*soft;viewNear=near*(PHONE?.6:1);if(Math.abs(r-shown)>.012){shown=r;renderer.setPixelRatio(r);resize()}};
   pace=now=>{
    const ms=Math.min(now-last,400),gap=now-last>1200;last=now;if(ms<=0||gap||document.hidden||phonePaused){sum=count=0;return}
-   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.6:LITE?1:1.55);if(Math.abs(shown-fine)>.01){shown=fine;renderer.setPixelRatio(fine);resize()}sum=count=0;return}
+   if(document.body.classList.contains('choosing')){const r=Math.min(devicePixelRatio,PHONE?2:LITE?1:1.55);if(Math.abs(shown-r)>.01){shown=r;renderer.setPixelRatio(r);resize()}sum=count=0;trial=null;return}
    sum+=ms;if(++count<40&&(sum<900||count<6))return;
-   const mean=sum/count,want=phoneCool()?36:18.2;sum=count=0;
+   const mean=sum/count,want=phoneCool()?36:18.4;sum=count=0;
+   if(trial){   // did the last step help?
+    const t=trial;trial=null;if(mean>t.mean*.95&&mean>want){if(t.k==='soft')soft=t.was;else near=t.was;held[t.k]=now+60000;apply();return}}
    if(now<rest){apply();return}
-   if(mean>want){good=0;
-    // a screen or a browser that never gives sixty: poorer pictures do not help, so they are not made
-    if(tries&&mean>before*.965){if(++tries>4){level=Math.max(CHEAP?.35:0,level-.45);tries=0;rest=now+45000;apply();return}}else tries=1;before=mean;
-    if(level<1){ceil=level;level=Math.min(1,level+(mean>want*1.7?.34:mean>want*1.25?.2:.1))}}
-   else{tries=0;if(level>0&&++good>=(ceil&&level-.06<=ceil?22:7)){good=0;level=Math.max(0,level-.06)}}
+   if(mean>want){good=0;const big=mean>want*1.5?.5:.25,k=soft<1&&now>held.soft?'soft':near<1&&now>held.near?'near':'';
+    if(k){trial={k,mean,was:k==='soft'?soft:near};if(k==='soft')soft=Math.min(1,soft+big);else near=Math.min(1,near+big)}else rest=now+15000}
+   else if((soft||near)&&++good>=9){good=0;if(near)near=Math.max(0,near-.25);else soft=Math.max(0,soft-.2)}
    apply();
   };
-  window.__pace=()=>[+level.toFixed(2),+shown.toFixed(2),Math.round(phoneFar())];
+  window.__pace=()=>[+soft.toFixed(2),+near.toFixed(2),+shown.toFixed(2),Math.round(phoneFar())];
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('phoneLost').hidden=false});
  }
  phoneFrame=pace;
@@ -195,7 +198,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
  panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="life">Рейтинг и деньги</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['smooth','60 кадров'],['cool','Не греть, 30 кадров']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('gfx','Графика',[['auto','Сама'],['fast','Быстрая'],['full','Красивая']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['smooth','60 кадров'],['cool','Не греть, 30 кадров']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
  <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,.05,'тише','громче')}${slide('dash','Размер спидометра',.6,1.7,.05,'меньше','больше')}<div class="quick"><button data-do="garage" data-in="walk car">Вызвать другую машину</button><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
  <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${slide('top','Размер верхних кнопок',.6,1.5,.05,'меньше','больше')}${slide('topAlpha','Видимость верхних кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
  const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);
@@ -223,7 +226,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
   back:()=>{delete phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')];picked=null;place();bar()},
   done:()=>{edit=false;picked=null;strip.hidden=true;layer.classList.remove('edit');mode=real;place();open(true)}};
- const pick={season:v=>{phoneCfg.season=v;WORLD.touch()},clock:v=>{phoneCfg.clock=v;WORLD.touch()},power:v=>{phoneCfg.power=v},engine:v=>mechApi.setEngine(!!+v),music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
+ const pick={gfx:v=>{if(phoneCfg.gfx===v)return;phoneCfg.gfx=v;phoneSave();if(window.NET?.on)NET.bus?.close();location.reload()},season:v=>{phoneCfg.season=v;WORLD.touch()},clock:v=>{phoneCfg.clock=v;WORLD.touch()},power:v=>{phoneCfg.power=v},engine:v=>mechApi.setEngine(!!+v),music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
   wheel:async v=>{phoneCfg.wheel=v;phoneStick.wheel=0;if(v==='tilt'&&!await tiltOn()){phoneCfg.wheel='keys';alertNote('Этот телефон не отдаёт наклон. Поставил кнопки')}place()},
   view:v=>{phoneCfg.view=v;try{if(v==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit()}};
  const alertNote=t=>{const n=$('note');n.textContent=t;n.hidden=false};

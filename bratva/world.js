@@ -42,7 +42,8 @@ if(uWorld.x+uWorld.y>.004){
  float lie=.93;
  #endif
  #ifdef FROST
- float cling=max(.3*step(.35,fract(sin(dot(floor(wp*9.),vec3(12.9898,78.233,37.719)))*43758.5453)),(.5+.4*fract(sin(dot(floor(wp*5.),vec3(26.98,18.233,57.19)))*43758.5453))*smoothstep(.12,.6,up));
+ // hoarfrost sits on the light tips of the leaves, more of it where the bush looks up
+ float tip=smoothstep(.035,.13,dot(diffuseColor.rgb,vec3(.3,.6,.1))),cling=clamp(.16+.34*tip+(.35+.45*tip)*smoothstep(.0,.6,up),0.,.95);
  #else
  float cling=smoothstep(.42,.74,up);
  #endif
