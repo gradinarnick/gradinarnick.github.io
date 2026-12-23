@@ -4,7 +4,7 @@
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
  cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17}},   // the bicycle leans on the front fence
- bounds:[-1900,1000,-1500,1200],                         // xmin,xmax,zmin,zmax
+ bounds:[-2620,1000,-2950,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
  indoor:{x:4,z:6},                               // half sizes of the walkable hall around 0,0
@@ -352,7 +352,7 @@ function makeCar(name){
  park_(o);return o;
 }
 // Height of a car: the rise at the level crossing, flights over it, the empty wagon.
-const GRAV=8.6,liftAt=(x,z)=>c.north.railway.lift(x,z),slopeAt=o=>{const a=(o.spec.wheelbase||2.8)/2,s=Math.sin(o.h)*a,k=Math.cos(o.h)*a,f=liftAt(o.x+s,o.z+k),b=liftAt(o.x-s,o.z-k);return f||b?-Math.atan2(clamp(f-b,-.9,.9),a*2):0};
+const GRAV=8.6,liftAt=(x,z)=>c.north.railway.lift(x,z)||(z<-680||x<-1700?c.north.away(x,z):0),slopeAt=o=>{const a=(o.spec.wheelbase||2.8)/2,s=Math.sin(o.h)*a,k=Math.cos(o.h)*a,f=liftAt(o.x+s,o.z+k),b=liftAt(o.x-s,o.z-k);return f||b?-Math.atan2(clamp(f-b,-.9,.9),a*2):0};
 function heave(o,dt){   // -> 0 on the ground, 1 in the air, 2 has just come down
  const g=liftAt(o.x,o.z),was=o.g??g;o.g=g;o.y??=g;if(dt<=0)return 0;
  if(!o.air){const free=o.y+(o.vy||0)*dt-.5*GRAV*dt*dt;if(g<free-.012&&(o.vy||0)>.9){o.air={t:0,x:o.x,z:o.z,top:0,over:false};o.vy-=GRAV*dt;o.y=free;return 1}
@@ -893,7 +893,7 @@ function call(kind,hex){
  haptic('door');burst(300,.25,.14);return true;
 }
 const dropNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o&&o.owner===from)drop(o)},dropOf=from=>{for(const o of cars.filter(q=>q.owner===from))drop(o)};
-function parked(v,from){const o=Array.isArray(v)&&carNamed(v[0],from);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-2500,2500),z:clamp(v[2],-2500,2500),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
+function parked(v,from){const o=Array.isArray(v)&&carNamed(v[0],from);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-3200,3200),z:clamp(v[2],-3200,3200),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
 function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is driving
  const o=carNamed(name,id);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}

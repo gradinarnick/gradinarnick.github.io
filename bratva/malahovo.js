@@ -1,0 +1,70 @@
+// The road to Malakhovo: Malakhovskoe and Velegozhskoe highways, the way round by the bridge over the railway, the shops with the car park.
+// Geometry: © OpenStreetMap contributors (ODbL); the shops after the satellite picture and the panorama. Points are metres east/north, as in town.js.
+const MAL={W:27,ways:[
+ [7.4,'Малаховское шоссе',[[109,846],[192,963],[254,1027],[412,1108],[434,1120],[447,1150],[474,1181]]],
+ [7.6,'Велегожское шоссе',[[-1828,1433],[-1655,1540],[-1430,1680],[-1226,1807],[-1098,1887],[-1056,1910],[-1016,1926],[-949,1938],[-871,1935],[-818,1920],[-767,1899],[-703,1867],[-530,1778],[-340,1692],[-242,1647],[-180,1619],[-133,1593],[-94,1566],[-55,1530],[-21,1496],[115,1340],[169,1287],[212,1254],[262,1221],[319,1193],[358,1180],[402,1173],[474,1181],[513,1195],[569,1226],[625,1284],[672,1348],[708,1380],[966,1567],[1205,1716],[1277,1767],[1344,1820],[1423,1883],[1453,1906]]],
+ [7.6,'Магистральная улица',[[1484,1463],[1476,1594],[1458,1839],[1453,1906],[1447,1967],[1439,2063],[1434,2130],[1428,2209],[1420,2316]]],
+ [7,'улица Поленова',[[-1185,618],[-1234,707],[-1354,924],[-1435,1068],[-1494,1176],[-1539,1260],[-1563,1304],[-1587,1342],[-1617,1364],[-1663,1372],[-1782,1384],[-1823,1390],[-1838,1408],[-1828,1433]]],
+ [6.4,'Весенняя улица',[[1453,1906],[1508,1907],[1570,1914],[1636,1945]]],
+ [6,'',[[1434,2070],[1401,2060],[1352,2042],[1296,2016]]],[5.4,'',[[1296,2016],[1288,1990],[1300,1955],[1330,1938],[1366,1940],[1372,1962]]]],
+ zone:[1278,1648,1800,2308],lot:[[1352,2036],[1364,1968],[1383,1966],[1372,2030]]};
+{const c=[-1546,1607.6],l=Math.hypot(225,140),u=[225/l,140/l];MAL.bridge={c,u,H:6.6,half:172};
+MAL.on=(e,n)=>{const x=e-c[0],y=n-c[1];return [x*u[0]+y*u[1],x*u[1]-y*u[0]]};
+MAL.rise=d=>{const t=Math.max(0,Math.min(1,(172-Math.abs(d))/142));return 6.6*t*t*(3-2*t)};
+const segs=[];for(const [w,,p] of MAL.ways)for(let i=0;i<p.length-1;i++)segs.push([...p[i],...p[i+1],w]);
+MAL.close=(e,n)=>{let q=1e9,o=null;for(const [a,b,c,d,w] of segs){if(e<Math.min(a,c)-60||e>Math.max(a,c)+60||n<Math.min(b,d)-60||n>Math.max(b,d)+60)continue;const x=c-a,y=d-b,t=Math.max(0,Math.min(1,((e-a)*x+(n-b)*y)/(x*x+y*y))),r=Math.hypot(e-a-x*t,n-b-y*t);if(r<q){q=r;o=[r,a+x*t,b+y*t]}}return o};
+const Z=MAL.zone;MAL.free=(e,n,m=0)=>{if(n<560)return false;if(e>Z[0]+m&&e<Z[1]-m&&n>Z[2]+m&&n<Z[3]-m)return true;if(n>2306||e<-1866)return false;const o=MAL.close(e,n);if(!o||o[0]>MAL.W-m)return false;const [d,s]=MAL.on(e,n);return !(Math.abs(d)<150&&Math.abs(s)>4.5-m&&Math.abs(s)<60)}}
+MAL.build=env=>{
+const {T,put,solid,board,own,frame,plain,asphalt,ribbon,conv,woods,fir,near,geo,mats,shoulder,gravel,rand,FAST}=env,{unit,plane,cyl,blob,prism}=geo,{concrete,glass,curb}=mats,C=s=>new T.Color(s);
+const at=(p,o)=>p.map((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y)||1;return [q[0]-y/l*o,q[1]+x/l*o]}),up=(e,n)=>{const [d,s]=MAL.on(e,n);return Math.abs(d)<172&&Math.abs(s)<14};
+const paint=mats.mat('#d9d6cb'),dashAt=(x,z,ry,L)=>put(unit,paint,x,.062,z,.14,.012,L,ry);
+// flat parts of the roads; the part on the embankment is built apart
+for(const [w,name,p] of MAL.ways){const fine=[];for(let i=0;i<p.length-1;i++){const [a,b]=p[i],[c,d]=p[i+1],k=Math.max(1,Math.round(Math.hypot(c-a,d-b)/18));for(let j=0;j<k;j++)fine.push([a+(c-a)*j/k,b+(d-b)*j/k])}fine.push(p.at(-1));
+ const parts=[[]];for(const q of fine){if(up(...q))parts.at(-1).length&&parts.push([]);else parts.at(-1).push(q)}
+ for(const r of parts)if(r.length>1){const g=r.map(q=>conv(...q));ribbon(g,w,asphalt,.047);ribbon(g,w+2.8,shoulder,.022);if(!name)continue;for(const s of [-1,1])ribbon(at(r,s*(w/2-.35)).map(q=>conv(...q)),.14,paint,.056);
+  for(let i=0;i<g.length-1;i++){const [a,b]=g[i],[c,d]=g[i+1],L=Math.hypot(c-a,d-b),ry=Math.atan2(c-a,d-b);for(let s=3;s<L;s+=9)dashAt(a+(c-a)*s/L,b+(d-b)*s/L,ry,3)}}}
+/* ---- the bridge over the railway ---- */
+{const {c,u}=MAL.bridge,P=(d,s)=>conv(c[0]+u[0]*d+u[1]*s,c[1]+u[1]*d-u[0]*s),strip=(m,s0,s1,h0,h1,from,to,cast)=>{for(let k=from;k<to-.1;k+=(to-from)/Math.max(1,Math.round((to-from)/60))){const end=k+(to-from)/Math.max(1,Math.round((to-from)/60)),pos=[],idx=[],uv=[];for(let i=0;i<=6;i++){const d=k+(end-k)*i/6,h=MAL.rise(d);for(const [s,f] of [[s0,h0],[s1,h1]]){const q=typeof s==='function'?s(h):s,[x,z]=P(d,q);pos.push(x,f(h),z);uv.push(x/3,z/3)}if(i<6){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const [x,z]=P((k+end)/2,0);own(g,m,x,z,0,cast)}};
+ const top=asphalt.clone();top.onBeforeCompile=asphalt.onBeforeCompile;top.customProgramCacheKey=asphalt.customProgramCacheKey;top.side=T.DoubleSide;const grass=mats.mat('#6f8a4a',{side:T.DoubleSide}),grey=mats.mat('#a9aaa6',{side:T.DoubleSide}),line=mats.mat('#d9d6cb',{side:T.DoubleSide});
+ strip(top,-4.9,4.9,h=>h+.05,h=>h+.05,-174,174,true);for(const s of [-3.5,3.5])strip(line,s-.07,s+.07,h=>h+.064,h=>h+.064,-174,174);for(let d=-168;d<170;d+=9)strip(line,-.07,.07,h=>h+.064,h=>h+.064,d,d+3);
+ for(const s of [-1,1]){strip(grass,s*4.9,h=>s*(4.9+h*1.5),h=>h+.04,()=>.01,-174,-20);strip(grass,s*4.9,h=>s*(4.9+h*1.5),h=>h+.04,()=>.01,20,174);strip(grey,s*4.95,s*4.95,h=>h+.12,h=>h-1.05,-20,20,true)}
+ strip(grey,-4.95,4.95,h=>h-1.05,h=>h-1.05,-20,20);const ry=Math.atan2(P(1,0)[0]-P(0,0)[0],P(1,0)[1]-P(0,0)[1]);
+ for(const d of [-20,20]){const [x,z]=P(d,0);put(unit,concrete,x,2.7,z,12,5.4,.7,ry)}for(const d of [-8.5,8.5])for(const s of [-3.4,0,3.4]){const [x,z]=P(d,s);put(cyl,concrete,x,2.7,z,.8,5.4,.8)}for(const d of [-8.5,8.5]){const [x,z]=P(d,0);put(unit,concrete,x,5.35,z,9.8,.5,1,ry)}
+ for(const s of [-4.75,4.75])for(let d=-150;d<150;d+=3){const h=MAL.rise(d),h2=MAL.rise(d+3),[x,z]=P(d,s),[a,b]=P(d+3,s),deck=Math.abs(d)<21;put(unit,plain,x,h+.5,z,.1,deck?1.15:.85,.1,ry,0,0,C(deck?'#4a6f8f':'#c9cdd0'));for(const y of deck?[.45,.75,1.05]:[.68])put(unit,plain,(x+a)/2,(h+h2)/2+y,(z+b)/2,deck?.05:.06,deck?.05:.3,Math.hypot(a-x,b-z)+.02,ry,-Math.atan2(h2-h,3),0,C(deck?'#4a6f8f':'#d5d9db'))}
+ // the tracks below
+ const r1=[[-1621,1855],[-1582,1720],[-1561,1647],[-1508,1505],[-1447,1360]].map(q=>conv(...q)),r2=[[-1615,1857],[-1575,1722],[-1554,1650],[-1502,1508],[-1441,1363]].map(q=>conv(...q)),steel=mats.mat('#8a8d90',{metalness:.6,roughness:.4}),bal=gravel;
+ for(const r of [r1,r2]){ribbon(r,4.4,bal,.05);for(let i=0;i<r.length-1;i++){const [a,b]=r[i],[c,d]=r[i+1],L=Math.hypot(c-a,d-b),q=Math.atan2(c-a,d-b);for(const s of [-.76,.76])put(unit,steel,(a+c)/2+Math.cos(q)*s,.26,(b+d)/2-Math.sin(q)*s,.08,.16,L,q);for(let s=.4;s<L;s+=FAST?1.3:.75)put(unit,concrete,a+(c-a)*s/L,.13,b+(d-b)*s/L,2.6,.16,.26,q)}}}
+/* ---- shops ---- */
+const box=(pts,h,col,roof='#83888c')=>{const p=pts.map(q=>conv(...q)),[A,B,D]=[p[0],p[1],p[3]],w=Math.hypot(B[0]-A[0],B[1]-A[1]),d=Math.hypot(D[0]-A[0],D[1]-A[1]),x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2,ry=Math.atan2(-(B[1]-A[1]),B[0]-A[0]);put(unit,plain,x,h/2,z,w,h,d,ry,0,0,C(col));put(unit,plain,x,h+.05,z,w-.6,.12,d-.6,ry,0,0,C(roof));solid(x,z,w,d,ry,h);return {x,z,w,d,ry,h}};
+const face=(b,pts,side)=>{const A=conv(...pts[0]),E=conv(...pts[3]),k=Math.sign((E[0]-A[0])*Math.sin(b.ry)+(E[1]-A[1])*Math.cos(b.ry)),ry=b.ry+[k>0?Math.PI:0,Math.PI/2,k>0?0:Math.PI,-Math.PI/2][side],half=side%2?b.w/2:b.d/2,L=side%2?b.d:b.w,nx=Math.sin(ry),nz=Math.cos(ry),x=b.x+nx*half,z=b.z+nz*half;return {f:frame(x,z,ry),L,ry,x,z,nx,nz}};
+const mall=(pts,side,h,names,main,second)=>{const body=box(pts,h,'#dfe1e0');front(body,pts,side,h,names,main);if(second)front(body,pts,(side+2)%4,h,second,false)};
+function front(body,pts,side,h,names,main){const {f,L,ry,x,z,nx,nz}=face(body,pts,side),fas=main?1.9:1.25,g=h-fas;
+ f(unit,plain,0,h-fas/2+.12,.18,L+.3,fas+.25,.4,C('#6a3b26'));for(let i=0;i<L/1.1;i++)f(unit,plain,-L/2+.55+i*1.1,h-fas/2+.12,.385,.03,fas+.22,.02,C('#4f2b1b'));
+ const n=Math.round(L/3.4);for(let i=0;i<n;i++){const u=-L/2+(i+.5)*L/n;f(unit,glass,u,g/2,.08,L/n-.16,g-.3,.1);f(unit,plain,u-L/n/2,g/2,.14,.12,g,.12,C('#3b3f43'));f(unit,plain,u,g*.72,.15,L/n,.08,.08,C('#3b3f43'))}f(unit,plain,0,.12,.2,L,.24,.24,C('#6d7175'));f(unit,concrete,0,.06,1.7,L+1,.1,3);
+ names.forEach((t,i)=>{const k=names.length,u=-L/2+(i+.5)*L/k,big=main&&i===0,w=big?13:Math.min(L/k*.78,t.length*.62+.6),q=frame(x,z,ry);const wx=x+Math.cos(ry)*u+nx*.44,wz=z-Math.sin(ry)*u+nz*.44;board(t,wx,h-fas/2+.12,wz,ry,w,big?1.35:.72,null,'#ffffff')});
+ for(const u of [-L*.2,L*.24]){f(unit,plain,u,1.25,.2,2.2,2.5,.1,C('#2d3135'));f(unit,glass,u,1.25,.26,1.9,2.3,.06);f(unit,plain,u,1.25,.31,.07,2.4,.04,C('#c9ced2'))}};
+mall([[1303,2004],[1344,2021],[1362,1974],[1322,1956]],1,6.2,['ПЯТЁРОЧКА','АПТЕКА','ХОЗТОВАРЫ'],true);
+mall([[1363,2033],[1401,2047],[1407,2033],[1369,2018]],2,4.4,['КАФЕ','МАГАЗИН'],false);
+mall([[1381,2009],[1404,2018],[1412,1991],[1391,1983]],3,4.4,['ХИНКАЛЬНАЯ','ПУНКТ ВЫДАЧИ'],false,['ХИНКАЛЬНАЯ','МАГАЗИН']);
+mall([[1380,1964],[1411,1967],[1413,1945],[1380,1943]],3,4.4,['КУХНИ И ШКАФЫ'],false,['КУХНИ И ШКАФЫ']);
+// the car park between them
+{const L=MAL.lot.map(q=>conv(...q)),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(L.flatMap(([x,z])=>[x,.044,z]),3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals()}
+ const [x,z]=conv(1367,2000);own(g,asphalt,x,z);
+ const dir=[18/Math.hypot(18,-47),-47/Math.hypot(18,-47)],per=[-dir[1],dir[0]],ry=Math.atan2(conv(per[0],per[1])[0]-conv(0,0)[0],conv(per[0],per[1])[1]-conv(0,0)[1]);
+ for(let i=0;i<17;i++){const e=1349+dir[0]*i*2.8,n=2018+dir[1]*i*2.8,[a,b]=conv(e+per[0]*4.6,n+per[1]*4.6);put(unit,paint,a,.058,b,.11,.012,4.8,ry);const [c,d]=conv(e+per[0]*17.2,n+per[1]*17.2);if(i<15)put(unit,paint,c,.058,d,.11,.012,4.6,ry);
+  if(env.car&&[1,2,5,9,12].includes(i)){const q=conv(e+per[0]*4.6+dir[0]*1.4,n+per[1]*4.6+dir[1]*1.4);env.car(q[0],q[1],ry+(i%2?Math.PI:0),i)}}
+ for(const [e,n] of [[1357,2030],[1368,1996],[1376,1968]]){const [a,b]=conv(e,n);put(cyl,plain,a,3.4,b,.14,6.8,.14,0,0,0,C('#6b7175'));put(unit,env.lamp,a,6.7,b,.9,.09,.3,ry);solid(a,b,.3,.3,0,6)}}
+// neighbours along the main street: simple buildings of the right place and size
+for(const [p,h,c] of [[[[1479,1937],[1504,1939],[1506,1915],[1479,1912]],5,'#c9b38c'],[[[1509,1967],[1533,1968],[1537,1917],[1512,1915]],7,'#d8d2c4'],[[[1412,1857],[1446,1859],[1447,1835],[1412,1832]],4.6,'#b9c4c9'],[[[1491,1885],[1504,1885],[1504,1861],[1491,1861]],6,'#c4836a'],[[[1486,2017],[1528,2029],[1531,2002],[1486,2006]],5,'#c6ccd0'],[[[1492,2134],[1537,2135],[1542,2092],[1492,2091]],6.4,'#b6bdc2'],[[[1515,2048],[1590,2050],[1592,2000],[1515,2000]],6,'#cfc7b6'],[[[1470,2087],[1496,2084],[1496,2068],[1469,2072]],4.2,'#d9dcdc'],[[[1583,1878],[1596,1879],[1598,1835],[1585,1834]],15,'#cdb79a'],[[[1625,1880],[1638,1881],[1639,1845],[1626,1845]],15,'#c9b08f']]){const b=box(p,h,c),f=frame(b.x,b.z,b.ry);for(const s of [-1,1]){for(let y=1.7;y<h-.8;y+=2.9){const n=Math.floor(b.w/3.4),m=Math.floor(b.d/3.4);for(let i=0;i<n;i++)f(unit,glass,-b.w/2+(i+.5)*b.w/n,y,s*(b.d/2+.03),1.5,1.35,.08);for(let i=0;i<m;i++)f(unit,glass,s*(b.w/2+.03),y,-b.d/2+(i+.5)*b.d/m,.08,1.35,1.5)}}}
+// the filling station and the monument to the frontier guards
+{const [x,z]=conv(1470,1985),f=frame(x,z,Math.atan2(...(()=>{const a=conv(1470,1985),b=conv(1440,1985);return [b[0]-a[0],b[1]-a[1]]})()));f(unit,plain,0,4.6,0,12,.5,7,C('#e6e9eb'));f(unit,plain,0,4.6,3.52,12.05,.36,.06,C('#2f7a55'));for(const a of [-4.4,4.4])f(cyl,plain,a,2.3,0,.26,4.6,.26,C('#c9ced2'));for(const a of [-2.4,2.4]){f(unit,plain,a,.8,0,.8,1.6,.5,C('#d9dcde'));f(unit,plain,a,1.15,.27,.5,.4,.04,C('#1d2226'))}solid(x,z,6,.8,0,2);
+ const [a,b]=conv(1389,1914);put(cyl,concrete,a,.16,b,11,.3,11);put(cyl,curb,a,.4,b,4.6,.3,4.6);put(unit,plain,a,2.2,b,1.1,3.6,1.1,.4,0,0,C('#7d8588'));put(unit,plain,a,4.2,b,1.5,.4,1.5,.4,0,0,C('#a03228'));solid(a,b,4.6,4.6,0,3)}
+// signs
+const mark=(e,n,to,txt,bg,o=6.6)=>{const a=conv(e,n),b=conv(...to),L=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,ry=Math.atan2(-dx,-dz),x=a[0]-dz*o,z=a[1]+dx*o;for(const s of [-1.6,1.6])put(cyl,plain,x+dz*s,1.6,z-dx*s,.1,3.2,.1,0,0,0,C('#8b8f92'));board(txt,x-dx*.08,2.9,z-dz*.08,ry,txt.length*.36+.8,.85,bg)};
+mark(402,1103,[434,1120],'МАЛАХОВО →','#2a5fa8');mark(1290,1776,[1344,1820],'МАЛАХОВО','#e9ebec'.replace('#e9ebec','#2a5fa8'));mark(1434,2130,[1428,2209],'СЕРПУХОВ  27','#2a5fa8');mark(1441,2040,[1450,1942],'ЗАОКСКИЙ  4','#2a6b45');mark(-1700,1512,[-1655,1540],'МАЛАХОВО','#2a5fa8');mark(-1160,570,[-1185,618],'МАЛАХОВО · МОСТ','#2a5fa8');
+/* ---- woods along the roads ---- */
+const [z0,z1,z2,z3]=MAL.zone;let k=0;const step=FAST?12:8.5;for(const [w,name,p] of MAL.ways){if(!name)continue;for(let i=0;i<p.length-1;i++){const [a,b]=p[i],[c,d]=p[i+1],L=Math.hypot(c-a,d-b),x=(c-a)/L,y=(d-b)/L;for(let s=0;s<L;s+=step)for(const o of [-31,-22,-13.5,13.5,22,31]){if(FAST&&Math.abs(o)>30)continue;const e=a+x*s-y*(o+(rand()-.5)*5)+(rand()-.5)*5,n=b+y*s+x*(o+(rand()-.5)*5);if(e>-1278&&e<776&&n<838)continue;if(e>1290&&e<1625&&n>1810&&n<2150)continue;const q=MAL.close(e,n);if(q&&q[0]<8.5)continue;const [u,v]=MAL.on(e,n);if(Math.abs(u)<175&&Math.abs(v)<24||Math.abs(u)<16&&Math.abs(v)<140)continue;const [X,Z]=conv(e,n);if(near(X,Z).some(t=>Math.hypot(t.x-X,t.z-Z)<Math.max(t.w,t.d)+2.6))continue;k++;rand()<.14?fir(X,Z,9+rand()*6):woods(X,Z,9.5+rand()*5.5,rand()<.36?1:2,.12)}}}
+// a belt of trees behind the shops and houses
+for(let r=0;r<(FAST?2:3);r++){const o=5+r*8,tree=(e,n)=>{const q=MAL.close(e,n);if(q&&q[0]<9)return;const [X,Z]=conv(e,n);k++;rand()<.2?fir(X,Z,10+rand()*6):woods(X,Z,10+rand()*6,rand()<.4?1:2,.1)};for(let e=z0-20;e<z1+22;e+=step*.8){tree(e+rand()*4,z2-o+rand()*4);if(e<1405||e>1450)tree(e+rand()*4,z3+o-rand()*4)}for(let n=z2;n<z3;n+=step*.8){tree(z0-o+rand()*4,n+rand()*4);tree(z1+o-rand()*4,n+rand()*4)}}
+return k};

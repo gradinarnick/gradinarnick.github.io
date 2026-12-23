@@ -38,7 +38,7 @@ const along=([[a,b],[c,d]],x,z)=>{const u=c-a,v=d-b,L=Math.hypot(u,v),t=((x-a)*u
 const ARCH=t=>.1+.62*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));   // the long footbridge
 const FLOOR=.78,hump=t=>.12+(FLOOR-.12)*t+.95*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));
 function ground(x,z){   // height of the floor under the feet
- if(x>1500)return BATH.ground(x,z);
+ if(x>1500)return BATH.ground(x,z);if(z<-680||x<-1700){const h=away(x,z);if(h>0)return h;if(z<-1400||x<-1800)return 0}
  {const h=railway.lift(x,z);if(h>0)return h;}if(x<-900)return railway.floor(x,z);if(z>-250)return 0;const [t,s]=along(span,x,z);if(Math.abs(s)<1.1&&t>-.04&&t<1.02)return t<0?.12*(1+t/.04):hump(t);
  {const [t,s]=along(arch,x,z);if(Math.abs(s)<1.05&&t>-.03&&t<1.03)return t<0?.1*(1+t/.03):t>1?.1*(1-(t-1)/.03):ARCH(t);}
  const r=Math.hypot(x-isle[0],z-isle[1]);if(r<isle[2]+.2)return FLOOR;
@@ -46,15 +46,21 @@ function ground(x,z){   // height of the floor under the feet
 }
 const dry=(x,z)=>{const [t,s]=along(span,x,z);if(Math.abs(s)<.78&&t>-.1&&t<1.05)return true;if(Math.hypot(x-isle[0],z-isle[1])<isle[2]-.75)return true;{const [t,s]=along(arch,x,z);if(Math.abs(s)<.76&&t>-.02&&t<1.02)return true;}const [u,v]=along(jetty,x,z);return Math.abs(v)<.9&&u>-.2&&u<.965;};
 const wet=(x,z)=>inWater(x,z)&&!dry(x,z);
-const outside=(x,z,m=0)=>{if(x>1500)return !BATH.has(x,z,-m-3);const [e,n]=inv(x,z);return e<RIM[0]+m||e>RIM[1]-m||n<RIM[2]+m||n>RIM[3]-m;};
+const outside=(x,z,m=0)=>{if(x>1500)return !BATH.has(x,z,-m-3);const [e,n]=inv(x,z);return (e<RIM[0]+m||e>RIM[1]-m||n<RIM[2]+m||n>RIM[3]-m)&&!MAL.free(e,n,m);};
+// the height of the bridge on the way round to Malakhovo
+function away(x,z){const [e,n]=inv(x,z),[d,s]=MAL.on(e,n);return Math.abs(s)<5.2&&Math.abs(d)<172?MAL.rise(d)+.03:0}
 const hard=(x,z)=>outside(x,z)||inside(x,z,.27)||!!railway.touch(x,z,.3,railway.foot),blocked=(x,z)=>wet(x,z)||hard(x,z);
 const water_={free:false,jeep:false};   // world.js: ice under the wheels, a car that can wade
+function wallOf(o,x,z,R,hit){const dx=x-o.x,dz=z-o.z,u=dx*o.c-dz*o.s,v=dx*o.s+dz*o.c,qu=Math.max(-o.w,Math.min(o.w,u)),qv=Math.max(-o.d,Math.min(o.d,v));let nu=u-qu,nv=v-qv,l=Math.hypot(nu,nv),deep;
+  if(l>=R)return false;if(l>1e-4){nu/=l;nv/=l;deep=R-l}else{const a=o.w-Math.abs(u),b=o.d-Math.abs(v);if(a<b){nu=Math.sign(u)||1;nv=0;deep=a+R}else{nu=0;nv=Math.sign(v)||1;deep=b+R}}
+  hit(nu*o.c+nv*o.s,-nu*o.s+nv*o.c,deep);return true}
 function push(x,z,R,hit){   // for the car: every wall within R gives (nx,nz,depth)
- if(x>1500){const [u,v]=BATH.to(x,z),r=BATH.rect;if(u<r[0]+3+R)return hit(1,0,r[0]+3+R-u);if(u>r[1]-3-R)return hit(-1,0,u-r[1]+3+R);if(v<r[2]+3+R)return hit(0,1,r[2]+3+R-v);if(v>r[3]-3-R)return hit(0,-1,v-r[3]+3+R)}else{const [e,n]=inv(x,z),EX=.8829,EZ=-.4695,NX=-.4695,NZ=-.8829;if(e<RIM[0]+R)return hit(EX,EZ,RIM[0]+R-e);if(e>RIM[1]-R)return hit(-EX,-EZ,e-RIM[1]+R);if(n<RIM[2]+R)return hit(NX,NZ,RIM[2]+R-n);if(n>RIM[3]-R)return hit(-NX,-NZ,n-RIM[3]+R);
+ if(x>1500){const [u,v]=BATH.to(x,z),r=BATH.rect;if(u<r[0]+3+R)return hit(1,0,r[0]+3+R-u);if(u>r[1]-3-R)return hit(-1,0,u-r[1]+3+R);if(v<r[2]+3+R)return hit(0,1,r[2]+3+R-v);if(v>r[3]-3-R)return hit(0,-1,v-r[3]+3+R)}else{const [e,n]=inv(x,z),EX=.8829,EZ=-.4695,NX=-.4695,NZ=-.8829;if((e<RIM[0]+R||e>RIM[1]-R||n>RIM[3]-R)){if(MAL.free(e,n,R)){for(const o of near(x,z))if(wallOf(o,x,z,R,hit))return;return}
+   if(e<RIM[0]-4||e>RIM[1]+4||n>RIM[3]+4){const w=(a,b,deep)=>hit(a*EX+b*NX,a*EZ+b*NZ,deep),z0=MAL.zone;if(e>z0[0]-6&&e<z0[1]+6&&n>z0[2]-6&&n<z0[3]+6&&!((MAL.close(e,n)?.[0]??99)<MAL.W-R)||n>2300){if(e<z0[0]+R)return w(1,0,z0[0]+R-e);if(e>z0[1]-R)return w(-1,0,e-z0[1]+R);if(n>z0[3]-R)return w(0,-1,n-z0[3]+R);return w(0,1,z0[2]+R-n)}
+    const o=MAL.close(e,n);if(!o||o[0]<.01)return;const [d,s]=MAL.on(e,n),deep=Math.abs(d)<150&&Math.abs(s)<60?Math.abs(s)-4.5+R:o[0]-MAL.W+R;return w((o[1]-e)/o[0],(o[2]-n)/o[0],Math.max(.01,deep))}}
+  if(e<RIM[0]+R)return hit(EX,EZ,RIM[0]+R-e);if(e>RIM[1]-R)return hit(-EX,-EZ,e-RIM[1]+R);if(n<RIM[2]+R)return hit(NX,NZ,RIM[2]+R-n);if(n>RIM[3]-R)return hit(-NX,-NZ,n-RIM[3]+R);
   const q=railway.touch(x,z,R,railway.carY);if(q)return hit(...q);}
- for(const o of near(x,z)){const dx=x-o.x,dz=z-o.z,u=dx*o.c-dz*o.s,v=dx*o.s+dz*o.c,qu=Math.max(-o.w,Math.min(o.w,u)),qv=Math.max(-o.d,Math.min(o.d,v));let nu=u-qu,nv=v-qv,l=Math.hypot(nu,nv),deep;
-  if(l>=R)continue;if(l>1e-4){nu/=l;nv/=l;deep=R-l}else{const a=o.w-Math.abs(u),b=o.d-Math.abs(v);if(a<b){nu=Math.sign(u)||1;nv=0;deep=a+R}else{nu=0;nv=Math.sign(v)||1;deep=b+R}}
-  hit(nu*o.c+nv*o.s,-nu*o.s+nv*o.c,deep);return;}
+ for(const o of near(x,z))if(wallOf(o,x,z,R,hit))return;
  if(x>box0[0]-R&&x<box0[1]+R&&z>box0[2]-R&&z<box0[3]+R){
   if(water_.free||water_.jeep){const a=x-isle[0],b=z-isle[1],l=Math.hypot(a,b)||1;if(l<isle[2]+R)hit(a/l,b/l,isle[2]+R-l);for(const [s,w] of [[span,1.05],[jetty,1.05],[arch,1.05]]){const [[A,B],[C,D]]=s,u=C-A,v=D-B,t=Math.max(0,Math.min(1,((x-A)*u+(z-B)*v)/(u*u+v*v))),p=x-A-u*t,q=z-B-v*t,e=Math.hypot(p,q)||1;if(e<w+R)hit(p/e,q/e,w+R-e);}return;}
   const w=inWater(x,z),[q,px,pz]=shore(x,z);if(w||q<R){const k=(w?-1:1)/(q||1);hit((x-px)*k,(z-pz)*k,w?q+R:R-q);}}
@@ -100,6 +106,7 @@ for(const k of ['rudW','rudE','east','rud1']){const s=streets[k];townRoads.push(
  while(q<raw.length){const i=v.getInt8(q),j=v.getInt8(q+1),[m,y]=kinds[raw[q+2]],n=raw[q+3],rings=[];q+=4;for(let r=0;r<n;r++){const c=v.getUint16(q,true),o=[];q+=2;for(let k=0;k<c;k++,q+=4)o.push(new T.Vector2(i*SIZE+v.getUint16(q,true)/200,j*SIZE+v.getUint16(q+2,true)/200));rings.push(o);}
   const area=T.ShapeUtils.area,ccw=r=>area(r)<0?r.reverse():r;ccw(rings[0]);for(let k=1;k<n;k++)ccw(rings[k]).reverse();const f=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1)),c=chunkAt((i+.5)*SIZE,(j+.5)*SIZE);let b=(c.strips||=new Map()).get(m);if(!b)c.strips.set(m,b={p:[],u:[],i:[]});const o=b.p.length/3;
   for(const r of rings)for(const p of r){b.p.push(p.x,y,p.y);b.u.push(p.x/3.2,p.y/3.2);}for(const [a,e,d] of f)b.i.push(o+a,o+d,o+e);}}
+for(const [w,name,p] of MAL.ways){const q=p.map(v=>conv(...v));townRoads.push([name?0:3,q,w,name,1]);for(let i=0;i<q.length-1;i++)roads.push([...q[i],...q[i+1],w]);}
 const base=[[-130,56,130,56,7.5],[-62,56,-62,-130,6],[42,56,42,-130,5.5]],all=roads.concat(base),RC=40,rgrid=new Map();
 for(const o of all){const x0=Math.floor((Math.min(o[0],o[2])-70)/RC),x1=Math.floor((Math.max(o[0],o[2])+70)/RC),z0=Math.floor((Math.min(o[1],o[3])-70)/RC),z1=Math.floor((Math.max(o[1],o[3])+70)/RC);for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const k=i*4096+j;(rgrid.get(k)||rgrid.set(k,[]).get(k)).push(o);}}
 function nearRoad(x,z,min=0){let q=1e9,o=null;for(const s of rgrid.get(Math.floor(x/RC)*4096+Math.floor(z/RC))||none){const [a,b,c,d,w]=s;if(w<min)continue;const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1))),e=Math.hypot(x-a-u*t,z-b-v*t)-w/2;if(e<q){q=e;o=[e,a+u*t,b+v*t,w];}}return o;}
@@ -515,7 +522,7 @@ let sown=0;
 const colored=new Set([concrete]);for(const c of chunks.values())for(const [,byM] of c.parts)for(const [m,a] of byM)if(a.c.some(Boolean))colored.add(m);
 /* ---------- Serpukhov (bath.js) and the way there: the end of Malakhovskoe highway ---------- */
 BATH.build({T,put,solid,board,own,frame,plain,asphalt,rand,tex,colored,geo:{unit,...geo},mats:{...mats,mat}});
-{const [a,b]=conv(109,846),[c,d]=conv(67,790),L=Math.hypot(a-c,b-d),dx=(a-c)/L,dz=(b-d)/L,ry=Math.atan2(-dx,-dz),[x,z]=conv(100,834),sx=x+dz*6.4,sz=z-dx*6.4;for(const s of [-1.7,1.7])put(cyl,plain,sx+dz*s,1.7,sz-dx*s,.1,3.4,.1,0,0,0,C('#8b8f92'));board('СЕРПУХОВ  27',sx-dx*.08,3,sz-dz*.08,ry,4.2,.9,'#2a5fa8');}
+MAL.build({T,put,solid,board,own,frame,plain,asphalt,ribbon,conv,woods,fir,near,shoulder,gravel,rand,FAST,lamp:new T.MeshStandardMaterial({color:'#fff0cf',emissive:'#ffd99a',emissiveIntensity:.6}),geo:{unit,...geo},mats:{...mats,mat},car:(x,z,ry,i)=>auto(['sedan','wagon','jeep','sedan','van'][i%5],x,z,ry)});
 const bathRoads=[[0,[[-74,90],[74,90]],9,'Борисовское шоссе'],[1,[[-33,86],[-33,-8]],7,''],[1,[[-33,-7.4],[43,-7.4]],7,''],[1,[[43,-7.4],[43,86]],7,'']];for(const [k,p,w] of bathRoads){const q=p.map(([u,v])=>BATH.at(u,v));townRoads.push([k,q,w,'',1]);roads.push([...q[0],...q[1],w])}
 
 for(const c of chunks.values()){
@@ -546,7 +553,7 @@ const RU={rud1:'1-й Рудневский проезд',kuz:'улица Воло
 const named=[[-130,56,130,56,'улица Руднева'],[-62,56,-62,-130,'улица Володи Кузьмина'],[42,56,42,-130,'1-й Рудневский проезд']];for(const k in streets)for(let i=0;i<streets[k][0].length-1;i++)named.push([...streets[k][0][i],...streets[k][0][i+1],RU[k]]);for(const [,p,,name] of townRoads)if(name&&!RU[name])for(let i=0;i<p.length-1;i++)named.push([...p[i],...p[i+1],name]);
 let nameAt=[1e9,0,''];
 function street(x,z){if(x>1500){const [u,v]=BATH.to(x,z),k=BATH.room(u,v);return {ent:'Баня №1',hall:'Баня №1 · зал',lock:'Баня №1 · раздевалка',wash:'Баня №1 · купель',steam:'Баня №1 · парная'}[k]||'Серпухов'}if(x>-60&&x<74&&z>-124&&z<48)return'';if(Math.hypot(x-nameAt[0],z-nameAt[1])<6)return nameAt[2];let q=1e9,o='';if(shore(x,z)[0]<26)o='Парк «Маяк»';else for(const [a,b,c,d,n] of named){const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1))),e=Math.hypot(x-a-u*t,z-b-v*t);if(e<q){q=e;o=n;}}nameAt=[x,z,o[0].toUpperCase()+o.slice(1)];return nameAt[2];}
-const spot=(id,title,hint,e,n)=>{const [x,z]=conv(e,n);return{id,title,hint,x,z};},metas=[{id:'banya',title:'Баня №1, Серпухов',hint:'Парная, купель, зал с буфетом. Рядом Ледовая арена.',x:BATH.X+4.5,z:BATH.Z-9,far:true},spot('mayak','Парк «Маяк»','Пруд, маяк на мысу и белый мостик.',383,112),spot('station','Станция Тарусская','Вокзал, платформы и электрички.',-1090,488),spot('mall','Торговый центр','Улица Поленова, центр посёлка.',-1046,372),spot('crossing','Железнодорожный переезд','Шлагбаумы опускаются перед поездом.',-725,97),spot('square2','Площадь Ленина','Дом культуры и магазины.',-1205,238),spot('hospital','Больница','Круг на Малаховском шоссе.',-120,697),spot('press','Восточная улица','Издательство и коттеджи.',300,455),spot('loop','Благовещенская улица','Коттеджи за университетом.',655,-500)];
+const spot=(id,title,hint,e,n)=>{const [x,z]=conv(e,n);return{id,title,hint,x,z};},metas=[spot('malahovo','Малахово','«Пятёрочка», кафе и большая парковка.',1358,1990),spot('most','Мост','Объезд через железную дорогу: Велегожское шоссе.',-1812,1441),{id:'banya',title:'Баня №1, Серпухов',hint:'Парная, купель, зал с буфетом. Рядом Ледовая арена.',x:BATH.X+4.5,z:BATH.Z-9,far:true},spot('mayak','Парк «Маяк»','Пруд, маяк на мысу и белый мостик.',383,112),spot('station','Станция Тарусская','Вокзал, платформы и электрички.',-1090,488),spot('mall','Торговый центр','Улица Поленова, центр посёлка.',-1046,372),spot('crossing','Железнодорожный переезд','Шлагбаумы опускаются перед поездом.',-725,97),spot('square2','Площадь Ленина','Дом культуры и магазины.',-1205,238),spot('hospital','Больница','Круг на Малаховском шоссе.',-120,697),spot('press','Восточная улица','Издательство и коттеджи.',300,455),spot('loop','Благовещенская улица','Коттеджи за университетом.',655,-500)];
 const walkers=[[streets.park[0].at(-1),streets.park[0][0]],[conv(329,117),conv(355,152)],[conv(231,-62),conv(290,-16)],[conv(-1090,420),conv(-1060,362)],[conv(-1040,520),conv(-1062,480)]].map(([a,b])=>[...a,...b,2]);
-return {sown,colored,mfk,carGeo,carM,near,street,railway,rails:TOWN.rails.map(l=>l.map(p=>conv(...p))),asphalt,streets,BOUNDS,roads,houses,pond,blocked,push,ground,inside,frameStep,metas,walkers,conv,inv,isle,noCar:null,water_,hard,wet,shore,plain,water,RU,townRoads,woodsAt:WOODS.map(o=>o.p),roadMats:[paveGrey,dirt,shoulder,gravel,dash,concrete,pave],greenery:[...cards.map(m=>[m,'leaf']),...vegetation.map(m=>[m,'leaf']),[bush,'bush'],[hosta,'bush'],[bushCore,'bush'],[needles,'fir'],[reedM,'reed'],[lake.bank.material,'reed']]};
+return {sown,colored,mfk,carGeo,carM,near,street,railway,rails:TOWN.rails.map(l=>l.map(p=>conv(...p))),asphalt,streets,BOUNDS,roads,houses,pond,blocked,push,ground,away,inside,frameStep,metas,walkers,conv,inv,isle,noCar:null,water_,hard,wet,shore,plain,water,RU,townRoads,woodsAt:WOODS.map(o=>o.p),roadMats:[paveGrey,dirt,shoulder,gravel,dash,concrete,pave],greenery:[...cards.map(m=>[m,'leaf']),...vegetation.map(m=>[m,'leaf']),[bush,'bush'],[hosta,'bush'],[bushCore,'bush'],[needles,'fir'],[reedM,'reed'],[lake.bank.material,'reed']]};
 }

@@ -67,7 +67,7 @@ const reflected=tex(192,320,(g,w,h)=>{
  for(let i=0;i<8;i++){g.fillStyle='#fff4d010';g.fillRect(i*26,0,1+rand()*5,h)}
 });
 dark.map=reflected;dark.color.set('#d3e0e6');dark.metalness=.08;
-const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(5200,5200),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*13,u.getY(i)*13);return g})(),mat('#afae98',{map:grass}),-450,0,-200);grassMesh.rotation.x=-Math.PI/2;
+const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(6500,6500),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*16.25,u.getY(i)*16.25);return g})(),mat('#afae98',{map:grass}),-450,0,-350);grassMesh.rotation.x=-Math.PI/2;
 
 // Campus world lives in campus.js; the ground plane above stays here.
 const iron=mat('#28332e');
@@ -4084,7 +4084,7 @@ function netState(id,s){
  const lag=now-s[0];p.off=p.off===null||lag<p.off?lag:p.off+(lag-p.off)*.02;
  if(p.buf.length&&s[0]<=p.buf.at(-1)[0]){if(p.buf.at(-1)[0]-s[0]>5000)p.buf.length=0;else return}
  const h=netHero(p,netNum(s[5]|0,0,DOG_ID));if(h!==p.hero){p.hero=h;netUndress(p);netPanel()}
- s[1]=netNum(s[1],-2500,2500);s[2]=netNum(s[2],-2500,2500);s[4]=netNum(s[4],0,4);
+ s[1]=netNum(s[1],-3200,3200);s[2]=netNum(s[2],-3200,3200);s[4]=netNum(s[4],0,4);
  if(typeof s[7]==='string'&&s[7][0]==='!')s.length=Object.hasOwn(lifeActs,s[7].slice(1))?8:7;
  else if(typeof s[7]==='string'&&s[7][0]==='@'){if(!/^@[1-3]$/.test(s[7])||typeof s[8]!=='string')s.length=7;else s.length=9}
  else if(typeof s[7]==='string'&&s.length>=13&&!s.slice(8,13).every(Number.isFinite))s.length=7;
@@ -5561,14 +5561,14 @@ const tripSlot=()=>{const s=NET.on?NET.bus?.id||'':'';let n=0;for(let i=0;i<s.le
 function tripMove(x,z,h,title,sub){if(TRIP.busy||duel||RC||choosing)return false;if(mech.riding){notify('Едет водитель, ты с ним');return false}TRIP.busy=true;keys.clear();haptic('door');tripVeil(title,sub);
  setTimeout(()=>{if(mech.go(x,z)&&h!==undefined){if(mech.driving){const c=mech.car;c.h=h;c.steer=0;mech.raceSnap()}else mark.rotation.y=h;yaw=h+Math.PI}},420);setTimeout(()=>{TRIP.busy=false},1900);return true}
 const tripBath=()=>{const n=tripSlot(),[x,z]=BATH.at(-44+(n%3)*9,n<3?92.2:88);return tripMove(x,z,Math.PI/2,'Серпухов','Баня №1, посёлок Пограничный')};
-function tripHome(){const N=campus.north,[x,z]=N.conv(...[[58,781],[44,765],[30,748],[62,777],[48,760],[34,743]][tripSlot()]),[a,b]=N.conv(67,790),[c,d]=N.conv(-41,664);return tripMove(x,z,Math.atan2(c-a,d-b),'Заокский','Малаховское шоссе')}
+function tripHome(){const N=campus.north,n=2196-tripSlot()*15,[x,z]=N.conv(1426.500+(2196-n)*.09,n),[a,b]=N.conv(1434,2130),[c,d]=N.conv(1439,2063);return tripMove(x,z,Math.atan2(c-a,d-b),'Малахово','До Заокского 4 километра')}
 // from the map: a place in the other town
 WORLD.trip=(m,x,z)=>{const there=BATH.has(m.x,m.z);if(there===BATH.has(player.x,player.z))return false;if(there){if(mech.driving)tripBath();else{const [a,b]=BATH.at(1,-7);tripMove(a,b,Math.PI,'Серпухов','Баня №1, посёлок Пограничный')}}else tripMove(x,z,undefined,'Заокский',m.title);return true};
 function tripStep(dt){
  if(!started||duel||RC||choosing)return;const N=campus.north,here=BATH.has(player.x,player.z);
  // a passenger goes where the driver's last word says, behind the same dark screen
- if(mech.riding){const b=NET.players.get(mech.riding.id)?.buf.at(-1),there=b&&Number.isFinite(b[8])?b[8]>1500:here;if(there!==(TRIP.town??here))tripVeil(there?'Серпухов':'Заокский',there?'Баня №1, посёлок Пограничный':'Малаховское шоссе',1300);TRIP.town=there}else TRIP.town=here;
- if(!TRIP.busy&&!mech.riding){if(here){const [u,v]=BATH.to(player.x,player.z);if(Math.abs(u)>65&&v>82)tripHome()}else{const [e,n]=N.inv(player.x,player.z);if(n>829&&e>84&&e<126)tripBath()}}
+ if(mech.riding){const b=NET.players.get(mech.riding.id)?.buf.at(-1),there=b&&Number.isFinite(b[8])?b[8]>1500:here;if(there!==(TRIP.town??here))tripVeil(there?'Серпухов':'Заокский',there?'Баня №1, посёлок Пограничный':'Малахово',1300);TRIP.town=there}else TRIP.town=here;
+ if(!TRIP.busy&&!mech.riding){if(here){const [u,v]=BATH.to(player.x,player.z);if(Math.abs(u)>65&&v>82)tripHome()}else{const [e,n]=N.inv(player.x,player.z);if(n>2262&&e>1370&&e<1475)tripBath()}}
  if(!here){if(TRIP.puffs)for(const s of TRIP.puffs)s.visible=false;return}
  // steam over the hot stones and the water
  const [u,v]=BATH.to(player.x,player.z),room=BATH.room(u,v),near=Math.hypot(u+4,v+40)<17;
@@ -5673,7 +5673,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=71;
+const UI_VERSION=72;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
