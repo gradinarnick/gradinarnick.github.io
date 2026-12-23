@@ -98,7 +98,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
  const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
-  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},dog:{t:'Джеки, взять!',r:128,b:206,d:58},look:{t:'Осмотр',r:222,b:112,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
+  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},dog:{t:'Джеки, взять!',r:158,b:204,d:56},look:{t:'Осмотр',r:222,b:112,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
   car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',l:180,b:180,d:82,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
@@ -129,7 +129,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const make=(set,id,o)=>{const e=document.createElement('div');e.className='padbtn '+(o.tone||'');e.innerHTML=`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[FACE[set+id]||id]}</svg>`;e.setAttribute('role','button');e.setAttribute('aria-label',o.t);e.dataset.pad=id;layer.append(e);return e};
  for(const [set,list] of Object.entries(SETS))for(const [id,o] of Object.entries(list))els[set+id]=id==='stick'?stick:make(set,id,o);
  const store=()=>phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')]??={};
- const hiddenPad=(set,id)=>id==='dog'&&!jackieMay()||set==='car'&&(id==='turbo'||id==='car')&&(id==='turbo')!==!!mechRace||set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
+ const hiddenPad=(set,id)=>id==='dog'&&!window.petMay?.()||set==='car'&&(id==='turbo'||id==='car')&&(id==='turbo')!==!!mechRace||set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
  function place(){
   for(const k in spots)delete spots[k];
   for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode&&SETS[mode].stick&&!hiddenPad(mode,'stick')?'block':'none';if(!mode)return;
@@ -149,7 +149,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- pressing ----------
  const fingers=new Map();   // pointer id -> control id
  const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
-  if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}if(id==='dog'){if(on)petCall();return}if(id==='boost'){if(on)icePush();return}if(id==='trick'){trickPress(on);return}
+  if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}if(id==='dog'){if(on)window.petCall?.();return}if(id==='boost'){if(on)icePush();return}if(id==='trick'){trickPress(on);return}
   if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
   if(id==='turbo'){if(on)haptic('pick');window.raceTurbo?.(on);return}
   if(id==='car'){if(on)$('mechCar').click();return}
