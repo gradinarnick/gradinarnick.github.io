@@ -368,9 +368,9 @@ let car=cars[0];carsReady=true;                       // the car being driven, o
 const park=()=>cars.forEach(o=>P.cars[o.name]?park_(o):place(o));
 function carLocal(x,z,o=car){const s=Math.sin(o.h),k=Math.cos(o.h),dx=x-o.x,dz=z-o.z;return [dx*k-dz*s,dx*s+dz*k];}
 function onCar(x,z,m,o=car){const [a,b]=carLocal(x,z,o);return Math.abs(a)<.92+m&&Math.abs(b)<o.spec.half+m;}
-const onAnyCar=(x,z,m)=>cars.some(o=>o.root.visible&&onCar(x,z,m,o));
+let rolling=null;const onAnyCar=(x,z,m)=>cars.some(o=>o!==rolling&&o.root.visible&&onCar(x,z,m,o));
 function blocks(x,z){
- if(cars.some(o=>!(driving&&o===car)&&o.root.visible&&onCar(x,z,.27,o)))return true;
+ if(cars.some(o=>o!==rolling&&!(driving&&o===car)&&o.root.visible&&onCar(x,z,.27,o)))return true;
  return trunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.16);
 }
 
@@ -499,7 +499,7 @@ function trail(o,slip,brake,power,dt){  // o: any car, also one driven by a frie
 let riding=null;                       // {id, seat, car, lost}: a passenger of another player
 const seatIn=(o,i=0)=>CARS.seatOf(o.spec.shape||'blue',i);
 const aboard=()=>driving||!!riding;
-function nearSeat(){if(!c.riders)return null;let best=null,d=4.2;for(const o of cars){if(!o.taken||!o.root.visible)continue;const q=Math.hypot(player.x-o.x,player.z-o.z);if(q<d&&c.riders(o.taken).length<3){d=q;best=o}}return best;}
+function nearSeat(){if(!c.riders)return null;let best=null,d=4.2;for(const o of cars){if(!o.taken||!o.root.visible)continue;const q=Math.hypot(player.x-o.x,player.z-o.z);if(q<(Math.abs(o.u)>2?Math.min(5.6,d+1.4):d)&&c.riders(o.taken).length<3){d=q;best=o}}return best;}
 function rideStart(o){
  const used=c.riders(o.taken).map(p=>p.seat),seat=[1,2,3].find(n=>!used.includes(n));if(!seat){notify('В машине нет места');return}
  car=o;riding={id:o.taken,seat,car:o,lost:0};mark.visible=!!o.spec.seated;shadow.visible=false;c.jumpReset();vel.set(0,0,0);player.set(o.x,0,o.z);c.yaw=angle(o.h+Math.PI);orbit=0;snap=true;
@@ -509,7 +509,7 @@ function rideStop(why){
  if(!riding)return;const o=riding.car,spot=exitSpot();riding=null;mark.visible=true;shadow.visible=true;mark.rotation.set(0,o.h,0);if(spot)player.set(spot[0],0,spot[1]);vel.set(0,0,0);lean=pitchLean=0;heading=null;
  mechDash?.(0);document.body.classList.remove('mech-driving','mech-riding');engineStop();snap=true;c.yaw=angle(o.h+Math.PI);burst(300,.2,.14);haptic('door');if(why)notify(why);
 }
-const nearCar=()=>{let best=null,d=3.6;for(const o of cars){const q=Math.hypot(player.x-o.x,player.z-o.z);if(o.root.visible&&!o.taken&&q<d){d=q;best=o}}return best;};
+const nearCar=()=>{let best=null,d=3.6;for(const o of cars){const q=Math.hypot(player.x-o.x,player.z-o.z);if(o.root.visible&&!o.taken&&q<(Math.abs(o.u||0)>1?d+1.5:d)){d=q;best=o}}return best;};
 function clear(x,z){return !blocked(x,z)&&!onAnyCar(x,z,.3)&&!solids.some(([a,b,d,e])=>x>a-.22&&x<b+.22&&z>d-.22&&z<e+.22)&&!people.some(p=>Math.hypot(p.x-x,p.z-z)<.5);}
 function reachable(x,z){for(let i=1;i<=10;i++){const px=lerp(car.x,x,i/10),pz=lerp(car.z,z,i/10);
  if(Math.abs(pz-P.fence.z)<.42&&Math.abs(px)>P.fence.from&&Math.abs(px)<P.fence.to)return false;
@@ -532,20 +532,29 @@ function setDriving(on){
  mechDash?.(on?1:0);$('mechDrift').hidden=!on;haptic('door');points=0;document.body.classList.toggle('mech-driving',on);
  on?engineStart():engineStop();$('engineBtn').hidden=!on;
 }
+// a car without a driver: it rolls straight on, slower and slower, until it stops or meets something
+const coast=new Map();
+function coastStep(dt){for(const [o,k] of coast){if(o.taken||driving&&o===car||!cars.includes(o)){coast.delete(o);continue}
+ const was=o.u,fx=Math.sin(o.h),fz=Math.cos(o.h);let u=o.u-o.u*.22*dt;u-=Math.sign(u)*Math.min(Math.abs(u),1.7*dt);const x=o.x+fx*u*dt,z=o.z+fz*u*dt,e=(o.spec.half+.12)*Math.sign(u||1);let hit=false;rolling=o;
+ for(const a of [-.8,0,.8]){const px=x+fx*e+fz*a,pz=z+fz*e-fx*a;if(blocked(px,pz)||cars.some(q=>q!==o&&q.root.visible&&onCar(px,pz,.05,q))||people.some(p=>Math.hypot(p.x-px,p.z-pz)<.6)||!aboard()&&Math.hypot(player.x-px,player.z-pz)<.55){hit=true;break}}rolling=null;
+ if(hit){if(Math.abs(u)>2&&Math.hypot(player.x-o.x,player.z-o.z)<60)burst(240,Math.min(.6,Math.abs(u)*.04),.25);u*=-.22;if(Math.abs(u)<.8)u=0}else{o.x=x;o.z=z}
+ o.u=u;o.vx=fx*u;o.vz=fz*u;o.steer=damp(o.steer||0,0,2,dt);o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.steer*.42}o.pitch=damp(o.pitch||0,0,6,dt);place(o);
+ if(Math.abs(u)<.25){o.u=o.vx=o.vz=0;coast.delete(o);tell(o)}else if((k.told-=dt)<0){k.told=.2;tell(o)}}}
 function toggle(){
  if(!c.active())return;
  if(mechRace){mechRace.exit();return}
- if(riding){if(Math.abs(riding.car.u)>4)notify('Подожди, пока машина притормозит');else rideStop();return}
+ if(c.fallen?.())return;
+ if(riding){const o=riding.car,u=o.u||0;rideStop();if(Math.abs(u)>1.5)c.tumble(Math.sin(o.h)*u,Math.cos(o.h)*u);return}
  if(!driving&&!nearCar()){const o=nearSeat();if(o){rideStart(o);return}}
  if(driving){
-  if(Math.hypot(car.vx,car.vz)>3){notify('Сначала притормози');return}
   const spot=exitSpot();if(!spot){notify('Здесь не выйти, отъедь немного');return}
-  car.vx=car.vz=car.w=car.u=0;car.pitch=car.roll=0;place(car);car.doorT=1;tell(car);
+  const vx=car.vx,vz=car.vz,V=Math.hypot(vx,vz);   // at any speed: the car rolls on without him, he falls and slides
+  car.w=0;car.pitch=car.roll=0;if(V>1.5){coast.set(car,{told:0});car.air=null}else car.vx=car.vz=car.u=0;place(car);car.doorT=1;tell(car);
   player.set(spot[0],0,spot[1]);vel.set(0,0,0);mark.rotation.set(0,car.h,0);
-  c.yaw=angle(car.h+Math.PI);setDriving(false);snap=true;keys.delete('Space');burst(300,.2,.14);
+  c.yaw=angle(car.h+Math.PI);setDriving(false);snap=true;keys.delete('Space');burst(300,.2,.14);if(V>1.5)c.tumble(vx,vz);
  }else{
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
-  car=next;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
+  const u=coast.has(next)?next.u:0;coast.delete(next);car=next;car.vx=Math.sin(car.h)*u;car.vz=Math.cos(car.h)*u;car.u=u;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
   notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'стрелка вверх — газ, вниз — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
  }
 }
@@ -752,7 +761,7 @@ function update(dt){
  hitCool-=dt;bump=Math.max(0,bump-dt*.9);
  for(const g of signs)g.mesh.visible=true;
  for(const o of cars)if(o.door){o.doorT=Math.max(0,o.doorT-dt*1.3);o.door.rotation.y=Math.sin(Math.PI*o.doorT)*.95;}
- puffStep(dt);
+ puffStep(dt);if(coast.size)coastStep(dt);
  if(riding){
   const o=riding.car;if(o.taken!==riding.id){if((riding.lost+=dt)>1.3)rideStop('Водитель вышел из машины')}else riding.lost=0;
   if(riding){player.set(o.x,0,o.z);vel.set(0,0,0);mark.rotation.y=o.h;c.jumpReset();mechAnim={gait:0,dstride:0,crouch:0};{const w=riding.uWas??o.u,gas=o.u>.3?clamp(.32+(o.u-w)/Math.max(dt,.004)*.22,0,1):0;riding.uWas=o.u;riding.gas=damp(riding.gas??0,gas,6,dt);engineTune(o.u,riding.gas,0,dt)}dash(o)}
