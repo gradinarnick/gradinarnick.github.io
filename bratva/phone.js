@@ -14,7 +14,7 @@ let phoneFit=()=>{};
 // How much work the phone does. 'cool': 30-40 pictures a second, a little softer and nearer; 'smooth': up to 60.
 // Without a limit a 120 Hz screen makes the game draw 120 pictures a second, and the phone gets hot.
 // Computers with graphics built into the processor get a lighter picture: fewer dots, simpler shadows, no reflections.
-const GPU=PHONE?'':(()=>{try{const g=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'}),e=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));g.getExtension('WEBGL_lose_context')?.loseContext();return n}catch{return''}})();
+const GPU=PHONE?'':(()=>{try{const g=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'}),e=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));return n}catch{return''}})();
 const GPU_NONE=/SwiftShader|Basic Render|llvmpipe|Software/i.test(GPU),gfxAsk=new URLSearchParams(location.search).get('gfx')||phoneCfg.gfx;
 const LITE=!PHONE&&(gfxAsk==='fast'||gfxAsk!=='full'&&(GPU_NONE||/Intel(?!.*Arc)|Radeon\(TM\) (Vega \d+ )?Graphics|Radeon Vega|Mali|Adreno|GeForce (MX|GT |9\d\dM|8\d\dM)/i.test(GPU)));if(LITE)document.body.classList.add('lite');
 const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',CHEAP=PHONE||LITE;

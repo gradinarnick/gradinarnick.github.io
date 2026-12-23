@@ -1,6 +1,10 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id), host=$('game'), T=THREE;
-let renderer;try{renderer=new T.WebGLRenderer({antialias:!LITE&&!(PHONE&&devicePixelRatio>1.9),powerPreference:PHONE?'low-power':'high-performance'});}catch{renderer=new CampusCanvasRenderer(T);}
+let renderer;for(const o of [{antialias:!LITE&&!(PHONE&&devicePixelRatio>1.9),powerPreference:PHONE?'low-power':'high-performance'},{antialias:false},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false}])try{renderer=new T.WebGLRenderer(o);break}catch{}
+if(!renderer){   // the browser does not let the page to the graphics card: without it there are neither the real heroes nor the speed
+ renderer=new CampusCanvasRenderer(T);const b=document.createElement('section');b.id='noGpu';const edge=/Edg\//.test(navigator.userAgent),ff=/Firefox/.test(navigator.userAgent),url=(edge?'edge':'chrome')+'://settings/system';
+ b.innerHTML='<div><h2>Браузер отключил видеокарту</h2><p>Без неё игра тормозит и показывает старых героев.</p><ol>'+(ff?'<li>Открой настройки Firefox, раздел «Производительность».</li><li>Включи «По возможности использовать аппаратное ускорение».</li>':'<li>Скопируй адрес <b>'+url+'</b> и открой его в новой вкладке.</li><li>Включи «Использовать аппаратное ускорение при наличии».</li>')+'<li>Перезапусти браузер.</li></ol><footer>'+(ff?'':'<button data-c class="main">Скопировать адрес</button>')+'<button data-x>Играть так</button></footer></div>';
+ b.onclick=e=>{if(e.target.closest('[data-x]'))b.remove();const c=e.target.closest('[data-c]');if(c)navigator.clipboard?.writeText(url).then(()=>{c.textContent='Скопировано'}).catch(()=>{})};document.body.append(b)}
 renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?1:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
 // Cheaper light for phones and built-in graphics: four looks at the shadow instead of seventeen, shine only where something is mirrored.
 if(CHEAP&&renderer.isWebGLRenderer){const S=T.ShaderChunk,cut=(k,a,b,c)=>{const i=S[k].indexOf(a),j=S[k].indexOf(b,i);if(i>=0&&j>i)S[k]=S[k].slice(0,i)+c+S[k].slice(j)};
@@ -80,6 +84,8 @@ if(renderer.shadowMap){
  sun.shadow.normalBias=.06;sun.shadow.bias=-.00025;
  scene.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=o!==grassMesh&&o.material!==campus.noShadow&&!o.userData.noCast}});
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+ // one shape in many blocks of the town: each keeps a record of its own, otherwise the buffers are bound anew for every one of them
+ const met=new Set();scene.traverse(o=>{if(!o.isInstancedMesh)return;const g=o.geometry;if(!met.has(g)){met.add(g);return}const q=new T.BufferGeometry();q.index=g.index;q.groups=g.groups;q.morphAttributes=g.morphAttributes;Object.assign(q.attributes,g.attributes);q.boundingBox=g.boundingBox;q.boundingSphere=g.boundingSphere;o.geometry=q});
 }
 // Tangent-space detail and roughness by surface. Shared textile relief, dedicated skin detail.
 const detailTiles=new Map();
@@ -651,7 +657,7 @@ function animateActor(group,time,air,swing,fighter){
  group.position.y=.074-Math.min(mechAnim?.act?.trick?1.4:.12,bottom)*group.scale.y*(1-air)+air*.02+(skate?.047*skate.k*(1-air):0);if(mechAnim?.swim)group.position.y=mix(group.position.y,0,mechAnim.swim.deep);
 }
 
-let stride=0,gait=0,runBlend=0;
+let stride=0,gait=0,runBlend=0,oldPose=0;
 function pose(dt,moving,sprint,jump,time,fighter=null,list=skins,rig=body){
  const bodyRig=rig;
  if(fighter){gait=0;runBlend=0}
@@ -660,6 +666,7 @@ function pose(dt,moving,sprint,jump,time,fighter=null,list=skins,rig=body){
  const swing=Math.sin(stride)*gait,air=fade(0,1,jump),twist=swing*.115;
  bodyRig.position.y=.056+gait*(.027-.028*Math.cos(2*stride))+.003*Math.sin(time*2.3);
  if(actors.has(rig))return animateActor(rig,time,air,swing,fighter);
+ if(!started&&!fighter&&oldPose++>2)return;   // the simple figure behind the menu stands still: moving it costs more than the whole picture
  for(const {base,attr,weights,type,side:s} of list){
  const arm=type==='arm',p=attr.array;
  const phase=stride+(s<0?Math.PI:0), forward=Math.sin(phase),passing=Math.cos(phase);
@@ -5054,7 +5061,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=50;
+const UI_VERSION=52;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

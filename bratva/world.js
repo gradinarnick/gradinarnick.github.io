@@ -5,6 +5,12 @@
 const WORLD={state:new Float32Array([0,0,0,0]),day:{value:1},ice:{value:0},season:'summer',hour:16,night:0,frozen:false,
  dir:[-84,66,82],sunMoved:false,frame(){},swim:()=>0,open(){},target:null};
 (()=>{if(typeof THREE==='undefined')return;
+ // Most things never move, and three.js still multiplies their matrices for every picture. Here a thing that has not changed is passed by,
+ // and whatever is hidden (heroes and cars not in sight) waits until it is shown.
+ {const P=THREE.Object3D.prototype,make=P.updateMatrix,walk=P.updateMatrixWorld;
+  P.updateMatrix=function(){const p=this.position,q=this.quaternion,s=this.scale,m=this.__m??=new Float64Array(10).fill(NaN);if(m[0]===p.x&&m[1]===p.y&&m[2]===p.z&&m[3]===q._x&&m[4]===q._y&&m[5]===q._z&&m[6]===q._w&&m[7]===s.x&&m[8]===s.y&&m[9]===s.z&&this.__p===this.parent&&this.__q)return;
+   m[0]=p.x;m[1]=p.y;m[2]=p.z;m[3]=q._x;m[4]=q._y;m[5]=q._z;m[6]=q._w;m[7]=s.x;m[8]=s.y;m[9]=s.z;this.__p=this.parent;this.__q=true;make.call(this)};
+  let all=false;P.updateMatrixWorld=function(force){if(this.isScene&&!all){all=true;try{walk.call(this,force)}finally{all=false}return}if(all&&!this.visible&&!this.isBone){this.__late=true;return}if(this.__late){this.__late=false;force=true}walk.call(this,force)}}
  const L=THREE.ShaderLib,s=L.physical;s.uniforms.uWorld={value:WORLD.state};   // a typed array is shared, not copied
  s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
 #ifdef LITWIN
@@ -31,7 +37,7 @@ if(uWorld.x+uWorld.y>.004){
  #endif
  float up=dot(wn,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)),out1=step(4.1,max(abs(wp.x),abs(wp.z)*.68)),far1=length(vViewPosition);
  #ifdef ROAD
- float drift=.5+.25*sin(wp.x*.43+sin(wp.z*.31)*1.7)+.25*sin(wp.z*.57+sin(wp.x*.23)*2.1),lie=.16+.42*smoothstep(.52,.86,drift);
+ float drift=.5+${CHEAP?'.25*sin(wp.x*.43+wp.z*.3)+.25*sin(wp.z*.57-wp.x*.2)':'.25*sin(wp.x*.43+sin(wp.z*.31)*1.7)+.25*sin(wp.z*.57+sin(wp.x*.23)*2.1)'},lie=.16+.42*smoothstep(.52,.86,drift);
  #else
  float lie=.93;
  #endif
@@ -40,7 +46,7 @@ if(uWorld.x+uWorld.y>.004){
  #else
  float cling=smoothstep(.42,.74,up);
  #endif
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.71,.79)*(.94+.06*sin(wp.x*1.7+wp.z*.9)*sin(wp.z*1.3)),uWorld.x*lie*cling*out1);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.71,.79)${CHEAP?'':'*(.94+.06*sin(wp.x*1.7+wp.z*.9)*sin(wp.z*1.3))'},uWorld.x*lie*cling*out1);
  #ifdef LEAVES
  if(uWorld.y>.004&&far1<46.){vec2 c=wp.xz*3.7,i=floor(c),f=fract(c)-.5;float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453),h2=fract(h*91.7);vec2 o=vec2(h2-.5,fract(h*37.3)-.5)*.5;
   float d=length((f-o)*vec2(1.,1.5+h2)),k=smoothstep(.17,.12,d)*step(.55+.4*sin(wp.x*.31+sin(wp.z*.23)*2.)*sin(wp.z*.27),h)*uWorld.y*smoothstep(.6,.8,up)*smoothstep(46.,20.,far1)*out1;
