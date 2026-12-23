@@ -38,6 +38,7 @@ const along=([[a,b],[c,d]],x,z)=>{const u=c-a,v=d-b,L=Math.hypot(u,v),t=((x-a)*u
 const ARCH=t=>.1+.62*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));   // the long footbridge
 const FLOOR=.78,hump=t=>.12+(FLOOR-.12)*t+.95*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));
 function ground(x,z){   // height of the floor under the feet
+ if(x>1500)return BATH.ground(x,z);
  {const h=railway.lift(x,z);if(h>0)return h;}if(x<-900)return railway.floor(x,z);if(z>-250)return 0;const [t,s]=along(span,x,z);if(Math.abs(s)<1.1&&t>-.04&&t<1.02)return t<0?.12*(1+t/.04):hump(t);
  {const [t,s]=along(arch,x,z);if(Math.abs(s)<1.05&&t>-.03&&t<1.03)return t<0?.1*(1+t/.03):t>1?.1*(1-(t-1)/.03):ARCH(t);}
  const r=Math.hypot(x-isle[0],z-isle[1]);if(r<isle[2]+.2)return FLOOR;
@@ -45,11 +46,11 @@ function ground(x,z){   // height of the floor under the feet
 }
 const dry=(x,z)=>{const [t,s]=along(span,x,z);if(Math.abs(s)<.78&&t>-.1&&t<1.05)return true;if(Math.hypot(x-isle[0],z-isle[1])<isle[2]-.75)return true;{const [t,s]=along(arch,x,z);if(Math.abs(s)<.76&&t>-.02&&t<1.02)return true;}const [u,v]=along(jetty,x,z);return Math.abs(v)<.9&&u>-.2&&u<.965;};
 const wet=(x,z)=>inWater(x,z)&&!dry(x,z);
-const outside=(x,z,m=0)=>{const [e,n]=inv(x,z);return e<RIM[0]+m||e>RIM[1]-m||n<RIM[2]+m||n>RIM[3]-m;};
+const outside=(x,z,m=0)=>{if(x>1500)return !BATH.has(x,z,-m-3);const [e,n]=inv(x,z);return e<RIM[0]+m||e>RIM[1]-m||n<RIM[2]+m||n>RIM[3]-m;};
 const hard=(x,z)=>outside(x,z)||inside(x,z,.27)||!!railway.touch(x,z,.3,railway.foot),blocked=(x,z)=>wet(x,z)||hard(x,z);
 const water_={free:false,jeep:false};   // world.js: ice under the wheels, a car that can wade
 function push(x,z,R,hit){   // for the car: every wall within R gives (nx,nz,depth)
- {const [e,n]=inv(x,z),EX=.8829,EZ=-.4695,NX=-.4695,NZ=-.8829;if(e<RIM[0]+R)return hit(EX,EZ,RIM[0]+R-e);if(e>RIM[1]-R)return hit(-EX,-EZ,e-RIM[1]+R);if(n<RIM[2]+R)return hit(NX,NZ,RIM[2]+R-n);if(n>RIM[3]-R)return hit(-NX,-NZ,n-RIM[3]+R);
+ if(x>1500){const [u,v]=BATH.to(x,z),r=BATH.rect;if(u<r[0]+3+R)return hit(1,0,r[0]+3+R-u);if(u>r[1]-3-R)return hit(-1,0,u-r[1]+3+R);if(v<r[2]+3+R)return hit(0,1,r[2]+3+R-v);if(v>r[3]-3-R)return hit(0,-1,v-r[3]+3+R)}else{const [e,n]=inv(x,z),EX=.8829,EZ=-.4695,NX=-.4695,NZ=-.8829;if(e<RIM[0]+R)return hit(EX,EZ,RIM[0]+R-e);if(e>RIM[1]-R)return hit(-EX,-EZ,e-RIM[1]+R);if(n<RIM[2]+R)return hit(NX,NZ,RIM[2]+R-n);if(n>RIM[3]-R)return hit(-NX,-NZ,n-RIM[3]+R);
   const q=railway.touch(x,z,R,railway.carY);if(q)return hit(...q);}
  for(const o of near(x,z)){const dx=x-o.x,dz=z-o.z,u=dx*o.c-dz*o.s,v=dx*o.s+dz*o.c,qu=Math.max(-o.w,Math.min(o.w,u)),qv=Math.max(-o.d,Math.min(o.d,v));let nu=u-qu,nv=v-qv,l=Math.hypot(nu,nv),deep;
   if(l>=R)continue;if(l>1e-4){nu/=l;nv/=l;deep=R-l}else{const a=o.w-Math.abs(u),b=o.d-Math.abs(v);if(a<b){nu=Math.sign(u)||1;nv=0;deep=a+R}else{nu=0;nv=Math.sign(v)||1;deep=b+R}}
@@ -512,6 +513,11 @@ let sown=0;
 /* ---------- assemble ---------- */
 // three.js r152 keeps one program for a material, so a material coloured by instance somewhere has to be so everywhere (else it turns black)
 const colored=new Set([concrete]);for(const c of chunks.values())for(const [,byM] of c.parts)for(const [m,a] of byM)if(a.c.some(Boolean))colored.add(m);
+/* ---------- Serpukhov (bath.js) and the way there: the end of Malakhovskoe highway ---------- */
+BATH.build({T,put,solid,board,own,frame,plain,asphalt,rand,tex,colored,geo:{unit,...geo},mats:{...mats,mat}});
+{const [a,b]=conv(109,846),[c,d]=conv(67,790),L=Math.hypot(a-c,b-d),dx=(a-c)/L,dz=(b-d)/L,ry=Math.atan2(-dx,-dz),[x,z]=conv(100,834),sx=x+dz*6.4,sz=z-dx*6.4;for(const s of [-1.7,1.7])put(cyl,plain,sx+dz*s,1.7,sz-dx*s,.1,3.4,.1,0,0,0,C('#8b8f92'));board('СЕРПУХОВ  27',sx-dx*.08,3,sz-dz*.08,ry,4.2,.9,'#2a5fa8');}
+const bathRoads=[[0,[[-74,90],[74,90]],9,'Борисовское шоссе'],[1,[[-33,86],[-33,-8]],7,''],[1,[[-33,-7.4],[43,-7.4]],7,''],[1,[[43,-7.4],[43,86]],7,'']];for(const [k,p,w] of bathRoads){const q=p.map(([u,v])=>BATH.at(u,v));townRoads.push([k,q,w,'',1]);roads.push([...q[0],...q[1],w])}
+
 for(const c of chunks.values()){
  for(const [m,q] of c.strips||[]){const g=new T.BufferGeometry(),n=new Float32Array(q.p.length);for(let i=1;i<n.length;i+=3)n[i]=1;g.setAttribute('position',new T.Float32BufferAttribute(q.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(q.u,2));g.setAttribute('normal',new T.BufferAttribute(n,3));g.setIndex(q.i);const o=new T.Mesh(g,m);o.userData.noCast=true;o.frustumCulled=false;c.g.add(o);}c.strips=null;
  for(const [g,byM] of c.parts)for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.m.length);a.m.forEach((v,i)=>o.setMatrixAt(i,v));if(colored.has(m)){const w=C('white');a.c.forEach((v,i)=>o.setColorAt(i,v||w));}if(m===ao)o.userData.noCast=true;o.frustumCulled=false;c.g.add(o);}
@@ -539,8 +545,8 @@ function frameStep(t,camera,overview,everything){
 const RU={rud1:'1-й Рудневский проезд',kuz:'улица Володи Кузьмина',conn:'улица Володи Кузьмина',chk:'улица Чкалова',gag:'улица Гагарина',gag2:'улица Гагарина',rud2:'2-й Рудневский проезд',east:'2-й Рудневский проезд',ekat:'Екатериновка',ekat2:'Екатериновка',rudW:'улица Руднева',rudE:'улица Руднева',shore:'Парк «Маяк»',shore2:'Парк «Маяк»',foot:'Парк «Маяк»',gaz:'Парк «Маяк»',park:'Парк «Маяк»'};
 const named=[[-130,56,130,56,'улица Руднева'],[-62,56,-62,-130,'улица Володи Кузьмина'],[42,56,42,-130,'1-й Рудневский проезд']];for(const k in streets)for(let i=0;i<streets[k][0].length-1;i++)named.push([...streets[k][0][i],...streets[k][0][i+1],RU[k]]);for(const [,p,,name] of townRoads)if(name&&!RU[name])for(let i=0;i<p.length-1;i++)named.push([...p[i],...p[i+1],name]);
 let nameAt=[1e9,0,''];
-function street(x,z){if(x>-60&&x<74&&z>-124&&z<48)return'';if(Math.hypot(x-nameAt[0],z-nameAt[1])<6)return nameAt[2];let q=1e9,o='';if(shore(x,z)[0]<26)o='Парк «Маяк»';else for(const [a,b,c,d,n] of named){const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1))),e=Math.hypot(x-a-u*t,z-b-v*t);if(e<q){q=e;o=n;}}nameAt=[x,z,o[0].toUpperCase()+o.slice(1)];return nameAt[2];}
-const spot=(id,title,hint,e,n)=>{const [x,z]=conv(e,n);return{id,title,hint,x,z};},metas=[spot('mayak','Парк «Маяк»','Пруд, маяк на мысу и белый мостик.',383,112),spot('station','Станция Тарусская','Вокзал, платформы и электрички.',-1090,488),spot('mall','Торговый центр','Улица Поленова, центр посёлка.',-1046,372),spot('crossing','Железнодорожный переезд','Шлагбаумы опускаются перед поездом.',-725,97),spot('square2','Площадь Ленина','Дом культуры и магазины.',-1205,238),spot('hospital','Больница','Круг на Малаховском шоссе.',-120,697),spot('press','Восточная улица','Издательство и коттеджи.',300,455),spot('loop','Благовещенская улица','Коттеджи за университетом.',655,-500)];
+function street(x,z){if(x>1500){const [u,v]=BATH.to(x,z),k=BATH.room(u,v);return {ent:'Баня №1',hall:'Баня №1 · зал',lock:'Баня №1 · раздевалка',wash:'Баня №1 · купель',steam:'Баня №1 · парная'}[k]||'Серпухов'}if(x>-60&&x<74&&z>-124&&z<48)return'';if(Math.hypot(x-nameAt[0],z-nameAt[1])<6)return nameAt[2];let q=1e9,o='';if(shore(x,z)[0]<26)o='Парк «Маяк»';else for(const [a,b,c,d,n] of named){const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1))),e=Math.hypot(x-a-u*t,z-b-v*t);if(e<q){q=e;o=n;}}nameAt=[x,z,o[0].toUpperCase()+o.slice(1)];return nameAt[2];}
+const spot=(id,title,hint,e,n)=>{const [x,z]=conv(e,n);return{id,title,hint,x,z};},metas=[{id:'banya',title:'Баня №1, Серпухов',hint:'Парная, купель, зал с буфетом. Рядом Ледовая арена.',x:BATH.X+4.5,z:BATH.Z-9,far:true},spot('mayak','Парк «Маяк»','Пруд, маяк на мысу и белый мостик.',383,112),spot('station','Станция Тарусская','Вокзал, платформы и электрички.',-1090,488),spot('mall','Торговый центр','Улица Поленова, центр посёлка.',-1046,372),spot('crossing','Железнодорожный переезд','Шлагбаумы опускаются перед поездом.',-725,97),spot('square2','Площадь Ленина','Дом культуры и магазины.',-1205,238),spot('hospital','Больница','Круг на Малаховском шоссе.',-120,697),spot('press','Восточная улица','Издательство и коттеджи.',300,455),spot('loop','Благовещенская улица','Коттеджи за университетом.',655,-500)];
 const walkers=[[streets.park[0].at(-1),streets.park[0][0]],[conv(329,117),conv(355,152)],[conv(231,-62),conv(290,-16)],[conv(-1090,420),conv(-1060,362)],[conv(-1040,520),conv(-1062,480)]].map(([a,b])=>[...a,...b,2]);
 return {sown,colored,mfk,carGeo,carM,near,street,railway,rails:TOWN.rails.map(l=>l.map(p=>conv(...p))),asphalt,streets,BOUNDS,roads,houses,pond,blocked,push,ground,inside,frameStep,metas,walkers,conv,inv,isle,noCar:null,water_,hard,wet,shore,plain,water,RU,townRoads,woodsAt:WOODS.map(o=>o.p),roadMats:[paveGrey,dirt,shoulder,gravel,dash,concrete,pave],greenery:[...cards.map(m=>[m,'leaf']),...vegetation.map(m=>[m,'leaf']),[bush,'bush'],[hosta,'bush'],[bushCore,'bush'],[needles,'fir'],[reedM,'reed'],[lake.bank.material,'reed']]};
 }

@@ -407,7 +407,7 @@ function collideCar(){
   for(const o of cars)if(o!==car&&o.root.visible)for(const k of circles(o)){const [x,z]=at(),dx=x-o.x-Math.sin(o.h)*k,dz=z-o.z-Math.cos(o.h)*k,dist=Math.hypot(dx,dz),far=(R+(o.spec.rad||WIDE))*.975;
    if(dist<far&&dist>1e-4)hit(off,dx/dist,dz/dist,far-dist);}
   let [x,z]=at();c.north.push(x,z,R,(nx,nz,deep)=>hit(off,nx,nz,deep));
-  const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
+  const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>1500)continue;if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
  }
 }
 // on a straight road without steering the car keeps to the road by itself
@@ -639,6 +639,7 @@ function body(){mark.rotation.x=pitchLean+crouch*.05;mark.rotation.z=lean;}
 
 // ---------- Camera ----------
 function camSolid(x,y,z){
+ if(x>1500){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15))return true}
  for(const [a,b,d,e] of collide){
   if(x<a-.24||x>b+.24||z<d-.24||z>e+.24)continue;
   const furniture=inHall((a+b)/2,(d+e)/2);
