@@ -525,7 +525,15 @@ body:has(#call.big:not([hidden])) #note,body:has(#call.big:not([hidden])) #askin
 #call b{display:block;white-space:nowrap}
 #knock button{display:inline-flex;align-items:center;gap:8px;padding:0 17px;border:0;border-radius:13px;background:#ffffff1f;color:#fff;font:700 16px Golos,system-ui,sans-serif;cursor:pointer}#knock .main{background:#fff;color:#14191f}
 
+#carHurt{position:fixed;z-index:12;right:calc(24px + var(--dash,144px));bottom:78px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#0d0f12b8;color:#fff;font-size:13px;line-height:1.3}#carHurt[hidden]{display:none}
+#carHurt svg{height:84px;width:50px;flex:none}#carHurt .body{fill:#0d0f12;stroke:#ffffff90;stroke-width:1.8}#carHurt [data-p]{fill:#8d939b;stroke:#0d0f12;stroke-width:1.2}#carHurt svg .h1{fill:#fff3a8}#carHurt svg .h2{fill:#ffe03a}#carHurt svg .h3{fill:#e8362f}
+#carHurt ul{list-style:none;margin:0;padding:0;min-width:176px}#carHurt li{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}#carHurt li i{font-style:normal;opacity:.8}#carHurt li.h3{color:#ff8a83}#carHurt li.h2{color:#ffe98a}
+#carHurt button{border:0;border-radius:11px;padding:9px 12px;background:#ffffff22;color:#fff;font:inherit;font-weight:600;cursor:pointer}#carHurt button:hover{background:#ffffff3a}
+.phone #carHurt{left:max(12px,env(safe-area-inset-left));right:auto;bottom:auto;top:64px;padding:6px 8px;gap:8px;font-size:11px;border-radius:13px}.phone #carHurt svg{height:52px;width:31px}.phone #carHurt ul{min-width:128px}.phone #carHurt button{padding:8px 9px}
 .biking #dash .marks,.biking #dash .needle,.biking #dash .live,.biking #dash .rail,.biking #dash .gearbox,.biking #mechDrift,.biking #dash button{display:none!important}.biking #pads [data-pad=drift]{display:none!important}
+
+.phone #meet .ib.cap,#meet .ib.cap{width:auto!important;min-width:0!important;overflow:visible}.phone #meet{width:auto!important;max-width:none!important}
+.netpanel #call:not(.big){display:none!important}
 /* instrument while driving (dash.js) */
 #mechSpeed{display:none!important}
 #dash{position:fixed;z-index:7;right:18px;bottom:18px;width:144px;height:144px;pointer-events:none;user-select:none;-webkit-user-select:none;font-family:Golos,sans-serif}
@@ -634,7 +642,7 @@ body.dashed:not(.phone) .actions{right:calc(var(--dash,144px) + 34px)!important}
 #load div{width:min(70vw,340px);height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}#load i{display:block;height:100%;width:2%;background:#f3f4f6;transition:width .3s}</style>
 <div id="load"><b>БРАТВА</b><div><i id="loadBar"></i></div><p id="loadText">Загружаю кампус и героев</p></div>
 <script>
-const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 32709, "915d4c72"], ["music.js", 4767, "97299b7f"], ["netbus.js", 8425, "40280be6"], ["heads.js", 13291, "d5b132b1"], ["wardrobe.js", 20581, "76377490"], ["facebase.js", 33621, "7d158001"], ["cars.js", 33276, "a8758260"], ["bike.js", 12356, "4cd08f40"], ["engines.js", 6118, "61136cba"], ["world.js", 45738, "47c5b132"], ["mech.js", 85235, "51ddfb7e"], ["town.js", 296227, "e637ca2d"], ["north.js", 91469, "6b941cce"], ["campus.js", 46956, "d34dc0f4"], ["game.js", 1028417, "98e41759"]];
+const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 32709, "915d4c72"], ["music.js", 4767, "97299b7f"], ["netbus.js", 8425, "40280be6"], ["heads.js", 13291, "d5b132b1"], ["wardrobe.js", 20581, "76377490"], ["facebase.js", 33621, "7d158001"], ["cars.js", 33276, "a8758260"], ["bike.js", 12356, "4cd08f40"], ["wreck.js", 12579, "e42a88ab"], ["engines.js", 6118, "61136cba"], ["world.js", 45738, "47c5b132"], ["mech.js", 89384, "d5f0734c"], ["town.js", 296227, "e637ca2d"], ["north.js", 91469, "6b941cce"], ["campus.js", 46956, "d34dc0f4"], ["game.js", 1034192, "cb0588f7"]];
 (()=>{const bar=document.getElementById('loadBar'),text=document.getElementById('loadText'),total=FILES.reduce((s,f)=>s+f[1],0);let got=0,failed=false;
 const fail=()=>{if(failed)return;failed=true;text.textContent='Не удалось загрузить игру. Проверь интернет и обнови страницу.'};
 addEventListener('error',e=>{if(e.message&&!document.getElementById('load').hidden)fail()});
