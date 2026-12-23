@@ -35,7 +35,10 @@ vec3 e=normalize(vEye),d=normalize(vDir.xyz+vec3(0.,1e-5,0.));
 vec3 v3=vec3(max(e.z,0.),abs(e.x),max(-e.z,0.)),n3=vec3(max(d.z,0.),abs(d.x),max(-d.z,0.));
 float axis=max(v3.x,max(v3.y,v3.z)),cover=1.,gloss=0.;vec3 paint;
 diffuseColor=vec4(1.);
-if(vKind.x>.5&&vKind.x<3.5){
+if(vKind.x>7.5){   // the clean head of an own hero (meface.js): one unwrap for everything
+ paint=texture2D(atlas,vec2(vA.x,1.-vA.y)).rgb;
+ if(vKind.x>8.5&&vKind.x<9.5){gloss=.4;float up=(1024.+80.-vA.y*1184.)/76.,edge=mix(.62,-.5,blink);if(blink>.02&&up>edge){paint=tone*(.93-.5*smoothstep(edge+.12,edge,up));gloss=0.;}}
+}else if(vKind.x>.5&&vKind.x<3.5){
  float c=floor(vKind.x-.5);vec2 p=c<.5?vA.xy:c<1.5?vA.zw:vB.xy;
  float square=c<.5?v3.x:c<1.5?v3.y:v3.z;
  cover=trim(p,c)*smoothstep(.985,.998,square);if(cover<.12||p.y<.015||p.x<.01||p.x>.99)discard;
@@ -72,7 +75,7 @@ else if(vKind.x>5.5&&vKind.x<6.5){
 }`)
   .replace('#include <output_fragment>',`
 float lum=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.333));
-float lit=mix(.10,.75,vLit*vKey.y);
+float lit=mix(.10,.75,vLit*vKey.y);if(vKind.x>7.5)lit=.55;
 if(gloss>.5){vec3 hv=normalize(normalize(vViewPosition)+normalize(vec3(.3,.8,.6)));paint+=vec3(.07)*pow(max(dot(normalize(vNormal),hv),0.),18.);lit=.35;}
 if(gloss>.1&&gloss<.5){vec3 hv=normalize(normalize(vViewPosition)+normalize(vec3(-.25,.55,.8)));paint+=vec3(.55)*gloss*pow(max(dot(normalize(vNormal),hv),0.),260.);}
 float limb=step(5.5,vKind.x)*step(vKind.x,6.5);
