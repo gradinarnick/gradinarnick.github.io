@@ -6,6 +6,10 @@ BATH.rect=[-74,74,-78,104];
 BATH.has=(x,z,m=0)=>{const [u,v]=BATH.to(x,z),r=BATH.rect;return u>r[0]-m&&u<r[1]+m&&v>r[2]-m&&v<r[3]+m};
 // [west, east, north, south] of every room; the washing room has two parts
 BATH.rooms={ent:[-7,7,-29,-15.2],cafe:[-26,-7,-47.1,-15.7],lock:[7,17.2,-29,-15.7],wash:[-7,17.2,-37,-29],wash2:[-7,8,-47.1,-37],steam:[8,17.2,-47.1,-37]};BATH.pool=[-6.3,1.6,-46.5,-40.6];
+BATH.seats=(()=>{const L=[];for(let u=9.4;u<16.2;u+=1.05)L.push([u,-46.72,0]);for(const v of [-45.7,-44.7]){L.push([16.8,v,-Math.PI/2]);L.push([8.4,v,Math.PI/2])}
+ for(const [v,q] of [[-15.95,[-1]],[-20.3,[-1,1]],[-24.6,[-1,1]],[-28.75,[1]]])for(const s of q)for(let u=13.3;u<16.8;u+=1.05)L.push([u,v+s*.42,s>0?0:Math.PI]);
+ for(const [u,v] of [[-3.5,-34.2],[2.6,-34.2]])for(const k of [-1.1,.1,1.2])L.push([u+k,v,0]);
+ for(const [u,v] of [[-23.2,-19.3],[-16.5,-18.6],[-23.2,-25.5],[-16.5,-26],[-23.2,-31.8],[-16.5,-32.5],[-23.2,-38.2],[-16.8,-39.2],[-23.2,-44]])for(const k of [-1,1])for(const a of [-.6,.6])L.push([u+a,v+k*1.12,k>0?Math.PI:0]);return L})();
 BATH.room=(u,v)=>{for(const k in BATH.rooms){const r=BATH.rooms[k];if(u>=r[0]&&u<=r[1]&&v>=r[2]&&v<=r[3])return k==='wash2'?'wash':k}return ''};
 BATH.ground=(x,z)=>{const [u,v]=BATH.to(x,z),F=BATH.FLOOR;if(Math.abs(u)<1.75&&v>-13.6&&v<-11.6)return F*(v+11.6)/-2;if(Math.abs(u)<1.75&&v<=-13.6&&v>-15.3)return F;
  if(Math.abs(u+16)<1.8&&v<-47){if(v>-49.6)return F;if(v>-51.6)return F*(v+51.6)/2}   // the way out to the yard
@@ -47,8 +51,6 @@ for(let i=0;i<9;i++){const a=Math.PI*(.12+.76*(i+.5)/9),r=2.16;P(Math.cos(a)*r,2
 for(const v of [-12.42,-15.1])for(let i=0;i<12;i++){const a=Math.PI*(.1+.8*(i+.5)/12),r=2.12;P(Math.cos(a)*r,2.4+Math.sin(a)*r*.62+.5,v,.5,.09,.07,'#141417',0,0,a-Math.PI/2)}P(0,3.34,-12.42,3.7,.06,.06,iron);
 board('БАНЯ №1',X,3.72,Z-12.36,0,2.3,.5,null,'#e9c987');
 for(const s of [-1,1]){P(s*1.35,2.95,-15.02,.2,.34,.2,'#201d1a');B(lampM,s*1.35,2.95,-14.9,.14,.24,.2)}
-// the open door of dark iron
-for(const s of [-1,1])P(s*1.36,F+1.12,-14.86,.08,2.2,.86,'#4b4a4d',s*.42);
 /* ---- rooms, after the photographs: the hall with the pay desk, the cafe on the left with a way to the yard, sofas on the right, then the washing room with the pool in the far left corner and the steam room ---- */
 const tile=(a,j,n,size,k=.42)=>lit(surfaced(256,(g,w)=>{g.fillStyle=j;g.fillRect(0,0,w,w);const q=w/n;for(let i=0;i<n;i++)for(let k=0;k<n;k++){g.fillStyle=a[(rand()*a.length)|0];g.fillRect(i*q+1.5,k*q+1.5,q-3,q-3)}},size),k);
 const inBrick=lit(surfaced(512,(g,w)=>{g.fillStyle='#8d6231';g.fillRect(0,0,w,w);const n=36,h=w/n;for(let j=0;j<n;j++)for(let i=-1;i<11;i++){const x=i*51.2+(j%2)*25.6,q=rand();g.fillStyle=q<.3?'#dba04f':q<.65?'#d3964a':q<.9?'#e0ab5c':'#c88a40';g.fillRect(x,j*h,48.6,h-2.2)}},4),.36),
@@ -118,8 +120,16 @@ board('ПАРНАЯ',X+11,F+3.35,Z-36.86,0,1.9,.45,'#e9dfc6','#3b2616');for(let 
 for(let i=0;i<5;i++)W(plank,11,.25*(i+1)-.04,-41.35-i*.36,3.6,.08,.4,Math.PI/2*0);for(const s of [9.2,12.8])W(plank,s,.62,-42.1,.1,.24,2.2,0,.6);flr(plank,8,17.2,-47.1,-43,F+1.25);W(plank,11,.58,-43.06,3.6,1.1,.05);W(plank,12.6,1.18,-42.98,9.2,.14,.1);for(const [a,b] of [[8,9.2],[12.8,17.2]]){W(plank,(a+b)/2,.58,-43.04,b-a,1.1,.06);S((a+b)/2,-43,b-a,.14,F+2.3)}for(const u of [12.95,16.9])W(inBrick,u,.58,-42.85,.45,1.15,.4);
 for(const u of [12.8,14.3,15.8,17.1,9.2,8.1])W(plank,u,1.85,-43,.12,1.2,.12);for(const y of [1.7,2.35])for(const [a,b] of [[8,9.2],[12.8,17.2]])W(plank,(a+b)/2,y,-43,b-a,.12,.07);W(plank,12.8,1.5,-42.1,.07,.12,2.2,0,.6);
 for(const [u,v,w,d] of [[12.6,-46.75,9,.6],[16.85,-45,.6,3],[8.35,-45,.6,3]]){W(plank,u,1.25+.48,v,w,.08,d);W(plank,u,1.25+.22,v,w*.96,.44,d*.6);S(u,v,w,d,F+1.8)}
-B(brick,15.9,F+1.2,-39,2.2,2.4,2);S(15.9,-39,2.2,2,H);B(brick,15.9,(F+2.4+H)/2,-39.4,.9,H-F-2.4,.8);I(14.76,.7,-39,.06,.7,.8,'#1d1d20');B(fire,14.72,F+.7,-39,.04,.32,.5);I(14.76,1.7,-39,.06,.55,1.1,'#2a2a2d');for(let i=0;i<18;i++)put(blob,glowy,X+15.1+(i%6)*.3+rand()*.08,F+2.5+rand()*.1,Z-38.4-((i/6)|0)*.36,.34,.28,.32,rand()*3,0,0,C(['#6d6a66','#837e78','#575551'][i%3]));
-W(plank,9,.55,-38.6,.6,.08,.6);for(const a of [-.22,.22])for(const b of [-.22,.22])W(plank,9+a,.27,-38.6+b,.07,.54,.07);Y(9,.68,-38.6,.34,.18,'#9aa1a5');Y(9,.76,-38.6,.29,.01,'#4a9ab8');S(9,-38.6,.6,.6,F+.7);for(const v of [-39.5,-44])for(const u of [8.12,17.08]){I(u,2.6,v,.12,.3,.3,'#4a250c');B(fire,u,F+2.6,v,.14,.18,.18)}for(let i=0;i<4;i++)put(blob,glowy,X+8.25,F+1.9,Z-40.2-i*.5,.3,.6,.4,0,0,0,C(i%2?'#4f6b2c':'#5d7a35'));
+{const su=15.08,sv=-39.92,sw=4.08,sd=5.72,top=2.95;W(inBrick,su,top/2,sv,sw,top,sd);W(inBrick,su,.16,sv,sw+.14,.32,sd+.1);W(inBrick,su,top-.1,sv,sw+.16,.2,sd+.1);W(inBrick,su+.5,(top+HI)/2,sv-.6,2,HI-top,1.9);S(su,sv,sw+.1,sd,H);
+ const x=su-sw/2;for(const [v,y,w,h] of [[-38.6,.85,1.15,.95],[-41.1,1.75,1.3,1.15]]){for(const k of [-1,1]){I(x-.05,y,v+k*(w/2+.06),.1,h+.24,.12,'#26262a');I(x-.05,y+k*(h/2+.06),v,.1,.12,w+.24,'#26262a')}}
+ // the fire door stands ajar, the big iron door of the stone chamber is above the stones
+ B(fire,x-.012,F+.85,-38.6,.03,.8,1);I(x-.03,.85,-38.6,.02,.95,.05,'#1b1b1d');for(let i=0;i<4;i++)I(x-.03,.55+i*.2,-38.6,.02,.045,1.1,'#1b1b1d');I(x-.32,.85,-38,.06,.95,1.05,'#303035',1.1);
+ I(x-.02,1.75,-41.1,.03,1.15,1.3,'#141416');for(let i=0;i<22;i++)put(blob,glowy,X+x+.02-rand()*.06,F+1.28+((i/8)|0)*.2,Z-41.62+(i%8)*.15,.2,.22,.2,rand()*3,0,0,C(['#7d7872','#968f87','#5f5b57','#8a5a45'][i%4]));I(x-.3,1.75,-41.75,.06,1.15,1.25,'#303035',-1.1);I(x-.05,2.42,-40.2,.06,.3,.3,'#3a3a40');
+ // stones in an iron basket on top, seen from the platform
+ for(const [a,b,w,d] of [[13.6,-42.2,1.1,.05],[13.6,-41.1,1.1,.05],[13.08,-41.65,.05,1.1],[14.12,-41.65,.05,1.1]])I(a,top+.18,b,w,.36,d,'#26262a');for(let i=0;i<26;i++)put(blob,glowy,X+13.22+(i%5)*.19+rand()*.05,F+top+.16+((i/13)|0)*.2+rand()*.06,Z-42.05+((i/5|0)%5)*.2,.3,.26,.28,rand()*3,0,0,C(['#6d6a66','#837e78','#575551'][i%3]));
+ // firewood beside the door and a long poker
+ for(let r=0;r<4;r++)for(let q=0;q<5-r;q++)put(cyl,burnt,X+12.72,F+.09+r*.15,Z-37.42-q*.17-r*.085,.16,.5,.16,0,0,Math.PI/2);S(12.72,-37.75,.5,.95,F+.7);I(x-.06,1.1,-39.5,.03,1.5,.03,'#1b1b1d',0,.06)}
+W(plank,9,.55,-38.6,.6,.08,.6);for(const a of [-.22,.22])for(const b of [-.22,.22])W(plank,9+a,.27,-38.6+b,.07,.54,.07);Y(9,.68,-38.6,.34,.18,'#9aa1a5');Y(9,.76,-38.6,.29,.01,'#4a9ab8');S(9,-38.6,.6,.6,F+.7);for(const [u,v] of [[8.12,-39.5],[8.12,-44],[17.08,-44]]){I(u,2.6,v,.12,.3,.3,'#4a250c');B(fire,u,F+2.6,v,.14,.18,.18)}for(let i=0;i<4;i++)put(blob,glowy,X+8.25,F+1.9,Z-40.2-i*.5,.3,.6,.4,0,0,0,C(i%2?'#4f6b2c':'#5d7a35'));
 /* the yard behind: steps, paving, the big arbour of brick, thujas, a fence */
 {P(-16,F/2,-48.6,3.8,F-.02,2,'#8d9092');for(let i=0;i<6;i++)P(-16,(5-i)*.075+.06,-49.76-i*.333,3.7,(6-i)*.15-.02,.34,'#a0a3a5');for(const s of [-1.9,1.9]){for(let k=0;k<7;k++)P(-16+s,F+.45,-47.9-k*.28,.03,.9,.03,iron);P(-16+s,F+.92,-48.75,.05,.05,1.9,iron);P(-16+s,.95,-50.6,.05,.05,2.2,iron,0,-Math.atan2(F,2)*-1);S(-16+s,-49.6,.14,4,2);put(cyl,plain,X-16+s,F+1.6,Z-49.5,.08,3.2,.08,0,0,0,C(iron))}P(-16,F+3.25,-48.7,4.4,.08,2.4,'#26262a',0,.06);
  const pav=surfaced(256,(g,w)=>{for(let i=0;i<8;i++)for(let k=0;k<8;k++){g.fillStyle=(i+k)%2?'#c9b98e':'#8c8576';g.fillRect(i*32+1,k*32+1,30,30)}},1.6);flat(pav,-24,-54.5,-3,-51.2,.05);flat(pav,-17.6,-66,-14.4,-54.5,.051);flat(pav,-24,-61,-17.6,-58.4,.052);flat(pav,-14.4,-61,-4,-58.4,.052);
