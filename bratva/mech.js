@@ -567,7 +567,7 @@ function walk(dt,dir,running){
  else{stamina=Math.min(100,stamina+(input?11:22)*dt);if(stamina>30)tired=false}
  const run=running&&!tired,deep=WORLD.swim(player.x,player.z),icy=WORLD.frozen&&c.north.wet(player.x,player.z);if(deep>.45&&c.jump===0)c.vert=0;
  let speed=vel.length(),a=speed>.01?Math.atan2(vel.x,vel.z):mark.rotation.y,accel=0;
- const grounded=c.jump===0,top=icy?lerp(6.2,17.5,iceBoost):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(performance.now()-iceTap>420)iceBoost=Math.max(0,iceBoost-dt*.34);if(icy&&!onIce){onIce=true;iceBoost=0;notify(PHONE?'Ты на коньках. Жми кнопку с коньком много раз, чтобы разогнаться':'Ты на коньках. Много раз жми Shift, чтобы разогнаться, R — трюк')}else if(!icy&&skates<.02){onIce=false;iceBoost=0}glideSound(icy&&c.jump===0?speed:0,.5+.5*Math.abs(Math.sin(c.stride)),dt);
+ const grounded=c.jump===0,top=icy?lerp(6.2,17.5,iceBoost):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(performance.now()-iceTap>420)iceBoost=Math.max(0,iceBoost-dt*.34);if(icy&&!onIce){onIce=true;iceBoost=0;notify(PHONE?'Коньки: часто жми кнопку разгона. Трюк: нажми, а чтобы выбрать, подержи':'Коньки: Shift много раз — разгон, R — трюк, подержи R — выбрать')}else if(!icy&&skates<.02){onIce=false;iceBoost=0}glideSound(icy&&c.jump===0?speed:0,.5+.5*Math.abs(Math.sin(c.stride)),dt);
  if(input){
   const want=Math.atan2(dir.x,dir.z),diff=angle(want-a),plant=grounded&&speed>2.6&&Math.abs(diff)>2.2;
   if(speed<1.2&&grounded)a=want;

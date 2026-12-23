@@ -94,4 +94,4 @@ async function netOpen(room,info,on){
 }
 
 // While somebody types in the chat, the game must not see the keys. This file loads before the game, so it is asked first.
-for(const n of ['keydown','keyup','keypress'])addEventListener(n,e=>{if(e.target?.id==='sayText'){e.stopImmediatePropagation();if(n==='keydown')window.sayKey?.(e)}},true);
+for(const n of ['keydown','keyup','keypress'])addEventListener(n,e=>{if(e.target?.id==='sayText'||e.target?.id==='talkText'){e.stopImmediatePropagation();if(n==='keydown')window.sayKey?.(e)}},true);

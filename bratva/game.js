@@ -3774,10 +3774,11 @@ const netEl={};
 {const box=document.createElement('div');box.id='net';box.innerHTML=`
 <button id="netCount" hidden></button><button id="netFight" hidden></button><button id="netEye" hidden></button>
 <div id="netAsk" hidden><b></b><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
-<div id="netPanel" hidden><div class="box"><header><b>Играем вместе</b><button data-n="close" class="main">Закрыть</button></header>
-<p id="netState"></p><div id="netList"></div>
-<div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="owner" hidden>Почты, IP и жалобы</button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
- document.body.append(box);for(const id of ['netCount','netFight','netEye','netAsk','netPanel','netState','netList'])netEl[id]=$(id)}
+<div id="netPanel" hidden><div class="box"><header><nav><button data-n="who"><i class="ti i-people"></i>Игроки</button><button data-n="all"><i class="ti i-chat"></i>Общий чат</button><button data-n="own"><i class="ti i-phone"></i>Личное</button><button data-n="place"><i class="ti i-room"></i>Комната</button></nav><button data-n="close" class="ib i-close" aria-label="Закрыть" title="Закрыть"></button></header>
+<section data-tab="who"><div class="voice"><p></p><button data-n="mic"></button></div><div id="netList"></div></section>
+<section data-tab="talk"><div id="talkWith"></div><form id="talkForm"><input id="talkText" maxlength="140" autocomplete="off" enterkeyhint="send"><button class="ib i-send" aria-label="Отправить"></button></form><div id="talkFast"></div><div id="talkLog" aria-live="polite"></div></section>
+<section data-tab="place"><p id="netState"></p><div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="owner" hidden>Почты, IP и жалобы</button><button data-n="leave">Выйти из игры по сети</button></div></section></div></div>`;
+ document.body.append(box);for(const id of ['netCount','netFight','netEye','netAsk','netPanel','netState','netList','talkWith','talkForm','talkText','talkFast','talkLog'])netEl[id]=$(id)}
 const netTidy=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g,'').trim().slice(0,n);
 const netRoomName=s=>netTidy(s,24).toLowerCase().replace(/[^a-zа-яё0-9-]/g,'');
 const netNum=(v,a,b,d=0)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
@@ -4094,10 +4095,11 @@ netEl.netEye.onclick=()=>{const id=netEl.netEye.dataset.id;if(!NET.players.has(i
 
 /* ---- chat: everybody in the room sees it, or one player when it is written from the list ---- */
 {const box=document.createElement('div');box.id='say';box.hidden=true;box.innerHTML='<div id="sayLog" aria-live="polite"></div><form id="sayForm" hidden><button type="button" id="sayTo" hidden></button><input id="sayText" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Сообщение всем"><button class="main" aria-label="Отправить"></button></form><div id="sayFast"></div><button id="sayOpen" aria-label="Чат"></button>';document.body.append(box);for(const id of ['say','sayLog','sayForm','sayText','sayOpen','sayTo','sayFast'])netEl[id]=$(id)}
-const SAY_KEEP=40,SAY={to:null};let sayLast=0,sayHide=0;
+const SAY_KEEP=40,SAY={to:null,log:[],un:new Map(),tab:'who',peer:null};let sayLast=0,sayHide=0;
 const sayTidy=t=>netTidy(String(t??'').replace(/\s+/g,' '),140);
 function sayLine(name,text,mine,own){   // own: the id of the other one, when nobody else sees it
  const p=document.createElement('p'),b=document.createElement('b');b.textContent=name+': ';p.append(b,text);if(mine)p.className='mine';if(own){p.classList.add('own');p.dataset.id=own;p.title='Ответить лично'}netEl.sayLog.append(p);while(netEl.sayLog.children.length>SAY_KEEP)netEl.sayLog.firstChild.remove();
+ talkKeep(name,text,mine,own);
  netEl.sayLog.scrollTop=1e6;netEl.say.classList.add('fresh');clearTimeout(sayHide);sayHide=setTimeout(()=>netEl.say.classList.remove('fresh'),own&&!mine?14000:7000);
 }
 function sayClear(p){const o=p.bubble;if(!o)return;o.parent?.remove(o);o.material.map.dispose();o.material.dispose();p.bubble=null}
@@ -4111,17 +4113,18 @@ function sayGot(p,t,own){t=sayTidy(t);if(!t)return;const now=performance.now();i
 function sayAim(id){const p=NET.players.get(id);SAY.to=p?id:null;netEl.sayTo.hidden=!p;if(p){netEl.sayTo.textContent=p.name;netEl.sayTo.title='Писать всем'}netEl.sayText.placeholder=p?'Увидит только '+p.name:'Сообщение всем'}
 // On a phone the keyboard takes half of the screen, so it comes only when the field is touched; short answers go without it.
 function sayShow(on,to=null,type=!PHONE){if(on&&!NET.on)return;netEl.sayForm.hidden=!on;netEl.say.classList.toggle('typing',on);netEl.say.classList.remove('all');document.body.classList.toggle('saying',on);if(on){sayAim(to);document.body.classList.remove('saynew');keys.clear();netEl.sayLog.scrollTop=1e6;if(type)netEl.sayText.focus()}else{SAY.to=null;netEl.sayText.blur();if(!PHONE)renderer.domElement.focus()}}
-function saySend(quick){
- const t=sayTidy(quick||netEl.sayText.value),now=performance.now();if(!t){sayShow(false);return}if(now-sayLast<700)return;const to=SAY.to;if(to&&!NET.players.has(to)){sayAim(null);notify('Этот игрок уже вышел');return}sayLast=now;if(!quick)netEl.sayText.value='';
+function sayPut(t,to){   // -> true when it has gone
+ t=sayTidy(t);const now=performance.now();if(!t||now-sayLast<700)return false;if(to&&!NET.players.has(to)){notify('Этот игрок уже вышел');return false}sayLast=now;
  if(to){sayLine('Ты → '+NET.players.get(to).name,t,true,to);NET.bus.send(to,{k:'say',t,own:1})}
- else{sayLine(NET.name||'Я',t,true);if(!NET.players.size)sayLine('Игра','Пока в комнате только ты. Отправь друзьям ссылку');for(const id of NET.players.keys())NET.bus.send(id,{k:'say',t})}
- sayShow(false)}
-for(const t of ['Привет','Иди сюда','Погнали','Подожди','Пока']){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>saySend(t);netEl.sayFast.append(b)}
+ else{sayLine(NET.name||'Я',t,true);if(!NET.players.size)sayLine('Игра','Пока в комнате только ты. Отправь друзьям ссылку');for(const id of NET.players.keys())NET.bus.send(id,{k:'say',t})}return true}
+function saySend(quick){const t=sayTidy(quick||netEl.sayText.value);if(!t){sayShow(false);return}if(SAY.to&&!NET.players.has(SAY.to)){sayAim(null);notify('Этот игрок уже вышел');return}if(!sayPut(t,SAY.to))return;if(!quick)netEl.sayText.value='';sayShow(false)}
+for(const t of ['Привет','Иди сюда','Погнали','Подожди','Пока']){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>saySend(t);netEl.sayFast.append(b);const q=b.cloneNode(true);q.onclick=()=>sayPut(t,SAY.tab==='own'?SAY.peer:null);netEl.talkFast.append(q)}
 netEl.sayTo.onclick=()=>{sayAim(null);if(!PHONE)netEl.sayText.focus()};
 netEl.sayLog.onclick=e=>{const p=e.target.closest('p');if(p?.dataset.id&&NET.players.has(p.dataset.id)){sayShow(true,p.dataset.id);return}netEl.say.classList.toggle('all');netEl.sayLog.scrollTop=1e6};
-window.sayKey=e=>{if(e.key==='Escape'){e.preventDefault();sayShow(false)}};
+// Esc closes; so does T while nothing is written yet (with Shift it is a letter)
+window.sayKey=e=>{if(e.key==='Escape'||e.code==='KeyT'&&!e.target.value&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(e.repeat)return;if(e.target.id==='talkText')netShut();else sayShow(false)}};
 netEl.sayForm.onsubmit=e=>{e.preventDefault();saySend()};netEl.sayOpen.onclick=()=>sayShow(netEl.sayForm.hidden);
-addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&NET.on&&!choosing&&started&&!/INPUT/.test(e.target.tagName)){e.preventDefault();sayShow(true)}});
+addEventListener('keydown',e=>{if(e.repeat||!NET.on||choosing||!started||/INPUT|TEXTAREA/.test(e.target.tagName))return;const open=!netEl.netPanel.hidden;if(e.code==='KeyT'){e.preventDefault();if(open)netShut();else sayShow(netEl.sayForm.hidden)}else if(e.code==='KeyP'&&!mechRace&&!duel){e.preventDefault();open?netShut():netOpenTab()}else if(e.code==='Escape'){if(open)netShut();else if(!netEl.sayForm.hidden)sayShow(false)}});
 
 /* ---- garage: any car, any colour, beside you ---- */
 {let studio=null;const shots=new Map();
@@ -4166,14 +4169,31 @@ const uiIcon=(b,icon,name)=>{b.className='ib i-'+icon;b.textContent='';b.title=n
 const meetEl=document.createElement('div');meetEl.id='meet';meetEl.hidden=true;{const b=document.createElement('b'),say=document.createElement('button');uiIcon(netEl.netFight,'fight','Вызвать на бой'+(PHONE?'':' · G'));netEl.netFight.hidden=false;uiIcon(say,'chat','Написать лично');say.onclick=()=>NET.close&&sayShow(true,NET.close);meetEl.append(b,netEl.netFight,say);document.body.append(meetEl)}
 netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
+const netShut=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');netEl.talkText.blur();if(!PHONE)renderer.domElement.focus()};
+function netOpenTab(tab,peer){if(tab)SAY.tab=tab;else if(SAY.un.size)SAY.tab=[...SAY.un.keys()].some(k=>k!=='all')?'own':'all';else SAY.tab='who';if(peer)SAY.peer=peer;else if(!tab&&SAY.tab==='own')SAY.peer=[...SAY.un.keys()].find(k=>k!=='all');
+ if(!netEl.sayForm.hidden)sayShow(false);keys.clear();netEl.netPanel.hidden=false;document.body.classList.add('netpanel');netPanel();if(!PHONE&&(SAY.tab==='all'||SAY.tab==='own'))netEl.talkText.focus()}
+/* what has been said: one list for all and one for each player */
+const talkOpen=k=>!netEl.netPanel.hidden&&(k==='all'?SAY.tab==='all':SAY.tab==='own'&&SAY.peer===k);
+function talkKeep(name,text,mine,own){const k=own||'all';SAY.log.push({k,name:mine?'Ты':own?NET.players.get(own)?.name||name:name,text,mine,at:new Date().toTimeString().slice(0,5)});if(SAY.log.length>200)SAY.log.shift();if(!mine&&!talkOpen(k))SAY.un.set(k,(SAY.un.get(k)||0)+1);if(own&&!SAY.peer)SAY.peer=own;talkMarks();if(talkOpen(k))talkDraw()}
+function talkMarks(){let own=0;for(const [k,v] of SAY.un)if(k!=='all')own+=v;netEl.netCount.classList.toggle('unread',own>0);for(const [k,v] of [['all',SAY.un.get('all')||0],['own',own]]){const b=netEl.netPanel.querySelector(`nav [data-n=${k}]`);if(v)b.dataset.new=v;else delete b.dataset.new}}
+function talkDraw(){const own=SAY.tab==='own',k=own?SAY.peer:'all',p=own&&NET.players.get(k);if(k){SAY.un.delete(k);if(own)document.body.classList.remove('saynew')}talkMarks();
+ const box=netEl.talkWith;box.hidden=!own;if(own){const l=[...NET.players.values()].map(q=>{const b=document.createElement('button');b.textContent=q.name;b.className=q.id===k?'on':'';if(SAY.un.get(q.id))b.dataset.new=SAY.un.get(q.id);b.onclick=()=>{SAY.peer=q.id;talkDraw();if(!PHONE)netEl.talkText.focus()};return b});box.replaceChildren(...l);if(p)box.append(callRow(p));if(!l.length)box.textContent='Пока в комнате никого, писать и звонить некому'}
+ const off=own&&!p;netEl.talkForm.hidden=off;netEl.talkFast.hidden=off;netEl.talkText.placeholder=own?p?'Увидит только '+p.name:'':'Сообщение всем в комнате';
+ const list=SAY.log.filter(m=>m.k===k).reverse().map(m=>{const e=document.createElement('p'),b=document.createElement('b'),t=document.createElement('small');b.textContent=m.name;t.textContent=m.at;e.className=m.mine?'mine':'';e.append(b,t,document.createElement('br'),m.text);return e});if(!list.length&&!off){const e=document.createElement('p');e.className='none';e.textContent=own?'С этим игроком вы ещё не переписывались':'Здесь появятся сообщения всей комнаты';list.push(e)}netEl.talkLog.replaceChildren(...list)}
+netEl.talkForm.onsubmit=e=>{e.preventDefault();if(sayPut(netEl.talkText.value,SAY.tab==='own'?SAY.peer:null))netEl.talkText.value=''};
 function netPanel(){
- netEl.netCount.textContent=NET.players.size+1;
- netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle()+'. '+(NET.players.size?'Подойди к другу или вызови его отсюда.':'Пока ты один. Отправь друзьям ссылку.');
- netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);uiIcon(go,'fight','Вызвать на бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');sayShow(true,p.id,true)};if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(say,callRow(p),go,raceRow(p),voiceRow(p));row.append(b,s,w);return row}));
- netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Другая комната';netEl.netPanel.querySelector('[data-n=owner]').hidden=!modIs();
+ netEl.netCount.textContent=NET.players.size+1;if(SAY.peer&&!NET.players.has(SAY.peer)){SAY.un.delete(SAY.peer);SAY.peer=null}if(!SAY.peer)SAY.peer=[...SAY.un.keys()].find(k=>k!=='all')||NET.players.keys().next().value||null;for(const k of SAY.un.keys())if(k!=='all'&&!NET.players.has(k))SAY.un.delete(k);talkMarks();
+ const P=netEl.netPanel,talk=SAY.tab==='all'||SAY.tab==='own';for(const b of P.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.n===SAY.tab);for(const s of P.querySelectorAll('section'))s.hidden=s.dataset.tab!==(talk?'talk':SAY.tab);if(P.hidden)return;
+ netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle();
+ const mic=P.querySelector('[data-n=mic]');mic.textContent=VOICE.on?'Выключить микрофон':'Включить микрофон';mic.classList.toggle('main',!VOICE.on);P.querySelector('.voice p').textContent=!NET.players.size?'Пока ты один. Ссылка для друзей во вкладке «Комната».':VOICE.call?'Ты в личном разговоре':'Голос рядом слышат все. Далеко: звони лично.';
+ netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);uiIcon(go,'fight','Вызвать на бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>netOpenTab('own',p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(callRow(p),say,go,raceRow(p),voiceRow(p));row.append(b,s,w);return row}));
+ if(talk)talkDraw();
+ P.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;P.querySelector('[data-n=room]').textContent='Другая комната';P.querySelector('[data-n=owner]').hidden=!modIs();
 }
-netEl.netCount.onclick=()=>{netPanel();netEl.netPanel.hidden=false;document.body.classList.add('netpanel')};
-netEl.netPanel.onclick=async e=>{const k=e.target.dataset?.n;if(!k)return;const close=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')};
+netEl.netCount.onclick=()=>netOpenTab();
+netEl.netPanel.onclick=async e=>{if(e.target===netEl.netPanel){netShut();return}const k=e.target.closest('[data-n]')?.dataset.n;if(!k)return;const close=netShut;
+ if(k==='who'||k==='all'||k==='own'||k==='place'){haptic('tap');netOpenTab(k);return}
+ if(k==='mic'){await voiceToggle();netPanel();return}
  if(k==='close')close();
  if(k==='copy'){try{await navigator.clipboard.writeText(netLink());e.target.textContent='Ссылка скопирована'}catch{netEl.netState.textContent=netLink()}setTimeout(()=>e.target.textContent='Скопировать ссылку',2500)}
  if(k==='name'){close();regOpen()}
@@ -4202,25 +4222,71 @@ function lifeGot(p,m){p.score={r:Math.round(netNum(+m.r,-500,1e6)),s:netNum(+m.s
 
 /* ---- poses shared by the own hero and by friends: what the arms do while the legs walk ---- */
 const lifeCart=movesPose({sx:.16,hx:-.1,aR:-.5,aRz:.06,eR:-.3,aL:-.5,aLz:.06,eL:-.3,in:-.12}),lifeSweepA=movesPose({sx:.26,sy:.42,hx:.24,aR:-.62,aRz:-.12,eR:-1.95,aL:-.62,aLz:-.12,eL:-.38,in:.34}),lifeSweepB=movesPose({sx:.3,sy:-.38,hx:.24,aR:-.5,aRz:.05,eR:-1.9,aL:-.82,aLz:.12,eL:-.3,in:.18});
-const lifeActs={jab:1,jab2:1,upper:1,hurt:1,down:2,sweep:1,cart:1,swallow:1,whirl:1,pistol:1,axel:1,flip:1};
-// figures on the ice: name, length, pose of the whole body, turn (how far round, how far over) at the time t of the figure
-const TRICKS={
- swallow:['Ласточка',2.4,{sx:1.02,hx:-.75,aR:-.35,aRz:1.45,eR:-.05,aL:-.35,aLz:1.45,eL:-.05,gR:-.12,kR:.12,gL:1.25,kL:.05,in:0},()=>[0,0]],
- whirl:['Волчок',2.6,{sx:-.03,hx:-.12,aR:-2.95,aRz:.16,eR:-.12,aL:-2.95,aLz:.16,eL:-.12,gR:.02,kR:.04,gL:-.5,kL:1.25,gLz:-.1,in:0},t=>[17*Math.min(t,2.35)-1.6*Math.sin(Math.min(t,.6)*2.6),0]],
- pistol:['Пистолетик',2.3,{sx:.42,hx:-.35,aR:-1.45,aRz:.12,eR:-.1,aL:-1.45,aLz:.12,eL:-.1,gR:-1.75,kR:2.25,gL:-1.5,kL:.05,in:.05},()=>[0,0]],
- axel:['Аксель',.86,{sx:0,hx:0,aR:-.95,aRz:-.25,eR:-1.9,aL:-.95,aLz:-.25,eL:-1.9,gR:.02,kR:.06,gL:-.22,kL:.35,gLz:-.12,in:.6},t=>[Math.PI*5*Math.min(1,t/.8),0]],
- flip:['Сальто',.9,{sx:.5,hx:.35,aR:-1.1,eR:-1.5,aL:-1.1,eL:-1.5,gR:-1.75,kR:2.0,gL:-1.75,kL:2.0,in:.2},t=>[0,-Math.PI*2*Math.min(1,Math.max(0,t-.04)/.78)]]};
-for(const k in TRICKS)TRICKS[k][2]=movesPose(TRICKS[k][2]);
-const TRICK={k:'',t:0,n:{air:0,ice:0}};
-function trickGo(){if(!mech.onIce||!lifeRoam()||JOB.on||HIT.down||TRICK.k)return;const air=jump>.05,v=Math.hypot(vel.x,vel.z);let k;if(air||v>5.5){k=['axel','flip'][TRICK.n.air++%2];if(!air)vert=7.1;else vert=Math.max(vert,4.4)}else k=['whirl','swallow','pistol'][TRICK.n.ice++%3];TRICK.k=k;TRICK.t=0;haptic('pick');notify(TRICKS[k][0])}
-function trickStep(dt){if(!TRICK.k)return;TRICK.t+=dt;const T_=TRICKS[TRICK.k],air=TRICK.k==='axel'||TRICK.k==='flip';if(TRICK.t>T_[1]||!lifeRoam()||!mech.onIce&&!air||air&&jump===0&&vert===0&&TRICK.t>.2){if(air&&jump===0)haptic('good');TRICK.k=''}}
+const lifeActs={jab:1,jab2:1,upper:1,hurt:1,down:2,sweep:1,cart:1};
+/* figures on the ice: n name, T length, kind g glide, s on the spot, a in the air; p pose or pose(t); r(t) turn [round, over, sideways, lift]; w points; v how high it jumps */
+const TRICKS=(()=>{
+ const P=movesPose,PI2=Math.PI*2,run=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a))),soft=q=>q*q*(3-2*q),none=()=>[0,0],spin=(n,T)=>t=>[PI2*n*soft(run(t,0,T)),0],arms=(a,z,e=-.05)=>({aR:a,aRz:z,eR:e,aL:a,aLz:z,eL:e,in:0});
+ const tuck={sx:.5,hx:.35,aR:-1.1,eR:-1.5,aL:-1.1,eL:-1.5,gR:-1.75,kR:2,gL:-1.75,kL:2,in:.2},wrap={sx:0,hx:0,aR:-.95,aRz:-.25,eR:-1.9,aL:-.95,aLz:-.25,eL:-1.9,gR:.02,kR:.06,gL:-.22,kL:.35,gLz:-.12,in:.6},line={sx:-.05,...arms(-2.95,.12),gR:.02,kR:.04,gL:.02,kL:.04};
+ const D={
+  swallow:['Ласточка',2.4,'g',80,{sx:1.02,hx:-.75,...arms(-.35,1.45),gR:-.12,kR:.12,gL:1.25,kL:.05},none],
+  pistol:['Пистолетик',2.3,'g',80,{sx:.42,hx:-.35,...arms(-1.45,.12,-.1),gR:-1.75,kR:2.25,gL:-1.5,kL:.05,in:.05},none],
+  eagle:['Кораблик',2.6,'g',110,{sx:-.22,hx:-.1,...arms(-.1,1.5),gR:-.25,gRz:.62,kR:.35,gL:-.25,gLz:.62,kL:.35},t=>[PI2*soft(run(t,0,2.6)),0]],
+  bauer:['Ина Бауэр',2.4,'g',130,{sx:-.55,hx:-.5,...arms(-2.2,1.1),gR:-1.05,kR:1.25,gL:.75,kL:.05},none],
+  split:['Шпагат',2.2,'g',150,{sx:.05,hx:-.05,...arms(-.1,1.5),gR:-1.5,kR:.02,gL:1.45,kL:.04},none],
+  knees:['На коленях',2.2,'g',100,{sx:-.38,hx:-.3,...arms(-.4,1.35,-.2),gR:-.05,gRz:.12,kR:1.62,gL:-.05,gLz:.12,kL:1.62},none],
+  hydro:['Гидроблейд',2.6,'g',160,{sx:.75,sz:.25,hx:-.5,aR:-.5,aRz:.9,eR:-.05,aL:-.3,aLz:1.4,eL:-.05,gR:-1.7,kR:2.2,gL:-.25,gLz:1.25,kL:.05,in:0},t=>[PI2*1.5*soft(run(t,0,2.6)),0]],
+  back:['Спиной вперёд',2.6,'g',70,t=>P({sx:.22,hx:-.1,...arms(-.3,.6+.12*Math.sin(t*7),-.4),gR:-.3+.35*Math.sin(t*7),kR:.5-.3*Math.sin(t*7),gL:-.3-.35*Math.sin(t*7),kL:.5+.3*Math.sin(t*7)}),t=>[Math.PI*(soft(run(t,0,.35))+soft(run(t,2.25,2.6))),0]],
+  whirl:['Волчок',2.6,'s',90,{sx:-.03,hx:-.12,...arms(-2.95,.16,-.12),gR:.02,kR:.04,gL:-.5,kL:1.25,gLz:-.1},spin(6,2.6)],
+  sit:['Волчок сидя',2.6,'s',120,{sx:.55,hx:-.3,...arms(-1.4,.05,-.1),gR:-1.75,kR:2.25,gL:-1.45,kL:.06,in:.1},spin(5,2.6)],
+  camel:['Либела',2.6,'s',130,{sx:1.05,hx:-.7,...arms(-.3,1.45),gR:-.1,kR:.1,gL:1.35,kL:.05},spin(4,2.6)],
+  biel:['Бильман',2.6,'s',180,{sx:-.42,hx:-.35,...arms(-3.05,.05,-.35),gR:.05,kR:.05,gL:1.35,kL:1.75},spin(5,2.6)],
+  dance:['Вприсядку',2.8,'s',140,t=>{const q=Math.sin(t*8.5),a=Math.max(0,q),b=Math.max(0,-q);return P({sx:.12,hx:-.1,aR:-1.25,aRz:.2,eR:-1.75,aL:-1.25,aLz:.2,eL:-1.75,in:.75,gR:-1.75+.3*a,kR:2.1-2*a,gL:-1.75+.3*b,kL:2.1-2*b})},none],
+  breaks:['Брейк на спине',2.6,'s',200,{sx:.35,hx:.4,aR:-.7,aRz:.1,eR:-1.7,aL:-.7,aLz:.1,eL:-1.7,in:.5,gR:-1.5,kR:1.9,gL:-1.5,kL:1.9},t=>{const q=soft(run(t,0,.3))-soft(run(t,2.25,2.6));return[PI2*5*soft(run(t,.1,2.6)),-1.5*q,0,-.82*q]}],
+  hands:['Стойка на руках',2.4,'s',220,t=>P({...line,sx:-.12,gR:.02-.35*Math.sin(t*5),gL:.02+.35*Math.sin(t*5)}),t=>[0,Math.PI*(soft(run(t,0,.4))+soft(run(t,2,2.4))),0,.3*(soft(run(t,0,.4))-soft(run(t,2,2.4)))]],
+  axel:['Аксель',.9,'a',150,wrap,spin(3,.84),7.1],
+  lutz:['Четверной лутц',1.02,'a',260,{...wrap,aR:-2.9,aL:-2.9,eR:-.4,eL:-.4,aRz:.05,aLz:.05},spin(4,.96),8],
+  flip:['Сальто назад',.92,'a',200,tuck,t=>[0,-PI2*soft(run(t,.02,.84))],7.1],
+  front:['Сальто вперёд',.92,'a',200,tuck,t=>[0,PI2*soft(run(t,.02,.84))],7.1],
+  double:['Двойное сальто',1.12,'a',350,tuck,t=>[0,-PI2*2*run(t,.04,1.04)],8.8],
+  side:['Боковое сальто',.92,'a',220,tuck,t=>[0,0,PI2*soft(run(t,.02,.84))],7.1],
+  wheel:['Колесо',.92,'a',170,{...line,aRz:.45,aLz:.45,gRz:.6,gLz:.6},t=>[0,0,-PI2*soft(run(t,0,.86))],6.6],
+  screw:['Винт',1.05,'a',320,{...wrap,gL:.02,kL:.05,gLz:0},t=>[PI2*2*run(t,.05,.98),-PI2*soft(run(t,.05,.96))],8.3],
+  leap:['Прыжок в шпагат',.86,'a',140,t=>P({...arms(-.2,1.45),sx:.05,gR:-1.5*Math.sin(Math.PI*run(t,0,.86)),kR:.05,gL:1.4*Math.sin(Math.PI*run(t,0,.86)),kL:.05}),none,6.9],
+  star:['Звезда',.86,'a',130,{...arms(-1.5,1.2),sx:.35,gR:-1.35,gRz:.85,kR:.03,gL:-1.35,gLz:.85,kL:.03},none,6.9],
+  hero:['Полёт',.95,'a',180,{...line,sx:-.2,hx:-.6},t=>[0,1.35*Math.sin(Math.PI*run(t,0,.95))],7.4],
+  fly:['Бабочка',1,'a',280,{sx:-.2,hx:-.3,...arms(-.1,1.45),gR:.35,gRz:.4,kR:.1,gL:.35,gLz:.4,kL:.1},t=>[PI2*2*run(t,.02,.96),1.3*Math.sin(Math.PI*run(t,0,.98))],7.8]};
+ const o={};for(const k in D){const [n,T_,kind,w,p,r,v]=D[k];o[k]={n,T:T_,kind,w,p:typeof p==='function'?p:P(p),r,v:v||0};lifeActs[k]=1}return o})();
+const TRICK={k:'',t:0,next:'',bags:{},run:[],sum:0,end:0,best:0};try{TRICK.best=+localStorage.getItem('bratva-tricks')||0}catch{}
+// every figure once before any comes again; fast: jumps and glides, slow: spins as well, in the air: only jumps
+function trickPick(){const kinds=jump>.05?'a':Math.hypot(vel.x,vel.z)>4.5?'ag':'asg',key=kinds;let b=TRICK.bags[key];if(!b?.length){b=TRICK.bags[key]=Object.keys(TRICKS).filter(k=>kinds.includes(TRICKS[k].kind));for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[b[i],b[j]]=[b[j],b[i]]}}return b.pop()}
+const trickCan=()=>mech.onIce&&lifeRoam()&&!JOB.on&&!HIT.down;
+function trickGo(k=trickPick()){if(!trickCan()||!TRICKS[k])return;if(TRICK.k){TRICK.next=k;return}const Q=TRICKS[k];if(Q.kind==='a')vert=jump>.05?Math.max(vert,Q.v*.72):Q.v;else if(jump>.05)return;TRICK.k=k;TRICK.t=0;TRICK.next='';haptic('pick');
+ const again=TRICK.run.filter(q=>q===k).length;TRICK.run.push(k);TRICK.sum+=Math.round(Q.w/(1+again));trickNote()}
+const trickTotal=()=>TRICK.sum*Math.min(8,new Set(TRICK.run).size);
+function trickNote(){const n=new Set(TRICK.run).size;notify(TRICKS[TRICK.run.at(-1)].n+(n>1?' · серия ×'+Math.min(8,n)+' · '+trickTotal():' · '+trickTotal()))}
+function trickOver(){if(TRICK.run.length>1){const s=trickTotal(),top=s>TRICK.best;if(top){TRICK.best=s;try{localStorage.setItem('bratva-tricks',s)}catch{}haptic('good')}notify('Серия из '+TRICK.run.length+': '+s+(top?' · рекорд':' · рекорд '+TRICK.best))}TRICK.run=[];TRICK.sum=0;TRICK.end=0}
+function trickStep(dt){
+ if(TRICK.k){TRICK.t+=dt;const Q=TRICKS[TRICK.k],air=Q.kind==='a',down=air&&jump===0&&vert===0&&TRICK.t>.2;
+  if(TRICK.t>Q.T&&(!air||down)||!lifeRoam()||!mech.onIce&&!air||down){if(down)haptic('good');TRICK.k='';TRICK.end=performance.now()+2600;if(TRICK.next&&trickCan())trickGo(TRICK.next);TRICK.next=''}}
+ else if(TRICK.end&&(performance.now()>TRICK.end||!mech.onIce))trickOver();
+ if(!trickEl.hidden&&(!mech.onIce||!lifeRoam()))trickList(false)}
 // turns the whole figure, over the hips and not over the feet
-function trickTurn(g,k,t){const [y,x]=TRICKS[k][3](t);if(y)g.rotation.y+=y;if(x){const h=.98,a=g.rotation.y;g.rotation.x+=x;g.position.y+=h-h*Math.cos(x);const b=-h*Math.sin(x);g.position.x+=Math.sin(a)*b;g.position.z+=Math.cos(a)*b}}
-window.trickGo=trickGo;window.icePush=()=>mechApi.icePush();
-addEventListener('keydown',e=>{if(e.repeat||!mech.onIce||!lifeRoam()||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(/^Shift/.test(e.code))mech.icePush();else if(e.code==='KeyR'){e.preventDefault();trickGo()}});
+function trickTurn(g,k,t){const [y,x,z=0,up=0]=TRICKS[k].r(Math.min(t,TRICKS[k].T));if(y)g.rotation.y+=y;const h=.98,a=g.rotation.y;g.position.y+=up;if(x){g.rotation.x+=x;g.position.y+=h-h*Math.cos(x);const b=-h*Math.sin(x);g.position.x+=Math.sin(a)*b;g.position.z+=Math.cos(a)*b}if(z){g.rotation.z+=z;g.position.y+=h-h*Math.cos(z);const b=h*Math.sin(z);g.position.x+=Math.cos(a)*b;g.position.z-=Math.sin(a)*b}}
+/* the list of figures: hold the button (or R), touch a name; it stays open so that a series can be made */
+const trickEl=document.createElement('div');trickEl.id='trickList';trickEl.hidden=true;document.body.append(trickEl);
+{let n=0;for(const [kind,name] of [['a','Прыжки'],['s','На месте'],['g','Скольжение']]){const s=document.createElement('section'),h=document.createElement('b');h.textContent=name;s.append(h);for(const k in TRICKS)if(TRICKS[k].kind===kind){const b=document.createElement('button');b.type='button';b.textContent=TRICKS[k].n;b.dataset.k=k;if(n<10)b.dataset.key=(n+1)%10;n++;s.append(b)}trickEl.append(s)}
+ trickEl.onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k)trickGo(k);if(!PHONE)renderer.domElement.focus()}}
+function trickList(on){trickEl.hidden=!on;document.body.classList.toggle('tricking',on)}
+let trickHold=0,trickLong=false;
+function trickPress(on){clearTimeout(trickHold);if(on){trickLong=false;trickHold=setTimeout(()=>{trickLong=true;haptic('pick');trickList(trickEl.hidden)},380)}else if(!trickLong)trickGo()}
+window.trickGo=trickGo;window.trickPress=trickPress;window.icePush=()=>mechApi.icePush();
+addEventListener('keydown',e=>{if(!mech.onIce||!lifeRoam()||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!e.repeat&&/^Shift/.test(e.code))mech.icePush();else if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)trickPress(true)}else if(e.code==='Escape'&&!trickEl.hidden)trickList(false)});
+addEventListener('keyup',e=>{if(e.code==='KeyR'&&mech.onIce&&lifeRoam()&&!/INPUT|TEXTAREA/.test(e.target.tagName))trickPress(false);else if(e.code==='KeyR')clearTimeout(trickHold)});
+// while the list is open the digits make the first ten figures
+addEventListener('keydown',e=>{const m=/^Digit(\d)$/.exec(e.code);if(!m||trickEl.hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){const b=trickEl.querySelector(`[data-key="${m[1]}"]`);if(b)trickGo(b.dataset.k)}},true);
 // o keeps the smoothed pose; returns {shape,k,legs} for animateActor
 function lifePose(o,act,dt,time){
- let goal=null,legs=0;if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(TRICKS[act]){goal=TRICKS[act][2];legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
+ let goal=null,legs=0;if(!TRICKS[act])o.tk='';if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(TRICKS[act]){if(o.tk!==act){o.tk=act;o.at=0}else o.at+=dt;const q=TRICKS[act].p;goal=typeof q==='function'?q(o.at):q;legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
  o.shape??=movesPose({});if(goal){if(!o.k)for(const i in goal)o.shape[i]=goal[i]*.4+o.shape[i]*.6;const m=1-Math.exp(-(act==='down'?12:act==='sweep'||act==='cart'?14:30)*dt);for(const i in o.shape)o.shape[i]+=((goal[i]??0)-o.shape[i])*m}
  o.k=mix(o.k||0,goal?1:0,1-Math.exp(-(goal?24:9)*dt));if(o.k<.02&&!goal){o.k=0;return null}o.legs=mix(o.legs||0,legs,1-Math.exp(-12*dt));return{shape:o.shape,k:o.k,legs:o.legs,trick:!!TRICKS[act]}}
 const lifeUpper=['spine','chest','neck','head','clav1','clav-1','arm1','arm-1','elbow1','elbow-1','palm1','palm-1'],lifeLower=['hips','leg1','leg-1','knee1','knee-1','foot1','foot-1'],lifeQ=new Map(),lifeTmp=new T.Quaternion();
@@ -4364,7 +4430,7 @@ function lifeAfter(dt){   // after the pose: lying on the ground, tools in the h
  if(HIT.fall>.01){mark.rotation.x-=1.42*HIT.fall;mark.position.y+=.17*HIT.fall}
  const act=lifeRoam()?lifeAct():'';if(JOB.on||JOB.tools.cart?.visible){lifeTools(JOB.tools,JOB.on?act||'cart':'',mark,body,floorY,dt,JOB.load);if(JOB.tools.broom&&mech.firstPerson)JOB.tools.broom.visible=act==='sweep'}}
 function lifeFriend(p,act,dt,floor){   // the same for a friend; his body has just been posed
- const o=p.life??={};if(TRICKS[act]){o.tt=o.tk===act?(o.tt||0)+dt:0;o.tk=act;trickTurn(p.root,act,Math.min(o.tt,TRICKS[act][1]))}else o.tk='';o.fall=mix(o.fall||0,act==='down'?1:0,1-Math.exp(-(act==='down'?11:7)*dt));if(o.fall>.01){p.root.rotation.x=-1.42*o.fall;p.root.position.y+=.17*o.fall}
+ const o=p.life??={};if(TRICKS[act]){o.tt=o.tk===act?(o.tt||0)+dt:0;o.tk=act;trickTurn(p.root,act,Math.min(o.tt,TRICKS[act].T))}else o.tk='';o.fall=mix(o.fall||0,act==='down'?1:0,1-Math.exp(-(act==='down'?11:7)*dt));if(o.fall>.01){p.root.rotation.x=-1.42*o.fall;p.root.position.y+=.17*o.fall}
  if(act==='cart'||act==='sweep'||o.cart){p.root.updateMatrixWorld(true);lifeTools(o,act,p.root,p.rig,floor,dt,3)}}
 
 /* ---- the window: rating, money, what they are for ---- */
@@ -4694,8 +4760,8 @@ if(regNeed&&regIn()&&REG.me?.c&&!REG.me.k)setTimeout(async()=>{try{const app=net
 if(!PHONE){
  const gear=document.createElement('button');gear.id='padGear';gear.title='Настройки · O';gear.setAttribute('aria-label','Настройки');gear.hidden=true;document.body.append(gear);
  const box=document.createElement('div');box.id='padPanel';box.hidden=true;document.body.append(box);let tab='game';
- const seg=(n,t,l)=>`<div class="row"><span>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
- const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат','T'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['На коньках: разгон','Shift много раз'],['На коньках: трюк','R'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
+ const seg=(n,t,l)=>`<div class="row"><span><i class="si s-${n}"></i>${t}</span><div class="seg" data-seg="${n}">${l.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div></div>`,slide=(n,t,a,b,low,high)=>`<label class="row"><span><i class="si s-${n}"></i>${t}</span><div class="slide"><small>${low}</small><input type="range" name="${n}" min="${a}" max="${b}" step=".1"><small>${high}</small></div></label>`;
+ const KEYS=[['Идти и ехать','W A S D или стрелки'],['Прыжок, ручник','Пробел'],['Бегом','Shift'],['Сесть в машину, выйти','F'],['Вызвать машину','B'],['Дрифт','C'],['Звук мотора','X'],['Вид камеры, из машины','V'],['Осмотреть','E'],['Карта','M'],['Музыка','N'],['Чат: открыть и закрыть','T'],['Игроки, личные чаты и звонки','P'],['Удар на улице','J'],['Работа: метла и тачка','Q'],['Микрофон','Y'],['На коньках: разгон','Shift много раз'],['На коньках: трюк','R'],['На коньках: выбрать трюк','держать R'],['Вызвать на бой','G'],['Сменить героя','1–7'],['Настройки','O'],['Камера','Тяни мышью']];
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="life">Рейтинг и деньги</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('gfx','Графика',[['auto','Сама'],['fast','Быстрая'],['full','Красивая']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
@@ -5150,7 +5216,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=56;
+const UI_VERSION=57;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5166,11 +5232,13 @@ function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',pho
   phone:L('M6.500 3.500h3l1.700 4.500-2.200 1.700a12 12 0 0 0 5.300 5.300l1.700-2.200 4.500 1.700v3a2.500 2.500 0 0 1-2.700 2.500C10.500 19.500 4.500 13.500 4 6.200A2.500 2.500 0 0 1 6.500 3.500z'),hang:L('M3.500 14.500c-.8-1-.6-2.600.5-3.500 4.700-3.600 11.300-3.600 16 0 1.100.9 1.300 2.500.5 3.500l-1.300 1.500-3.700-1.600-.3-2.700a10.500 10.500 0 0 0-6.400 0l-.3 2.700L4.800 16z'),
   fight:L('M4.500 4.500l10 10M19.500 4.500l-10 10M4.500 4.500l.4 3.200M4.500 4.500l3.200.4M19.500 4.500l-.4 3.200M19.500 4.500l-3.200.4M12.300 17l4.700-4.700M7 12.300l4.700 4.700M15 15l4 4M9 15l-4 4'),
   hit:L('M5 11.500V9a1.800 1.800 0 0 1 3.500 0M8.500 9.500V7.500a1.800 1.800 0 0 1 3.500 0V9.500M12 9.500v-1.700a1.800 1.800 0 0 1 3.500 0v2M15.500 10a1.700 1.700 0 0 1 3.400 0v4c0 3.500-2.300 6-6 6h-2C7.500 20 5 17.800 5 14.500v-3h5.500a1.700 1.700 0 0 1 0 3.400H8'),up:L('M12 19V6M6.500 11L12 5.500 17.500 11|M5 20.500h14'),send:L('M4 12L20 4l-5 16-3.500-6.500z|M11.500 13.500L20 4')};
+ Object.assign(I,{set_music:L('M9 18V6l10-2v12',"<circle cx='6.5' cy='18' r='2.5'/><circle cx='16.5' cy='16' r='2.5'/>"),set_gfx:L('M4 5h16v14H4z|M4 16l4.500-5 3.500 4 2.500-2.500L20 17',dot(15.5,9,1.5)),set_season:L('M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500'),set_clock:L('M12 7v5.300l3.500 2.200',"<circle cx='12' cy='12' r='8.7'/>"),set_power:L('M4 9h13v8H4zM20 11.500v3|M10.800 10.500L8.500 13.500h3l-1.500 2.500'),set_buzz:L('M8.500 4.500h7v15h-7zM5 8.500v7M2.300 10.500v3M19 8.500v7M21.700 10.500v3'),set_look:L('M12 3.500v17M3.500 12h17M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500'),set_wheel:I.wheel,set_drift:I.drift,set_engineVol:I.sound,set_view:L('M3 7h18v10H3zM18 11v2'),set_steer:L('M4 14a8.200 8.200 0 0 1 16 0M4 14l-1.500-3M4 14l3-1.300M20 14l1.500-3M20 14l-3-1.300M12 10v8'),set_engine:L('M6 9h3l1.500-2h5L17 9h2v3h2v4h-2v2h-9l-2-2H6zM3 10v5M9.500 4.500h6'),set_dash:L('M4.500 18a9 9 0 1 1 15 0M12 14l4-5',dot(12,14.3,1.6)),set_size:L('M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7'),set_alpha:L('M12 3.500c4 4.700 6 7.500 6 10.300a6 6 0 0 1-12 0c0-2.800 2-5.600 6-10.300zM12 6v13.500M12 11h4.500M12 15h5.500'),set_top:L('M3.500 5h17v14h-17z|M6.500 8.500h.1M10 8.500h.1M13.500 8.500h.1M8 15.500h8'),set_topAlpha:I.eye,set_left:L('M12 9.500V15M5 19.500h14a2 2 0 0 0-2-4.500H7a2 2 0 0 0-2 4.500z',"<circle cx='12' cy='6.500' r='3'/>"),wave:L('M4 10v4M8 6v12M12 3.500v17M16 7v10M20 10v4'),room:L('M4 20V10l8-6 8 6v10zM9.500 20v-6h5v6'),close:L('M6 6l12 12M18 6L6 18'),spin:I.drift});
  const css=(sel,k)=>`${sel}{--i:url("data:image/svg+xml,${encodeURIComponent(I[k]).replace(/'/g,'%27')}")}`,st=document.createElement('style');
- st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#viewBtn','view'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send'],['#micBtn','mic'],['.i-chat','chat'],['.i-sound','sound'],['.i-mute','mute'],['.i-fight','fight'],['.i-phone','phone'],['.i-hang','hang'],['#hitBtn','hit'],['#dockMore','more'],['.ico.star','star'],['.ico.coin','coin']].map(a=>css(...a)).join('\n')+'\n#sayForm button.main::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
+ st.textContent=[['#padGear','gear'],['#garageOpen','car'],['#sayOpen','chat'],['#netCount,#netJoin','people'],['#viewBtn','view'],['#engineBtn','sound'],['#engineBtn.off','mute'],['#placesOpen','map'],['#mechCar','wheel'],['.mech-driving #mechCar,.mech-riding #mechCar','door'],['#mechDrift','drift'],['#inspect','eye'],['#atlas','up'],['#sayForm button','send'],['#micBtn','mic'],['.i-chat','chat'],['.i-sound','sound'],['.i-mute','mute'],['.i-fight','fight'],['.i-phone','phone'],['.i-hang','hang'],['#hitBtn','hit'],['#dockMore','more'],['.i-send','send'],['.i-people','people'],['.i-room','room'],['.i-close','close'],['.i-mic','mic'],...Object.keys(I).filter(k=>k.startsWith('set_')).map(k=>['.s-'+k.slice(4),k]),['.ico.star','star'],['.ico.coin','coin']].map(a=>css(...a)).join('\n')+'\n#sayForm button.main::before{content:"";width:23px;height:23px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}#musicBtn,#reset,#phoneFull{display:none!important}';document.head.append(st);
  const dock=document.createElement('nav');dock.id='dock';document.body.append(dock);const hero=document.createElement('button');hero.id='heroChip';hero.title='Сменить героя · Tab';hero.setAttribute('aria-label','Сменить героя');hero.onclick=()=>document.querySelector('.char').click();dock.append(hero);{const m=document.createElement('button');m.id='dockMore';m.setAttribute('aria-label','Показать кнопки');const set=()=>{document.body.classList.toggle('dockoff',!phoneCfg.dock);m.title=phoneCfg.dock?'Свернуть кнопки':'Показать кнопки'};m.onclick=()=>{phoneCfg.dock=phoneCfg.dock?0:1;phoneSave();haptic('tap');set()};set();dock.append(m)}
+ {const box=document.createElement('div');box.id='people';for(const [id,name] of [['netJoin','Играть по сети'],['netCount','Игроки, чат и звонки']]){const b=$(id);if(!b)continue;b.title=name+(id==='netCount'&&!PHONE?' · P':'');b.setAttribute('aria-label',name);box.append(b)}for(const n of ['click','pointerdown','pointerup','touchstart'])box.addEventListener(n,e=>e.stopPropagation());document.querySelector('.mini').append(box)}
  {const b=document.createElement('button');b.id='viewBtn';b.onclick=()=>{mechApi.view();PHONE||renderer.domElement.focus()};document.body.append(b)}
- for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['netJoin','Играть по сети',''],['netCount','Игроки',''],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
+ for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['engineBtn','Звук мотора','X']]){const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
  for(const [id,name,key] of [['mechCar','Сесть в машину или выйти','F'],['mechDrift','Дрифт','C'],['inspect','Осмотреть','E'],['atlas','Посмотреть с высоты','']]){const b=$(id);b.title=name;b.setAttribute('aria-label',name);if(key)b.dataset.key=key}
  {const talk=document.createElement('div');talk.id='talk';document.body.append(talk);for(const [b,n,k] of [[micBtn,'Микрофон','Y'],[$('sayOpen'),'Чат','T']]){b.title=n+' · '+k;b.setAttribute('aria-label',n);b.dataset.key=k;talk.append(b)}const v=$('viewBtn');v.title='Вид камеры · V';v.setAttribute('aria-label','Вид камеры');v.dataset.key='V';document.querySelector('.actions').append(v);const h=document.createElement('button');h.id='hitBtn';h.title='Удар · J';h.setAttribute('aria-label','Удар');h.dataset.key='J';h.onclick=()=>{streetHit();renderer.domElement.focus()};document.querySelector('.actions').prepend(h)}
  document.querySelector('.mini').append($('place'));$('place').after(lifeEl.lifeChip);
@@ -5199,7 +5267,7 @@ function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',pho
  hand.onpointerdown=e=>{e.preventDefault();e.stopPropagation();hand.setPointerCapture(e.pointerId);press(true)};for(const n of ['pointerup','pointercancel','lostpointercapture'])hand.addEventListener(n,()=>press(false));hand.oncontextmenu=e=>e.preventDefault();
  // small and out of the way: on a phone at the top beside the map, on a computer in the lower corner; the size is chosen in the settings
  let placed=0;function place(){placed=performance.now();const k=phoneCfg.dash||1;if(!PHONE){const d=Math.round(144*k);put('place',d,()=>{el.style.width=el.style.height=d+'px';document.documentElement.style.setProperty('--dash',d+'px')});return}
-  const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(74,Math.min(w,h)*.225))*k),map=document.querySelector('.mini'),right=map&&map.offsetWidth?map.offsetLeft:w-150,x=Math.max(8,right-d-10),y=10;
+  const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(74,Math.min(w,h)*.225))*k),map=document.querySelector('.mini'),right=map&&map.offsetWidth?map.offsetLeft:w-150,x=Math.max(8,right-d-10-((document.getElementById('people')?.offsetWidth||0)+8)),y=10;
   put('place',x+' '+y+' '+d,()=>{el.style.cssText=`left:${x}px;top:${y}px;width:${d}px;height:${d}px`})}
 }
 

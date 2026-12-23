@@ -149,7 +149,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- pressing ----------
  const fingers=new Map();   // pointer id -> control id
  const press=(id,on)=>{const e=els[mode+id];e?.classList.toggle('down',on);
-  if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}if(id==='boost'){if(on)icePush();return}if(id==='trick'){if(on)trickGo();return}
+  if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}if(id==='boost'){if(on)icePush();return}if(id==='trick'){trickPress(on);return}
   if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
   if(id==='turbo'){if(on)haptic('pick');window.raceTurbo?.(on);return}
   if(id==='car'){if(on)$('mechCar').click();return}
@@ -194,8 +194,8 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- settings ----------
  const gear=document.createElement('button');gear.id='padGear';gear.setAttribute('aria-label','Настройки');body.append(gear);
  const panel=document.createElement('div');panel.id='padPanel';panel.hidden=true;body.append(panel);
- const seg=(name,title,list)=>`<div class="row"><span>${title}</span><div class="seg" data-seg="${name}">${list.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`,
-  slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
+ const seg=(name,title,list)=>`<div class="row"><span><i class="si s-${name}"></i>${title}</span><div class="seg" data-seg="${name}">${list.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`,
+  slide=(name,title,min,max,step,low,high)=>`<label class="row"><span><i class="si s-${name}"></i>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
  panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="life">Рейтинг и деньги</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('gfx','Графика',[['auto','Сама'],['fast','Быстрая'],['full','Красивая']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['smooth','60 кадров'],['cool','Не греть, 30 кадров']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
