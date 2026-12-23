@@ -3,7 +3,7 @@
 // Every placement value that depends on the campus layout.
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
- cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2}},
+ cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17}},   // the bicycle leans on the front fence
  bounds:[-1900,1000,-1500,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
@@ -42,7 +42,10 @@ const soundOf=o=>{const k=o.spec.shape||'blue';return ENGINES.S[k]?k:'sedan'};
 function loopsOf(a,k,ready){const l=loops.get(k)||[],P=ENGINES.at(k);loops.set(k,l);const step=()=>{if(l.length>=P.length){ready(l);return}const r=P[l.length],d=ENGINES.loop(k,r,22050),b=a.createBuffer(1,d.length,22050);b.copyToChannel(d,0);l.push({r,b});l.length<P.length?setTimeout(step,45):ready(l)};l.length>=P.length?ready(l):setTimeout(step,60)}
 // the motor is only a background: at the middle of the slider it is barely heard
 const engineVol=()=>phoneCfg.engine===0?0:.13*(phoneCfg.engineVol??1);
+// no motor: the chain is quiet, a free wheel ticks when he does not pedal
+let tick=0;function bikeTick(o,up,dt){if(phoneCfg.engine===0||up||Math.abs(o.u)<1)return;if((tick+=Math.abs(o.u)*dt)>.24){tick=0;burst(4200,.035*engineVol(),.022,'bandpass')}}
 function engineStart(){
+ if(car.spec.bike){engineStop();return}
  const a=ctxAudio();if(!a)return;const k=soundOf(car);if(engine){if(engine.k===k)return;engineStop()}
  const out=a.createGain(),filter=a.createBiquadFilter(),cap=a.createDynamicsCompressor();out.gain.value=0;filter.type='lowpass';filter.Q.value=.5;filter.frequency.value=900;cap.threshold.value=-9;cap.ratio.value=8;filter.connect(out);out.connect(cap);cap.connect(a.destination);
  const parts=[];
@@ -53,6 +56,7 @@ function engineStart(){
 function engineStop(){if(!engine)return;const e=engine,n=audio.currentTime;engine=null;for(const g of [e.out,e.skid.g,e.road.g,e.intake.g])g.gain.setTargetAtTime(0,n,.05);setTimeout(()=>{for(const p of e.parts)p.s.stop();for(const q of [e.skid,e.road,e.intake]){q.s.stop();q.g.disconnect()}e.whine.stop();e.cap.disconnect()},350)}
 function setEngine(on){phoneCfg.engine=on?1:0;phoneSave();const b=$('engineBtn');b.classList.toggle('off',!on)}
 function engineTune(speed,throttle,slide,dt=.016){
+ if(car.spec.bike){gauge={rpm:0,red:7000,gear:''};if(engine)engineStop();return}
  const k=soundOf(car),S=ENGINES.S[k];gauge=gears.step(k,speed,throttle,Math.min(.05,dt));if(!engine)return;if(engine.k!==k)engineStart();
  const n=audio.currentTime,vol=engineVol(),u=Math.abs(speed),e=engine,x=gauge.rpm,P=e.parts,set=(p,v,t=.05)=>p.setTargetAtTime(v,n,t);
  if(P.length>1){let i=0;while(i<P.length-2&&x>P[i+1].r)i++;const f=clamp((x-P[i].r)/(P[i+1].r-P[i].r),0,1);
@@ -301,6 +305,7 @@ const SPECS={
  blue:{title:'Альфа-Братва',build:shell=>blueBody(shell),color:'#4d8dff',side:-1,half:2.34,wheelbase:2.8,axles:[1.28,-1.52],r:.385,drive:5.6,vmax:27.8,brake:14,reverse:6,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7,hybrid:true,seated:true}
 };
 SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(shell,['#cfd4da','#eef1f4','#101214']),color:'#ffffff'};
+SPECS.bike={title:'Велосипед Клауса',bike:true,shape:'bike',build:null,color:'#17408c',seated:true,side:1,half:.86,wide:.3,rad:.34,wheelbase:1,axles:[],r:BIKE.R,drive:2.3,vmax:12.2,brake:5.4,reverse:1.1,grip:16,lat:6.6,low:.95,high:.3,roll:0,yaw:8};
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
 // bodies from cars.js: the colour of the paint is the colour of the instance
 const needleGeo=new T.BoxGeometry(.0035,.034,.002).translate(0,.013,0),needleM=new T.MeshBasicMaterial({color:'#ff5a4a'});let dialM=null;
@@ -317,7 +322,7 @@ const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(CARS.full(k,PHONE),C
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:5.4,vmax:27.8,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:5.3},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:5.2,vmax:26.4,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:4.2,vmax:23.6,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:4.3,vmax:23.6,brake:12,yaw:5.5,roll:.013}});
-const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus'];
+const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus','bike'];
 Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
@@ -329,6 +334,7 @@ function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name
 // The bare model: metres, origin on the ground under the middle of the car, nose towards +z, driver side -x.
 function buildCar(name){
  const spec=specOf(name),root=new T.Group(),shell=new T.Group();root.add(shell);
+ if(spec.bike)return {name,spec,root,shell,...BIKE.build(T,shell)};
  const extra=spec.build(shell),wheels=[];
  for(const z of spec.axles||[spec.axle,-spec.axle])for(const s of [-1,1]){
   const pivot=new T.Group(),wheel=new T.Group();pivot.position.set(s*.765,spec.r||.37,z);pivot.add(wheel);root.add(pivot);
@@ -341,7 +347,7 @@ function buildCar(name){
 }
 function makeCar(name){
  const built=buildCar(name),spec=built.spec;scene.add(built.root);
- built.root.rotation.order='YXZ';const shade=shadow.clone();shade.material=shadow.material.clone();shade.material.opacity=1;shade.rotation.order='YXZ';shade.scale.set(1.65,spec.half*2,1);scene.add(shade);
+ built.root.rotation.order='YXZ';const shade=shadow.clone();shade.material=shadow.material.clone();shade.material.opacity=1;shade.rotation.order='YXZ';shade.scale.set(spec.bike?.42:1.65,spec.half*2,1);scene.add(shade);
  const o={...built,shade,doorT:0};
  park_(o);return o;
 }
@@ -358,8 +364,8 @@ function heave(o,dt){   // -> 0 on the ground, 1 in the air, 2 has just come dow
 let bestJump=0;try{bestJump=+localStorage.getItem('bratva-jump')||0}catch{}
 function landing(o){const l=o.landed;burst(300,Math.min(.5,.12+l.hard*.05),.3);if(l.hard>2){haptic('bump');bump=Math.min(.3,l.hard*.035);o.pitch=.05}
  if(l.far<9)return;const n=Math.round(l.far),top=n>bestJump;if(top){bestJump=n;try{localStorage.setItem('bratva-jump',n)}catch{}}notify((l.over?'Перепрыгнул поезд! ':'Прыжок ')+n+' м'+(top?' · рекорд':''));if(l.over||top)haptic('good')}
-let carsReady=false;
-function place(o){if(!(carsReady&&o===car&&driving)&&!o.taken){o.y=o.g=liftAt(o.x,o.z);o.vy=0;o.air=null;o.tilt=slopeAt(o)}const deep=WORLD.swim(o.x,o.z);o.wet=deep>.2;o.root.position.set(o.x,.066+(o.y||0)-deep*(/^jeep/.test(o.name)?.45:.62)+(deep?Math.sin(performance.now()*.0021+o.x)*.02*deep:0),o.z);o.root.rotation.set(o.tilt||0,o.h,0);o.shell.rotation.set(o.pitch,0,o.roll);
+let carsReady=false;const coast=new Map();
+function place(o){if(!(carsReady&&o===car&&driving)&&!o.taken){o.y=o.g=liftAt(o.x,o.z);o.vy=0;o.air=null;o.tilt=slopeAt(o)}const deep=WORLD.swim(o.x,o.z);o.wet=deep>.2;o.root.position.set(o.x,.066+(o.y||0)-deep*(/^jeep/.test(o.name)?.45:.62)+(deep?Math.sin(performance.now()*.0021+o.x)*.02*deep:0),o.z);if(o.ride&&!(driving&&o===car)&&!o.taken&&!coast.has(o)){const p=P.cars[o.name],home=Math.hypot(o.x-p.x,o.z-p.z)<.4;o.roll=home?p.lean:1.43;o.lie=home?0:.2}else o.lie=o.lie>.002&&coast.has(o)?o.lie:0;o.root.rotation.set(o.tilt||0,o.h,0);o.shell.rotation.set(o.pitch,0,o.roll);o.shell.position.y=o.lie||0;
  o.shade.position.set(o.x,.072+(o.g||0),o.z);o.shade.rotation.set(-Math.PI/2+(o.air?0:o.tilt||0),o.h,0);o.shade.visible=o.root.visible&&deep<.2;}
 function park_(o){const at=P.cars[o.name]||{x:0,z:0,h:0};Object.assign(o,{x:at.x,z:at.z,h:at.h,vx:0,vz:0,w:0,steer:0,roll:0,pitch:0,spin:0,u:0,slide:0,doorT:0});if(o.door)o.door.rotation.y=0;place(o);}
 let driving=false,hitCool=0;
@@ -367,7 +373,7 @@ const cars=HOME.map(makeCar);
 let car=cars[0];carsReady=true;                       // the car being driven, or last used
 const park=()=>cars.forEach(o=>P.cars[o.name]?park_(o):place(o));
 function carLocal(x,z,o=car){const s=Math.sin(o.h),k=Math.cos(o.h),dx=x-o.x,dz=z-o.z;return [dx*k-dz*s,dx*s+dz*k];}
-function onCar(x,z,m,o=car){const [a,b]=carLocal(x,z,o);return Math.abs(a)<.92+m&&Math.abs(b)<o.spec.half+m;}
+function onCar(x,z,m,o=car){const [a,b]=carLocal(x,z,o);return Math.abs(a)<(o.spec.wide||.92)+m&&Math.abs(b)<o.spec.half+m;}
 let rolling=null;const onAnyCar=(x,z,m)=>cars.some(o=>o!==rolling&&o.root.visible&&onCar(x,z,m,o));
 function blocks(x,z){
  if(cars.some(o=>o!==rolling&&!(driving&&o===car)&&o.root.visible&&onCar(x,z,.27,o)))return true;
@@ -375,7 +381,7 @@ function blocks(x,z){
 }
 
 // ---------- Car physics ----------
-const R=.93,circles=o=>{const e=o.spec.half-R+.03;return [e,0,-e]};
+const WIDE=.93,circles=o=>{const e=o.spec.half-(o.spec.rad||WIDE)+.03;return [e,0,-e]};
 function hit(off,nx,nz,depth){
  car.x+=nx*depth;car.z+=nz*depth;
  const vn=car.vx*nx+car.vz*nz;if(vn>=0)return;mechRace?.hurt(off,nx,nz,-vn);
@@ -386,6 +392,7 @@ function hit(off,nx,nz,depth){
 }
 let bump=0;
 function collideCar(){
+ const R=car.spec.rad||WIDE;
  for(const off of circles(car)){
   const at=()=>[car.x+Math.sin(car.h)*off,car.z+Math.cos(car.h)*off];
   if(mechRace){mechRace.collide(car,off,at,hit,R,circles);continue}
@@ -397,8 +404,8 @@ function collideCar(){
    else{const side=[[x-a,-1,0],[b-x,1,0],[z-d,0,-1],[e-z,0,1]].sort((p,q)=>p[0]-q[0])[0];hit(off,side[1],side[2],side[0]+R);}
   }
   for(const t of trunks){const [x,z]=at(),dist=Math.hypot(x-t.x,z-t.z);if(dist<R+t.r&&dist>1e-4)hit(off,(x-t.x)/dist,(z-t.z)/dist,R+t.r-dist);}
-  for(const o of cars)if(o!==car&&o.root.visible)for(const k of circles(o)){const [x,z]=at(),dx=x-o.x-Math.sin(o.h)*k,dz=z-o.z-Math.cos(o.h)*k,dist=Math.hypot(dx,dz);
-   if(dist<R*1.95&&dist>1e-4)hit(off,dx/dist,dz/dist,R*1.95-dist);}
+  for(const o of cars)if(o!==car&&o.root.visible)for(const k of circles(o)){const [x,z]=at(),dx=x-o.x-Math.sin(o.h)*k,dz=z-o.z-Math.cos(o.h)*k,dist=Math.hypot(dx,dz),far=(R+(o.spec.rad||WIDE))*.975;
+   if(dist<far&&dist>1e-4)hit(off,dx/dist,dz/dist,far-dist);}
   let [x,z]=at();c.north.push(x,z,R,(nx,nz,deep)=>hit(off,nx,nz,deep));
   const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
  }
@@ -416,7 +423,7 @@ function drive(dt){
   let u=car.vx*fx+car.vz*fz,v=car.vx*sx+car.vz*sz;
   const V=Math.hypot(u,v);
   if(car.air){car.h=angle(car.h+car.w*h*.5);car.x+=car.vx*h;car.z+=car.vz*h;collideCar();continue}
-  if(drift&&V>4.2&&u>0){  // drift mode: the nose turns in, the car keeps going sideways and stays under control
+  if(drift&&V>4.2&&u>0&&!S.bike){  // drift mode: the nose turns in, the car keeps going sideways and stays under control
    let way=Math.atan2(car.vx,car.vz),beta=angle(car.h-way);
    const goal=clamp(car.steer*(hand?1.08:up?.8:.42),-1.1,1.1),was=car.h;
    beta=damp(beta,goal,Math.abs(goal)>Math.abs(beta)||goal*beta<0?3.5:2.4,h);
@@ -428,7 +435,7 @@ function drive(dt){
   let a=0;throttle=0;
   if(up){if(u<-.4)a=K.brake;else{const f=Math.max(0,u);a=(K.drive*(1-Math.pow(f/K.vmax,3))+.11*f)*(.35+.65*car.gas);throttle=1;
     // in a sharp turn the car slows down by itself to a speed at which it can make it
-    const bend=lerp(K.vmax,12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
+    const bend=lerp(K.vmax,S.bike?6.4:12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
   if(down){if(u>.4)a=-K.brake;else{a=u>-K.reverse?-5:0;throttle=.6}}
   if(hand&&Math.abs(u)>.05)a-=Math.sign(u)*5.5;
   u+=a*h;
@@ -448,10 +455,11 @@ function drive(dt){
  const fx=Math.sin(car.h),fz=Math.cos(car.h);
  car.u=car.vx*fx+car.vz*fz;car.slide=Math.abs(car.vx*fz-car.vz*fx);const lead=car.u>3?Math.atan2(car.vz*fx-car.vx*fz,car.u):0; // angle between the nose and the way it goes
  const accel=clamp((car.u-u0)/Math.max(dt,.001),-18,18);
- car.roll=damp(car.roll,clamp(car.w*car.u*K.roll*.6,-.045,.045),7,dt);
+ car.roll=S.bike?damp(car.roll,-clamp(Math.atan(car.w*car.u/9.8),-.62,.62),6,dt):damp(car.roll,clamp(car.w*car.u*K.roll*.6,-.045,.045),7,dt);
  car.pitch=damp(car.pitch,clamp(-accel*.0028,-.03,.034),7,dt);
  car.spin+=car.u*dt/(K.r||.37);
- for(const w of car.wheels){w.wheel.rotation.x=hand&&!w.front?w.wheel.rotation.x:car.spin;if(w.front)w.pivot.rotation.y=clamp(car.steer*.42-lead*.6,-.6,.6);}
+ for(const w of car.wheels){w.wheel.rotation.x=hand&&!w.front?w.wheel.rotation.x:car.spin;if(w.front)w.pivot.rotation.y=S.bike?clamp(car.steer*lerp(.5,.09,clamp(Math.abs(car.u)/8,0,1)),-.6,.6):clamp(car.steer*.42-lead*.6,-.6,.6);}
+ if(S.bike){BIKE.spin(car.ride,car.u*dt,up&&car.u>-.1);bikeTick(car,up,dt)}
  const brake=down&&car.u>5;car.stopping=brake;trail(car,!car.air&&(car.slide>2||hand&&car.u>3),brake&&!car.air,car.slide/7+(brake?.35:0)+(hand?.3:0),dt);driftScore(Math.abs(lead),dt);
  engineTune(car.u,throttle,car.slide,dt);
  if(car.helm)car.helm.rotation.z=-car.steer*1.9;
@@ -483,7 +491,7 @@ function puffStep(dt){for(const s of puffs)if(s.visible){s.life-=dt*.95;if(s.lif
 function trail(o,slip,brake,power,dt){  // o: any car, also one driven by a friend
  const s=Math.sin(o.h),k=Math.cos(o.h),on=(slip||brake)&&!(!WORLD.frozen&&c.north.wet(o.x,o.z));puffWait-=dt;
  o.wheels.forEach((w,i)=>{
-  const lx=w.pivot.position.x,lz=w.pivot.position.z,x=o.x+lx*k+lz*s,z=o.z-lx*s+lz*k;
+  const lx=w.pivot.position.x,lz=w.z??w.pivot.position.z,x=o.x+lx*k+lz*s,z=o.z-lx*s+lz*k;
   if(!on||!brake&&w.front){w.last=null;return}
   const p=w.last;if(!p){w.last=[x,z,0,0,0];return}
   const dx=x-p[0],dz=z-p[1],L=Math.hypot(dx,dz);if(L<.16)return;if(L>4){w.last=[x,z,0,0,0];return}
@@ -497,9 +505,9 @@ function trail(o,slip,brake,power,dt){  // o: any car, also one driven by a frie
 
 // ---------- Getting in and out ----------
 let riding=null;                       // {id, seat, car, lost}: a passenger of another player
-const seatIn=(o,i=0)=>CARS.seatOf(o.spec.shape||'blue',i);
+const seatIn=(o,i=0)=>o.spec.bike?{x:0,y:.93,z:.12,lean:0}:CARS.seatOf(o.spec.shape||'blue',i);
 const aboard=()=>driving||!!riding;
-function nearSeat(){if(!c.riders)return null;let best=null,d=4.2;for(const o of cars){if(!o.taken||!o.root.visible)continue;const q=Math.hypot(player.x-o.x,player.z-o.z);if(q<(Math.abs(o.u)>2?Math.min(5.6,d+1.4):d)&&c.riders(o.taken).length<3){d=q;best=o}}return best;}
+function nearSeat(){if(!c.riders)return null;let best=null,d=4.2;for(const o of cars){if(!o.taken||!o.root.visible||o.spec.bike)continue;const q=Math.hypot(player.x-o.x,player.z-o.z);if(q<(Math.abs(o.u)>2?Math.min(5.6,d+1.4):d)&&c.riders(o.taken).length<3){d=q;best=o}}return best;}
 function rideStart(o){
  const used=c.riders(o.taken).map(p=>p.seat),seat=[1,2,3].find(n=>!used.includes(n));if(!seat){notify('В машине нет места');return}
  car=o;riding={id:o.taken,seat,car:o,lost:0};mark.visible=!!o.spec.seated;shadow.visible=false;c.jumpReset();vel.set(0,0,0);player.set(o.x,0,o.z);c.yaw=angle(o.h+Math.PI);orbit=0;snap=true;
@@ -530,16 +538,15 @@ function setDriving(on){
  if(!on){mark.rotation.x=mark.rotation.z=0;lean=pitchLean=0;heading=null;}
  jumpBtn.textContent=on?'Ручник':'Прыг.';runBtn.style.visibility=on?'hidden':'';
  mechDash?.(on?1:0);$('mechDrift').hidden=!on;haptic('door');points=0;document.body.classList.toggle('mech-driving',on);
- on?engineStart():engineStop();$('engineBtn').hidden=!on;
+ on?engineStart():engineStop();$('engineBtn').hidden=!on||!!car.spec.bike;$('mechDrift').hidden=!on||!!car.spec.bike;document.body.classList.toggle('biking',on&&!!car.spec.bike);
 }
 // a car without a driver: it rolls straight on, slower and slower, until it stops or meets something
-const coast=new Map();
 function coastStep(dt){for(const [o,k] of coast){if(o.taken||driving&&o===car||!cars.includes(o)){coast.delete(o);continue}
  const was=o.u,fx=Math.sin(o.h),fz=Math.cos(o.h);let u=o.u-o.u*.22*dt;u-=Math.sign(u)*Math.min(Math.abs(u),1.7*dt);const x=o.x+fx*u*dt,z=o.z+fz*u*dt,e=(o.spec.half+.12)*Math.sign(u||1);let hit=false;rolling=o;
  for(const a of [-.8,0,.8]){const px=x+fx*e+fz*a,pz=z+fz*e-fx*a;if(blocked(px,pz)||cars.some(q=>q!==o&&q.root.visible&&onCar(px,pz,.05,q))||people.some(p=>Math.hypot(p.x-px,p.z-pz)<.6)||!aboard()&&Math.hypot(player.x-px,player.z-pz)<.55){hit=true;break}}rolling=null;
  if(hit){if(Math.abs(u)>2&&Math.hypot(player.x-o.x,player.z-o.z)<60)burst(240,Math.min(.6,Math.abs(u)*.04),.25);u*=-.22;if(Math.abs(u)<.8)u=0}else{o.x=x;o.z=z}
- o.u=u;o.vx=fx*u;o.vz=fz*u;o.steer=damp(o.steer||0,0,2,dt);o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.steer*.42}o.pitch=damp(o.pitch||0,0,6,dt);place(o);
- if(Math.abs(u)<.25){o.u=o.vx=o.vz=0;coast.delete(o);tell(o)}else if((k.told-=dt)<0){k.told=.2;tell(o)}}}
+ o.u=u;o.vx=fx*u;o.vz=fz*u;o.steer=damp(o.steer||0,0,2,dt);if(o.ride){o.roll=damp(o.roll,1.43,3.4,dt);o.lie=.2*Math.min(1,o.roll/1.43);if(o.roll>.9)u-=Math.sign(u)*Math.min(Math.abs(u),5*dt),o.u=u}o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.steer*.42}o.pitch=damp(o.pitch||0,0,6,dt);place(o);
+ if(Math.abs(u)<.25&&(!o.ride||o.roll>1.38)){o.u=o.vx=o.vz=0;coast.delete(o);place(o);tell(o)}else if((k.told-=dt)<0){k.told=.2;tell(o)}}}
 function toggle(){
  if(!c.active())return;
  if(mechRace){mechRace.exit();return}
@@ -549,13 +556,14 @@ function toggle(){
  if(driving){
   const spot=exitSpot();if(!spot){notify('Здесь не выйти, отъедь немного');return}
   const vx=car.vx,vz=car.vz,V=Math.hypot(vx,vz);   // at any speed: the car rolls on without him, he falls and slides
-  car.w=0;car.pitch=car.roll=0;if(V>1.5){coast.set(car,{told:0});car.air=null}else car.vx=car.vz=car.u=0;place(car);car.doorT=1;tell(car);
+  car.w=0;car.pitch=car.roll=0;if(V>1.5||car.ride){coast.set(car,{told:0});car.air=null}else car.vx=car.vz=car.u=0;place(car);car.doorT=1;tell(car);
   player.set(spot[0],0,spot[1]);vel.set(0,0,0);mark.rotation.set(0,car.h,0);
   c.yaw=angle(car.h+Math.PI);setDriving(false);snap=true;keys.delete('Space');burst(300,.2,.14);if(V>1.5)c.tumble(vx,vz);
  }else{
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
+  if(next.spec.bike){if(!c.mine()){notify('Это личный велосипед Клауса');return}if(!BIKE.can(c.actor()?.joints)){notify('Этот герой на велосипеде не умеет');return}next.roll=next.lie=0}
   const u=coast.has(next)?next.u:0;coast.delete(next);car=next;car.vx=Math.sin(car.h)*u;car.vz=Math.cos(car.h)*u;car.u=u;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
-  notify('«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'стрелка вверх — газ, вниз — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
+  notify(car.spec.bike?car.spec.title+(PHONE?'':' · W крутить педали · S тормоз · F слезть'):'«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'стрелка вверх — газ, вниз — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
  }
 }
 button.onclick=()=>{toggle();c.focus()};
@@ -657,7 +665,7 @@ function follow(dt,camPos,aim){
   const slip=speed>3&&car.u>0?angle(Math.atan2(car.vx,car.vz)-car.h):0;sideView=damp(sideView,clamp(slip,-1.1,1.1)*.72,5,dt);
   c.yaw=angle(car.h+sideView+Math.PI+orbit);
   focus.set(car.x,0,car.z);
-  distance=zoom*1.62+1.1+Math.min(1.1,speed*.05);height=1.5+Math.sin(Math.max(.02,pitch+.14))*distance*.8;
+  distance=car.spec.bike?zoom*1.05+.5+Math.min(.8,speed*.06):zoom*1.62+1.1+Math.min(1.1,speed*.05);height=1.5+Math.sin(Math.max(.02,pitch+.14))*distance*.8;
   pivot.set(car.x,1.55,car.z);
  }else{
   if(snap)focus.set(player.x,0,player.z);
@@ -809,11 +817,12 @@ function seat(){
  const actor=c.actor();if(!actor)return;
  const j=actor.joints;
  actor.shade.visible=false;c.rig.position.set(0,0,0);
- sitPose(j,car.steer,riding,at.lean);if(indoors())j.head.scale.setScalar(.001);
+ const cyc=car.spec.bike;if(cyc)BIKE.lean(j);else sitPose(j,car.steer,riding,at.lean);if(indoors())j.head.scale.setScalar(.001);
  car.root.updateMatrixWorld(true);
  mark.rotation.set(car.pitch+(car.tilt||0),car.h,car.roll);mark.updateMatrixWorld();
  hip.set(0,j.hips.rest.y*c.rig.scale.y,0).applyQuaternion(mark.quaternion);
- mark.position.copy(seatAt.set(at.x,at.y,at.z).applyMatrix4(car.shell.matrixWorld)).sub(hip);
+ mark.position.copy((cyc?seatAt.set(0,...BIKE.HIP):seatAt.set(at.x,at.y,at.z)).applyMatrix4(car.shell.matrixWorld)).sub(hip);
+ if(cyc){mark.updateMatrixWorld(true);BIKE.limbs(T,j,car)}
 }
 function hud(){
  const seatCar=!aboard()&&c.active()&&!nearCar()?nearSeat():null,show=aboard()||!!seatCar||(c.active()&&!!nearCar());
@@ -836,7 +845,7 @@ function suspend(){mechDash?.(0);{const j=c.actor()?.joints;if(j?.head)j.head.sc
 function resume(){if(aboard()){mechDash?.(1);mark.visible=showDriver();engineStart();}snap=true;}
 
 // ---------- Switching heroes on the spot ----------
-const swap=id=>{if(!c.active())return;c.hero(id);haptic('pick');if(aboard())mark.visible=showDriver();};
+const swap=id=>{if(!c.active())return;if(aboard()&&car.spec.bike&&id===8)return;c.hero(id);haptic('pick');if(aboard())mark.visible=showDriver();};
 $('mechPrev').onclick=()=>{swap(c.heroId()-1);c.focus()};$('mechNext').onclick=()=>{swap(c.heroId()+1);c.focus()};
 addEventListener('keydown',e=>{const n=/^(Digit|Numpad)([1-9])$/.exec(e.code);if(n&&!e.repeat&&c.active()&&$('garage').hidden){e.preventDefault();swap(+n[2]-1)}});
 function minimap(g,mapX,mapZ){
@@ -871,17 +880,18 @@ function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is d
  const o=carNamed(name,id);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}
  for(const q of cars)if(q!==o&&q.taken===id)q.taken=null;
- o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:0,pitch:0});heave(o,Math.min(dt,.05));place(o);trail(o,sliding>0,sliding<0,Math.min(1,Math.abs(sliding)/7),dt);
- o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=steer*.42}if(o.helm)o.helm.rotation.z=-steer*3.7*.5;
+ const bend=o.ride&&dt>0?damp(o.roll>1||!o.taken?0:o.roll,-clamp(Math.atan(angle(h-o.h)/dt*u/9.8),-.62,.62),5,dt):0;o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:bend,pitch:0});if(o.ride)BIKE.spin(o.ride,u*dt,Math.abs(u)>.4);heave(o,Math.min(dt,.05));place(o);trail(o,sliding>0,sliding<0,Math.min(1,Math.abs(sliding)/7),dt);
+ o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.ride?steer*lerp(.5,.09,clamp(Math.abs(u)/8,0,1)):steer*.42}if(o.helm)o.helm.rotation.z=-steer*3.7*.5;
  return o;
 }
 function release(id){for(const o of cars)if(o.taken===id){o.taken=null;o.vx=o.vz=o.u=0}}
 const free=()=>cars.forEach(o=>o.taken=null);
 function passenger(o,root,rig,actor,seat=0){const at=seatIn(o,seat>0&&seat<4?seat:0);  // puts another player's hero behind the wheel
  rig.visible=!!o.spec.seated;if(!o.spec.seated)return;
- actor.shade.visible=false;rig.position.set(0,0,0);sitPose(actor.joints,o.steer,seat,at.lean);o.root.updateMatrixWorld(true);
+ actor.shade.visible=false;rig.position.set(0,0,0);const cyc=o.spec.bike&&BIKE.can(actor.joints);if(cyc)BIKE.lean(actor.joints);else sitPose(actor.joints,o.steer,seat,at.lean);o.root.updateMatrixWorld(true);
  root.rotation.set(o.pitch+(o.tilt||0),o.h,o.roll);root.updateMatrixWorld();
- hip.set(0,actor.joints.hips.rest.y,0).applyQuaternion(root.quaternion);root.position.copy(seatAt.set(at.x,at.y,at.z).applyMatrix4(o.shell.matrixWorld)).sub(hip);
+ hip.set(0,actor.joints.hips.rest.y,0).applyQuaternion(root.quaternion);root.position.copy((cyc?seatAt.set(0,...BIKE.HIP):seatAt.set(at.x,at.y,at.z)).applyMatrix4(o.shell.matrixWorld)).sub(hip);
+ if(cyc){root.updateMatrixWorld(true);BIKE.limbs(T,actor.joints,o)}
 }
 const strideRate=real=>Math.PI*2/(real<4.3?lerp(1.25,2.4,real/4.3):lerp(2.4,3.5,clamp((real-4.3)/3.9,0,1)));
 function go(x,z){  // jump to a place on the map, together with the car

@@ -5612,7 +5612,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=67;
+const UI_VERSION=68;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5800,7 +5800,7 @@ addEventListener('keydown',e=>{
 },true);
 
 const vel=new T.Vector3();
-const mech=mechInit({fallen:()=>HIT.down>0,tumble:(vx,vz)=>lifeTumble(vx,vz),T,scene,camera,host,$,keys,player,vel,mark,shadow,collide,batch,notify,blocked,north:campus.north,rig:body,actor:()=>actors.get(body),hero:mechHero,driver:mechDriver,heroId:()=>selected,
+const mech=mechInit({mine:()=>!regNeed||ownerIs(),fallen:()=>HIT.down>0,tumble:(vx,vz)=>lifeTumble(vx,vz),T,scene,camera,host,$,keys,player,vel,mark,shadow,collide,batch,notify,blocked,north:campus.north,rig:body,actor:()=>actors.get(body),hero:mechHero,driver:mechDriver,heroId:()=>selected,
  get yaw(){return yaw},set yaw(v){yaw=v},get pitch(){return pitch},set pitch(v){pitch=v},get zoom(){return zoom},
  get jump(){return jump},set jump(v){jump=v},get vert(){return vert},set vert(v){vert=v},jumpReset(){jump=vert=0},
  get stride(){return stride},get dragging(){return !!drag},focus:()=>renderer.domElement.focus(),
