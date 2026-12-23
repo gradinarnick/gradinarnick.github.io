@@ -4783,7 +4783,7 @@ function micListen(){
 }
 function micQuiet(){try{MIC.node&&(MIC.node.onaudioprocess=null);MIC.src?.disconnect();MIC.node?.disconnect()}catch{}MIC.src=MIC.node=null;VOICE.level=0;VOICE.spoke=undefined}
 function micSend(){if(!NET.on||performance.now()>MIC.hush)return;const to=[...NET.players.values()].filter(p=>p.sending&&p.relay);if(!to.length)return;const {p,i}=MIC.enc,b=voPack(MIC.buf,MIC.enc);let s='';for(const v of b)s+=String.fromCharCode(v);const m={k:'vo',s:++MIC.seq,p,i,d:btoa(s)};for(const q of to)NET.bus.send(q.id,m)}
-const micWhy=e=>/NotAllowed|Security|Permission/.test(e?.name)?(regApp?'Микрофон запрещён. Настройки телефона → Приложения → Братва → Разрешения → Микрофон':'Микрофон запрещён. Нажми на значок слева от адреса сайта и разреши микрофон'):/NotReadable|Abort/.test(e?.name)?'Микрофон занят другим приложением. Закрой звонок или запись и нажми ещё раз':/NotFound|Overconstrained/.test(e?.name)?'Микрофон не найден':'Микрофон не включился. Нажми ещё раз';
+const micWhy=e=>/NotAllowed|Security|Permission/.test(e?.name)?(regApp&&!regDesk?'Микрофон запрещён. Настройки телефона → Приложения → Братва → Разрешения → Микрофон':'Микрофон запрещён. Нажми на значок слева от адреса сайта и разреши микрофон'):/NotReadable|Abort/.test(e?.name)?'Микрофон занят другим приложением. Закрой звонок или запись и нажми ещё раз':/NotFound|Overconstrained/.test(e?.name)?'Микрофон не найден':'Микрофон не включился. Нажми ещё раз';
 async function micTake(plain){
  VOICE.stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});const media=navigator.mediaDevices;if(!media?.getUserMedia)throw{name:'NotFoundError'};
  let s;try{s=await media.getUserMedia({audio:plain?true:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}catch(e){if(plain||/NotAllowed|Security/.test(e?.name))throw e;s=await media.getUserMedia({audio:true})}
@@ -4909,7 +4909,7 @@ const regClean=o=>{if(!o||typeof o!=='object')return null;const w=(s,n)=>netTidy
 try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.known=JSON.parse(localStorage.getItem('bratva-known')||'{}')||{}}catch{}
 if(REG.me)NET.name=REG.me.n;meNames();
 // Google is the only way in, once per device. acc: {u number of the account, h print of the address, m may play the heroes of the bratva}.
-const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
+const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp|BratvaDesk/.test(navigator.userAgent),regDesk=/BratvaDesk/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
 REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string'&&a.p===NET_CONFIG.projectId)REG.acc={u:a.u,p:a.p,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0,j:a.j===1?1:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,jackieMay=()=>!regNeed||ownerIs()||REG.acc?.j===1||!!REG.jl,heroOk=id=>id===DOG_ID?jackieMay():id===ME_ID||id>DOG_ID||regMember();
 // c: the player has written the nickname himself. Without it nobody gets into the game: everybody writes his own once.
@@ -4956,7 +4956,7 @@ async function regEnter(user){   // the account is known: from now on this devic
 const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
 async function regGoogle(){const b=regQ('google');regBad('');b.disabled=true;
  try{if(regApp){   // Google signs nobody in inside an app: the browser does it and brings the player back
-   const s=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');localStorage.setItem('bratva-login',s);location.href=REG_SITE+'login.html?s='+s;regBad('Войди в открывшемся браузере, потом игра откроется снова.')}
+   const s=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');localStorage.setItem('bratva-login',s);location.href=REG_SITE+'login.html?s='+s+(regDesk?'&d=1':'');regBad('Войди в открывшемся браузере, потом игра откроется снова.')}
   else{const app=netApp||await regFire(),p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await regEnter((await app.auth().signInWithPopup(p)).user)}}
  catch(e){regBad(regWhy(e))}
  b.disabled=false}
@@ -5449,7 +5449,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=60;
+const UI_VERSION=61;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
