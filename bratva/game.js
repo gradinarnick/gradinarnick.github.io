@@ -4216,12 +4216,12 @@ function netMessage(id,m){
 netEl.netAsk.onclick=e=>{const a=e.target.dataset?.a;if(!a||!NET.ask)return;const id=NET.ask.id;NET.ask=null;netEl.netAsk.hidden=true;NET.yes=a==='yes'?id:null;NET.bus.send(id,{k:a,u:supWant()})};
 
 /* ---- I have challenged somebody: a line that waits, with the time and a way back ---- */
-const askEl2=document.createElement('div');askEl2.id='asking';askEl2.hidden=true;askEl2.innerHTML='<i></i><div><b></b><small></small></div><button></button>';document.body.append(askEl2);
+const askEl2=document.createElement('div');askEl2.id='asking';askEl2.hidden=true;askEl2.innerHTML='<i></i><div><b></b><small></small></div><button data-a="now" hidden>Старт</button><button></button>';document.body.append(askEl2);askEl2.children[2].onclick=()=>rcGoAll();
 function askLook(){const a=NET.asked,r=rcAsked,o=a||r,p=o&&NET.players.get(o.id),now=performance.now();if(askEl2.hidden===!!p)askEl2.hidden=!p;if(!p)return;const kind=a?'s-fight':'s-flag';if(askEl2.firstChild.className!=='bi '+kind)askEl2.firstChild.className='bi '+kind;
- const t=(a?'Бой с ':'Гонка с ')+p.name,s=callClock(now-o.from)+' · '+(o.got?'Вызов у него на экране, жду ответа':'Отправляю вызов'),[b,q]=askEl2.children[1].children;if(b.textContent!==t)b.textContent=t;if(q.textContent!==s)q.textContent=s}
-askEl2.lastChild.onclick=()=>{const a=NET.asked,r=rcAsked;if(a){NET.bus.send(a.id,{k:'askoff'});NET.asked=null}else if(r){NET.bus.send(r.id,{k:'raceoff'});rcAsked=null}askLook()};
+ const many=!a&&o.all>1,nm=l=>l.map(i=>NET.players.get(i)?.name).filter(Boolean).join(', '),t=many?'Гонка: '+nm(o.ids):(a?'Бой с ':'Гонка с ')+p.name,s=callClock(now-o.from)+' · '+(many?(o.yes.size?'Едут: '+nm([...o.yes.keys()])+' · ждём: '+nm(o.ids.filter(i=>!o.yes.has(i))):'Жду ответов'):(a?o.got:o.gotBy.has(o.id))?'Вызов у него на экране, жду ответа':'Отправляю вызов');askEl2.children[2].hidden=!(many&&o.yes.size);const [b,q]=askEl2.children[1].children;if(b.textContent!==t)b.textContent=t;if(q.textContent!==s)q.textContent=s}
+askEl2.lastChild.onclick=()=>{const a=NET.asked,r=rcAsked;if(a){NET.bus.send(a.id,{k:'askoff'});NET.asked=null}else if(r){for(const i of r.ids)NET.bus.send(i,{k:'raceoff'});rcAsked=null}askLook()};
 // a letter may get lost: until he has got it, it goes again
-function askStep(now){const a=NET.asked,r=rcAsked;if(a&&!a.got&&now-a.sent>4000){a.sent=now;NET.bus.send(a.id,{k:'ask',a:a.arena,u:supWant()})}if(r&&!r.got&&now-r.sent>4000){r.sent=now;NET.bus.send(r.id,rcLetter(r))}if(a||r||!askEl2.hidden)askLook()}
+function askStep(now){const a=NET.asked,r=rcAsked;if(a&&!a.got&&now-a.sent>4000){a.sent=now;NET.bus.send(a.id,{k:'ask',a:a.arena,u:supWant()})}if(r&&now-r.sent>4000){r.sent=now;for(const i of r.ids)if(!r.gotBy.has(i)&&!r.yes.has(i))NET.bus.send(i,rcLetter(r))}if(a||r||!askEl2.hidden)askLook()}
 
 /* ---- a fight ---- */
 function netBegin(id,mid){const p=NET.players.get(id);if(!p)return;const h=[selected,p.hero],a=mid&&duel?.net?ARENA.k:NET.asked?.arena||'square';NET.bus.send(id,{k:'go',m:mid,h:h.map(v=>v>=100?ME_ID:v),a,u:supWant()});netEnter(id,0,h,mid,a,p.sup)}
@@ -5331,9 +5331,9 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  const at=k=>rcPoint(t,RC_START-Math.floor(k/2)*7,k%2?-1.75:1.75),name=`${o.c}:${o.paint.slice(1)}~r${Math.random().toString(36).slice(2,8).padEnd(6,'x')}`;
  const [x,z,h]=at(o.grid);mechRace=RC_API;const car=mech.raceIn(name,x,z,h);if(!car){mechRace=null;RC.dead=true;rcFinish(true);notify('Машин слишком много, гонка не началась');return}
  RC.car=car;RC.i=rcAt(t,x,z,Math.round(RC_START/RC_STEP),30);
- if(o.peer)RC.rivals.push({id:o.peer,name:NET.players.get(o.peer)?.name||'Соперник',color:o.other,i:RC.i,s:RC_START,fin:null});
- const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>p!==o.paint&&p!==o.other),kinds=mech.KINDS.filter(k=>k!=='bus'&&k!=='van');let grid=o.peer?2:0;
- for(let n=0;n<(o.bots||0);n++){if(grid===o.grid)grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*2+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:RC_SKILL[o.level??1][n],far:!!o.peer&&!o.host,i:RC.i,fin:null});grid++}
+ for(const [id,color,g] of o.all||[])RC.rivals.push({id,name:NET.players.get(id)?.name||'Соперник',color,i:RC.i,s:RC_START-Math.floor(g/2)*7,fin:null});const seats=(o.all||[]).map(q=>q[2]).concat(o.grid),worn=(o.all||[]).map(q=>q[1]).concat(o.paint);
+ const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>!worn.includes(p)),kinds=mech.KINDS.filter(k=>k!=='bus'&&k!=='van');let grid=0;
+ for(let n=0;n<(o.bots||0);n++){while(seats.includes(grid))grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*2+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:RC_SKILL[o.level??1][n],far:!!o.peer&&!o.host,i:RC.i,fin:null});grid++}
  for(const b of RC.rivals)if(b.bot)rcBotDraw(b,.001);
  {const c=new T.ConeGeometry(.13,1.1,10,1,true);c.rotateX(-Math.PI/2);c.translate(0,0,-.55);RC.flames=[-.45,.45].map(q=>{const f=new T.Mesh(c,rcMats().flame);f.position.set(q,.33,-car.spec.half+.05);f.visible=false;f.userData.noCast=true;car.root.add(f);return f});
   RC.bumper=new T.Mesh(new T.BoxGeometry(1.5,.2,.07),new T.MeshStandardMaterial({color:o.paint,roughness:.5}));RC.bumper.visible=false;RC.bumper.userData.noCast=true;car.root.add(RC.bumper);RC.tail=RC.bumper.clone();car.root.add(RC.tail);
@@ -5343,10 +5343,11 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  rcEl.best.textContent=rcBest[t.id]?'Рекорд '+rcTime(rcBest[t.id].t):(t.len/1000).toFixed(1).replace('.',',')+' км';document.body.classList.add('racing');rcSay(t.name,2.2,'title');rcHud();musicBox?.start?.();renderer.domElement.focus();
 }
 let rcPuffMap=null;const rcPuff=()=>rcPuffMap??=tex(64,64,(g)=>{const a=g.createRadialGradient(32,32,2,32,32,31);a.addColorStop(0,'#ffffffcc');a.addColorStop(.5,'#ffffff55');a.addColorStop(1,'#ffffff00');g.clearRect(0,0,64,64);g.fillStyle=a;g.fillRect(0,0,64,64)});
+const rcAll=(m,r=RC)=>{for(const b of r?.rivals||[])if(!b.bot&&!b.away)NET.bus?.send(b.id,m)},rcMan=id=>RC?.rivals.find(b=>b.id===id&&!b.bot);
 function rcFinish(quiet){   // leave the race: everything as it was before
  const r=RC;if(!r)return;RC=null;mechRace=null;scene.remove(r.built.g);r.built.g.traverse(o=>o.geometry?.dispose());for(const p of r.puffs||[]){scene.remove(p);p.material.dispose()}
  for(const b of r.rivals)if(b.bot)mech.dropOf(b.id);if(!r.dead)mech.raceOut(...r.back);r.restore();campus.north.railway.race=false;
- if(r.o.peer&&!r.gone)NET.bus?.send(r.o.peer,{k:'racebye'});
+ rcAll({k:'racebye'},r);
  if(r.car&&NET.on){const name=r.car.name;for(const ms of [900,2500])setTimeout(()=>{for(const id of NET.players.keys())NET.bus?.send(id,{k:'rmcar',v:name})},ms)}   // late pictures of it may have come after the first word
  rcEl.hud.hidden=rcEl.end.hidden=rcEl.quit.hidden=true;document.body.classList.remove('racing');keys.clear();rcHeld.clear();if(!quiet)renderer.domElement.focus();
 }
@@ -5383,7 +5384,7 @@ let rcDark=null,rcTold=0;   // nobody sits in the cars of the machine, so their 
 function rcBotDraw(b,dt){const [x,z,h]=rcPoint(RC.t,b.s,b.lane),turn=RC.t.K[rcClamp(Math.round(b.s/RC_STEP),0,RC.t.n-1)];b.car=mech.ghost(b.id,b.car0,x,z,h+rcClamp((b.slip||0)/Math.max(b.u,6),-.25,.25),rcClamp(turn*9,-1,1),b.u,dt,0);if(b.car){if(!b.dark){b.dark=1;const m=rcDark??=Object.assign(CARS.glassMat().clone(),{opacity:.93});b.car.root.traverse(o=>{if(o.material===CARS.glassMat())o.material=m})}b.car.vx=Math.sin(h)*b.u;b.car.vz=Math.cos(h)*b.u}}
 function rcBots(dt){
  const r=RC,t=r.t,me={s:r.s,lane:rcSide(t,r.car.x,r.car.z,r.i),u:r.car.u};
- if(r.o.peer){const h=r.rivals[0];h.lane=h.car?rcSide(t,h.car.x,h.car.z,h.i):0;h.u=h.car?.u||0;if(r.o.host&&!r.gone&&(r.botAt=(r.botAt||0)-dt)<=0&&r.rivals.length>1){r.botAt=.16;NET.bus.send(r.o.peer,{k:'racebots',v:r.rivals.slice(1).map(b=>[+b.s.toFixed(1),+b.lane.toFixed(2),+b.u.toFixed(1),b.fin==null?0:+b.fin.toFixed(2)])})}}
+ if(r.o.peer){for(const h of r.rivals)if(!h.bot){h.lane=h.car?rcSide(t,h.car.x,h.car.z,h.i):0;h.u=h.car?.u||0}if(r.o.host&&!r.gone&&(r.botAt=(r.botAt||0)-dt)<=0&&r.rivals.some(b=>b.bot)){r.botAt=.16;rcAll({k:'racebots',v:r.rivals.filter(b=>b.bot).map(b=>[+b.s.toFixed(1),+b.lane.toFixed(2),+b.u.toFixed(1),b.fin==null?0:+b.fin.toFixed(2)])})}}
  for(const b of r.rivals)if(b.bot&&b.far&&!r.gone){b.s=Math.min(t.L-6,b.s+b.u*dt);if(b.to){b.to[0]+=b.u*dt;b.s+=(b.to[0]-b.s)*Math.min(1,dt*5);b.lane+=(b.to[1]-b.lane)*Math.min(1,dt*5);b.u+=(b.to[2]-b.u)*Math.min(1,dt*6)}rcBotDraw(b,dt)}
  else if(b.bot){
   const i=rcClamp(Math.round(b.s/RC_STEP),0,t.n-1),ahead=rcClamp(i+Math.round(4+b.u*.4),0,t.n-1),gap=me.s-b.s;let v=0;
@@ -5420,7 +5421,7 @@ function rcStep(dt){
   const go=c.vx*Math.sin(dir)+c.vz*Math.cos(dir);if(Math.abs(turn)>1.9&&Math.hypot(c.vx,c.vz)>1.5&&go<0||Math.abs(turn)>2.2){r.lost+=dt;if(r.lost>.9)rcSay('Едешь обратно',.4,'bad')}else r.lost=0;
   if(up&&Math.abs(c.u)<1.2)r.stuck+=dt;else r.stuck=Math.max(0,r.stuck-dt*2);if(r.stuck>2.2||r.lost>4)rcReset();
   while(r.gate<3&&r.s>=t.gates[r.gate]){r.splits.push(r.time);const old=rcBest[t.id]?.s?.[r.gate],d=old?r.time-old:null;r.gate++;tone(660,880,.14);haptic('pick');rcSay('Этап '+r.gate+' · '+rcTime(r.time)+(d==null?'':'  '+(d<=0?'−':'+')+Math.abs(d).toFixed(1)),1.7,d==null?'':d<=0?'good':'bad')}
-  if(r.s>=t.end-2.2&&r.gate===3){r.phase='done';r.fin=r.time;r.auto=true;r.on=false;r.endT=1.5;rcOver();if(r.o.peer)NET.bus.send(r.o.peer,{k:'racefin',v:+r.fin.toFixed(2)})}
+  if(r.s>=t.end-2.2&&r.gate===3){r.phase='done';r.fin=r.time;r.auto=true;r.on=false;r.endT=1.5;rcOver();if(r.o.peer)rcAll({k:'racefin',v:+r.fin.toFixed(2)})}
  }else if(r.phase==='done'){const f=Math.exp(-dt*(r.s>t.L-20?2.6:.7));c.vx*=f;c.vz*=f;if(r.endT>0&&(r.endT-=dt)<=0)rcResult()}
  if(r.pilot&&r.phase==='go'){r.auto=true;const v=Math.min(t.V[Math.min(r.i+1,t.n-1)],t.V[Math.min(r.i+Math.round(c.u*.25),t.n-1)]);keys[c.u<v?'add':'delete']('KeyW');keys[c.u>v+2?'add':'delete']('KeyS')}
  if(r.time>-2||r.hold)rcBots(dt);
@@ -5452,69 +5453,84 @@ function rcResult(){
  const r=RC;if(!r)return;const l=rcOrder(),p=l.findIndex(q=>q.me)+1,net=!!r.o.peer,box=rcEl.end.firstElementChild;
  box.innerHTML=`<header><div><small>${rcEsc(r.t.name)}</small><h3>${r.fin==null?'Не доехал':r.rivals.length?p+' место':'Финиш'}</h3></div><div class="res"><b>${rcTime(r.fin)}</b><small>${r.fin==null?'':r.record?(r.old?'Новый рекорд, быстрее на '+(r.old-r.fin).toFixed(1)+' с':'Первое время на этой трассе'):'Рекорд '+rcTime(r.old)}</small></div></header>
  <ol>${l.map((q,i)=>`<li class="${q.me?'me':''}"><b>${i+1}</b><i style="background:${q.color}"></i><span>${rcEsc(q.name)}</span><em>${q.fin!=null?rcTime(q.fin):q.out?'сошёл':q.me?'—':'едет'}</em></li>`).join('')}</ol>
- <div class="btns"><button data-e="again" class="main">${net?(r.wantMe?'Жду соперника…':r.wantHim?'Реванш! Соперник готов':'Реванш'):'Ещё раз'}</button>${net?'':'<button data-e="menu">Другая трасса</button>'}<button data-e="leave">Выйти</button></div>`;
+ <div class="btns"><button data-e="again" class="main">${net?(r.wantMe?'Жду остальных…':r.rivals.some(b=>b.again)?'Реванш! Тебя ждут':'Реванш'):'Ещё раз'}</button>${net?'':'<button data-e="menu">Другая трасса</button>'}<button data-e="leave">Выйти</button></div>`;
  rcEl.end.hidden=false;rcEl.msg.hidden=true;
  if(!r.paid&&r.fin!=null&&p===1&&l.length>1){r.paid=true;LIFE.w++;lifeAdd(3,100,'Победа в гонке')}
 }
 setInterval(()=>{if(RC&&!rcEl.end.hidden&&RC.rivals.some(b=>b.fin==null&&!b.out)&&!phonePaused){const b=rcEl.end.querySelectorAll('li').length;if(b)rcResult()}},1000);
 rcEl.end.onclick=e=>{const k=e.target.closest('[data-e]')?.dataset.e;if(!k||!RC)return;const o=RC.o;haptic('tap');
- if(k==='leave'){rcFinish()}else if(k==='menu'){rcFinish();rcMenu()}else if(o.peer){const r=RC;if(r.gone){notify('Соперник уже ушёл');return}if(r.wantMe)return;r.wantMe=true;NET.bus.send(o.peer,{k:'raceagain'});rcResult();rcAgain()}else rcStart({...o})};
+ if(k==='leave'){rcFinish()}else if(k==='menu'){rcFinish();rcMenu()}else if(o.peer){const r=RC;if(r.gone){notify('Все уже ушли');return}if(r.wantMe)return;r.wantMe=true;rcAll({k:'raceagain'});rcResult();rcAgain()}else rcStart({...o})};
 rcEl.quit.onclick=e=>{const k=e.target.closest('[data-q]')?.dataset.q;if(!k)return;haptic('tap');rcEl.quit.hidden=true;if(!RC)return;if(k==='leave')rcFinish();else{if(k==='reset')rcReset();renderer.domElement.focus()}};
 
 /* ---- choosing a track and a car ---- */
 function rcMenu(to=null){
- if(RC||duel||choosing||!$('choose').hidden||heroNeeded())return;rcPick.to=to;if(!mech.KINDS.includes(rcPick.c))rcPick.c='sedan';keys.clear();const p=to&&NET.players.get(to);
- const draw=()=>{const box=rcEl.menu.firstElementChild,keep=box.querySelector('.cars')?.scrollLeft||0;
-  box.innerHTML=`<header><h3>${p?'Гонка: '+rcEsc(p.name):'Гонка'}</h3><button data-m="close" aria-label="Закрыть">Закрыть</button></header>
+ if(RC||duel||choosing||!$('choose').hidden||heroNeeded())return;rcPick.to=to;const ask=rcPick.ask=new Set(to?[to]:[]);if(!mech.KINDS.includes(rcPick.c))rcPick.c='sedan';keys.clear();let p=ask.size;
+ const draw=()=>{for(const id of ask)if(!NET.players.has(id))ask.delete(id);p=ask.size;const here=[...NET.players.values()].filter(q=>!q.away),box=rcEl.menu.firstElementChild,keep=box.querySelector('.cars')?.scrollLeft||0;
+  box.innerHTML=`<header><h3>${p?'Гонка: '+rcEsc([...ask].map(i=>NET.players.get(i).name).join(', ')):'Гонка'}</h3><button data-m="close" aria-label="Закрыть">Закрыть</button></header>${here.length?`<div class="who"><span>Позвать</span>${here.map(q=>`<button data-w="${rcEsc(q.id)}" class="${ask.has(q.id)?'on':''}"${q.busy?' disabled':''}>${rcEsc(q.name)}</button>`).join('')}${here.length>1?`<button data-w="*" class="${here.every(q=>q.busy||ask.has(q.id))?'on':''}">Всех</button>`:''}</div>`:''}
   <div class="tracks">${RC_DEFS.map(d=>{const t=rcShape(d.id);return `<button data-t="${d.id}" class="${d.id===rcPick.t?'on':''}"><svg viewBox="0 0 100 100">${t.svg}</svg><b>${d.t}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км${rcBest[d.id]?' · '+rcTime(rcBest[d.id].t):''}</small></button>`}).join('')}</div>
   <div class="cars">${mech.KINDS.map(k=>`<button data-c="${k}" class="${k===rcPick.c?'on':''}"><img alt="" src="${rcPhoto(k)}"><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b></button>`).join('')}</div>
-  <footer><div class="seg">${(p?[[0,'Вдвоём'],[2,'И два бота']]:[[3,'Три бота'],[1,'Один бот'],[0,'На время']]).map(([v,x])=>`<button data-s="${v}" class="${v===(p?rcPick.bots||0:rcPick.solo)?'on':''}">${x}</button>`).join('')}</div>${(p?rcPick.bots:rcPick.solo)?`<div class="seg">${RC_LEVEL.map((x,v)=>`<button data-l="${v}" class="${v===(rcPick.level??1)?'on':''}">${x}</button>`).join('')}</div>`:''}<button data-m="go" class="main">${p?'Вызвать на гонку':'На старт'}</button></footer>`;
+  <footer><div class="seg">${(p?[[0,p>1?'Без ботов':'Вдвоём'],[2,'И два бота']]:[[3,'Три бота'],[1,'Один бот'],[0,'На время']]).map(([v,x])=>`<button data-s="${v}" class="${v===(p?rcPick.bots||0:rcPick.solo)?'on':''}">${x}</button>`).join('')}</div>${(p?rcPick.bots:rcPick.solo)?`<div class="seg">${RC_LEVEL.map((x,v)=>`<button data-l="${v}" class="${v===(rcPick.level??1)?'on':''}">${x}</button>`).join('')}</div>`:''}<button data-m="go" class="main">${p>1?'Вызвать всех':p?'Вызвать на гонку':'На старт'}</button></footer>`;
   box.querySelector('.cars').scrollLeft=keep};
  draw();rcEl.menu.hidden=false;netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');
  rcEl.menu.onclick=e=>{if(e.target===rcEl.menu){close();return}const b=e.target.closest('button');if(!b)return;haptic('tap');const d=b.dataset;
+  if(d.w){if(d.w==='*'){const l=[...NET.players.values()].filter(q=>!q.away&&!q.busy).map(q=>q.id),all=l.every(i=>ask.has(i));ask.clear();if(!all)for(const i of l.slice(0,RC_MAX))ask.add(i)}else if(ask.has(d.w))ask.delete(d.w);else if(ask.size<RC_MAX)ask.add(d.w);draw();return}
   if(d.t)rcPick.t=d.t;if(d.c)rcPick.c=d.c;if(d.s){if(p)rcPick.bots=+d.s;else rcPick.solo=+d.s}if(d.l)rcPick.level=+d.l;if(d.t||d.c||d.s||d.l){draw();return}
   if(d.m==='close'){close();return}
-  if(d.m==='go'){try{localStorage.setItem('bratva-race',JSON.stringify({t:rcPick.t,c:rcPick.c,solo:rcPick.solo,level:rcPick.level??1,bots:rcPick.bots||0}))}catch{}close();if(to)rcInvite(to);else rcStart({t:rcPick.t,c:rcPick.c,paint:rcPaint(),grid:rcPick.solo,bots:rcPick.solo,level:rcPick.level??1})}};
+  if(d.m==='go'){try{localStorage.setItem('bratva-race',JSON.stringify({t:rcPick.t,c:rcPick.c,solo:rcPick.solo,level:rcPick.level??1,bots:rcPick.bots||0}))}catch{}close();if(ask.size)rcInvite([...ask]);else rcStart({t:rcPick.t,c:rcPick.c,paint:rcPaint(),grid:rcPick.solo,bots:rcPick.solo,level:rcPick.level??1})}};
  const close=()=>{rcEl.menu.hidden=true;if(started)renderer.domElement.focus()};rcEl.menu.close=close;
 }
 const rcShots={};function rcPhoto(k){const key=k+rcPaint();if(rcShots[key])return rcShots[key];try{return rcShots[key]=NET.carPhoto(k)}catch{return ''}}
 
 /* ---- with a friend ---- */
 const rcOk=m=>RC_DEFS.some(d=>d.id===m.t)&&mech.KINDS.includes(m.c),rcHex=(v,d='#123a86')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
-function rcInvite(id){const p=NET.players.get(id);if(!p||RC||duel)return;if(p.busy){notify(p.name+' сейчас занят');return}
- const now=performance.now();rcAsked={id,t:rcPick.t,c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,from:now,sent:now,until:now+41000};NET.bus.send(id,rcLetter(rcAsked));askLook()}
-const rcLetter=r=>({k:'race',t:r.t,c:r.c,p:rcPaint(),n:r.bots});
-const rcPair=(a,b)=>a===b?(b==='#e6e8ea'?'#17191e':'#e6e8ea'):b;   // two cars of one colour cannot be told apart
-function rcHost(id,paint,o){const mine=rcPaint(),his=rcPair(mine,rcHex(paint));NET.bus.send(id,{k:'racego',t:o.t,c:o.c,p:his,q:mine,n:o.bots||0});rcStart({t:o.t,c:o.c,paint:mine,other:his,grid:0,peer:id,host:true,bots:o.bots||0,level:o.level??1});if(RC)RC.ping=[]}
+function rcInvite(list){const ids=[].concat(list).filter(id=>{const p=NET.players.get(id);if(p?.busy)notify(p.name+' сейчас занят');return p&&!p.busy}).slice(0,RC_MAX);if(!ids.length||RC||duel)return;
+ const now=performance.now();rcAsked={id:ids[0],ids,all:ids.length,gotBy:new Set(),yes:new Map(),t:rcPick.t,c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,from:now,sent:now,until:now+41000};for(const id of ids)NET.bus.send(id,rcLetter(rcAsked));askLook()}
+const rcLetter=r=>({k:'race',t:r.t,c:r.c,p:rcPaint(),n:r.bots,w:r.all});
+// the call is answered by one after another: when nobody is left to wait for, or by the button, everybody who agreed goes to the start
+function rcAnswer(id){const r=rcAsked;if(!r)return;if(id!==undefined&&!r.yes.has(id))r.ids=r.ids.filter(i=>i!==id);if(!r.ids.length){rcAsked=null;askLook();return}r.id=r.ids.find(i=>!r.yes.has(i))||r.ids[0];if(r.ids.every(i=>r.yes.has(i)))rcGoAll();else askLook()}
+function rcGoAll(){const r=rcAsked;if(!r||!r.yes.size||duel||choosing||RC)return;rcAsked=null;for(const i of r.ids)if(!r.yes.has(i))NET.bus.send(i,{k:'raceoff'});askLook();rcHost([...r.yes],r)}
+window.rcGoAll=rcGoAll;
+const RC_MAX=7,RC_SPARE=['#e6e8ea','#17191e','#c48a16','#123a86','#1f5c3c','#6b3f9a','#8f1622','#5f6b74'];
+function rcHost(list,o){   // list: [[id, wanted paint], ...]
+ const mine=rcPaint(),used=[mine],all=list.map(([id,p],n)=>{let c=rcHex(p);if(used.includes(c))c=RC_SPARE.find(q=>!used.includes(q))||c;used.push(c);return [id,c,n+1]}),bots=Math.min(o.bots||0,7-all.length);
+ for(const [id,p,g] of all)NET.bus.send(id,{k:'racego',t:o.t,c:o.c,p,q:mine,n:bots,g,l:all.filter(a=>a[0]!==id)});
+ rcStart({t:o.t,c:o.c,paint:mine,grid:0,peer:all[0][0],all,host:true,bots,level:o.level??1});if(RC)RC.ping=[]}
+function rcOut(b,text){   // one of the others is not in the race any more
+ const r=RC;if(!r||!b||b.away)return;b.away=true;b.out=b.fin==null;r.gone=r.rivals.every(q=>q.bot||q.away);
+ if(r.t0==null&&(r.gone||!r.o.host&&b.id===r.o.peer)){rcFinish();notify(b.name+text);return}
+ if(r.t0==null)rcLights();else{if(r.phase!=='done')rcSay(b.name+' сошёл с трассы',2);if(!rcEl.end.hidden)rcResult();rcAgain()}}
+// the host gives the green light when the clocks of all are compared, or some seconds later without those who are silent
+function rcLights(late){const r=RC;if(!r?.o.host||r.t0!=null)return;const men=r.rivals.filter(b=>!b.bot&&!b.away);if(!men.length||!men.some(b=>b.ready)||!late&&!men.every(b=>b.ready))return;const at=performance.now()+5200;r.t0=at/1000;for(const b of men)NET.bus.send(b.id,{k:'racelight',at:Math.round(at)})}
 function raceMessage(id,p,m){
- const mine=RC?.o.peer===id;
- if(m.k==='race'){if(!rcOk(m))return;if(rcAsked?.id===id){if(NET.bus.id<id){const o=rcAsked;rcAsked=null;rcHost(id,m.p,o)}return}
+ const man=rcMan(id),mine=!!man&&!man.away,host=!!RC&&!RC.o.host&&RC.o.peer===id;
+ if(m.k==='race'){if(!rcOk(m))return;if(rcAsked?.ids.includes(id)){if(NET.bus.id<id){rcAsked.yes.set(id,m.p);rcAnswer()}return}
   if(rcAsk?.id===id){NET.bus.send(id,{k:'racegot'});return}
   if(RC||rcAsk||NET.ask||duel||choosing||!started){NET.bus.send(id,{k:'raceno',busy:1});notify(p.name+' вызывал тебя на гонку');return}
-  NET.bus.send(id,{k:'racegot'});callTone('in');rcAsk={id,t:m.t,c:m.c,p:rcHex(m.p),until:performance.now()+42000};const t=rcShape(m.t),k=m.c;rcEl.ask.firstElementChild.textContent=p.name+' вызывает тебя на гонку';
-  rcEl.ask.querySelector('.what').innerHTML=`<svg viewBox="0 0 100 100">${t.svg}</svg><div><b>${t.name}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км</small></div><img alt="" src="${rcPhoto(k)}"><div><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b><small>${m.n===2?'И два бота':'Машины равны'}</small></div>`;rcEl.ask.hidden=false;haptic('call')}
- else if(m.k==='raceyes'){const o=rcAsked;if(o?.id===id&&!duel&&!choosing&&started&&!RC){rcAsked=null;rcHost(id,m.p,o)}else NET.bus.send(id,{k:'racebye'})}
- else if(m.k==='racegot'){if(rcAsked?.id===id){rcAsked.got=true;askLook()}}
- else if(m.k==='raceoff'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true;notify(p.name+' передумал')}}
- else if(m.k==='raceno'){if(rcAsked?.id===id){rcAsked=null;notify(m.busy?p.name+' сейчас занят':p.name+' отказался от гонки')}}
- else if(m.k==='racego'){if(!rcOk(m))return;if(!(NET.raceYes===id||rcAsked?.id===id||mine&&RC.wantMe)||duel||choosing){NET.bus.send(id,{k:'racebye'});return}NET.raceYes=null;if(mine)RC.gone=true;
-  rcStart({t:m.t,c:m.c,paint:rcHex(m.p),other:rcHex(m.q),grid:1,peer:id,host:false,bots:m.n===2?2:0,level:1});if(RC){RC.ping=[];NET.bus.send(id,{k:'racep',a:Math.round(performance.now())})}}
+  NET.bus.send(id,{k:'racegot'});callTone('in');rcAsk={id,t:m.t,c:m.c,p:rcHex(m.p),until:performance.now()+42000};const t=rcShape(m.t),k=m.c,many=netNum(m.w,1,RC_MAX,1);rcEl.ask.firstElementChild.textContent=p.name+' вызывает тебя на гонку';
+  rcEl.ask.querySelector('.what').innerHTML=`<svg viewBox="0 0 100 100">${t.svg}</svg><div><b>${t.name}</b><small>${(t.len/1000).toFixed(1).replace('.',',')} км</small></div><img alt="" src="${rcPhoto(k)}"><div><b>${k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title}</b><small>${many>1?'Зовёт ещё '+(many-1):m.n===2?'И два бота':'Машины равны'}</small></div>`;rcEl.ask.hidden=false;haptic('call')}
+ else if(m.k==='raceyes'){const o=rcAsked;if(o?.ids.includes(id)&&!duel&&!choosing&&started&&!RC){o.yes.set(id,m.p);haptic('pick');rcAnswer()}else NET.bus.send(id,{k:'racebye'})}
+ else if(m.k==='racegot'){if(rcAsked?.ids.includes(id)){rcAsked.gotBy.add(id);askLook()}}
+ else if(m.k==='raceoff'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true;notify(p.name+' передумал')}else if(NET.raceYes===id){NET.raceYes=null;notify(p.name+' отменил гонку')}}
+ else if(m.k==='raceno'){if(rcAsked?.ids.includes(id)){rcAsked.yes.delete(id);notify(m.busy?p.name+' сейчас занят':p.name+' отказался от гонки');rcAnswer(id)}}
+ else if(m.k==='racego'){if(!rcOk(m))return;if(!(NET.raceYes===id||rcAsked?.ids.includes(id)||host&&RC.wantMe)||duel||choosing){NET.bus.send(id,{k:'racebye'});return}NET.raceYes=null;if(RC)for(const b of RC.rivals)b.away=true;
+  const all=[[id,rcHex(m.q),0]];for(const q of (Array.isArray(m.l)?m.l:[]).slice(0,RC_MAX))if(Array.isArray(q)&&NET.players.has(q[0])&&q[0]!==id&&q[0]!==NET.bus.id&&Number.isInteger(q[2])&&q[2]>0&&q[2]<8)all.push([q[0],rcHex(q[1]),q[2]]);
+  rcStart({t:m.t,c:m.c,paint:rcHex(m.p),grid:Number.isInteger(m.g)&&m.g>0&&m.g<8?m.g:1,peer:id,all,host:false,bots:netNum(m.n,0,2,0),level:1});if(RC){RC.ping=[];NET.bus.send(id,{k:'racep',a:Math.round(performance.now())})}}
  else if(m.k==='racep'&&mine){const now=performance.now();if(RC.o.host){NET.bus.send(id,{k:'racep',a:m.a,b:Math.round(now)});return}   // the guest learns the difference of the clocks
-  if(!Number.isFinite(m.a)||!Number.isFinite(m.b))return;const rtt=now-m.a;RC.ping.push([rtt,m.b+rtt/2-now]);if(RC.ping.length<5)NET.bus.send(id,{k:'racep',a:Math.round(performance.now())});else{RC.off=RC.ping.sort((a,b)=>a[0]-b[0])[0][1];NET.bus.send(id,{k:'racerdy'})}}
- else if(m.k==='racerdy'&&mine&&RC.o.host&&RC.t0==null){const at=performance.now()+5200;RC.t0=at/1000;NET.bus.send(id,{k:'racelight',at:Math.round(at)})}
- else if(m.k==='racelight'&&mine&&!RC.o.host&&Number.isFinite(m.at))RC.t0=(m.at-(RC.off||0))/1000;
- else if(m.k==='racefin'&&mine&&Number.isFinite(m.v)){const b=RC.rivals[0];b.fin=Math.max(5,m.v);b.s=RC.t.end;if(RC.phase==='go'){rcSay(b.name+' финишировал. У тебя 60 секунд',2.6);RC.left=performance.now()+60000}if(!rcEl.end.hidden)rcResult()}
- else if(m.k==='racebots'&&mine&&!RC.o.host&&Array.isArray(m.v)){m.v.slice(0,3).forEach((v,i)=>{const b=RC.rivals[i+1];if(!b||!Array.isArray(v)||!v.every(Number.isFinite))return;b.to=[rcClamp(v[0],0,RC.t.L),rcClamp(v[1],-6,6),rcClamp(v[2],0,60)];if(v[3]&&b.fin==null)b.fin=v[3]})}
- else if(m.k==='racebye'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(mine&&!RC.gone){RC.gone=true;RC.rivals[0].out=RC.rivals[0].fin==null;if(RC.t0==null){const n=p.name;rcFinish();notify(n+' вышел из гонки')}else{rcSay(p.name+' сошёл с трассы',2);if(!rcEl.end.hidden)rcResult()}}}
- else if(m.k==='raceagain'&&mine){RC.wantHim=true;if(!rcEl.end.hidden)rcResult();rcAgain()}
+  if(!host||!Number.isFinite(m.a)||!Number.isFinite(m.b))return;const rtt=now-m.a;RC.ping.push([rtt,m.b+rtt/2-now]);if(RC.ping.length<5)NET.bus.send(id,{k:'racep',a:Math.round(performance.now())});else{RC.off=RC.ping.sort((a,b)=>a[0]-b[0])[0][1];NET.bus.send(id,{k:'racerdy'})}}
+ else if(m.k==='racerdy'&&mine&&RC.o.host){man.ready=true;RC.firstReady??=performance.now();if(RC.t0!=null)NET.bus.send(id,{k:'racelight',at:Math.round(RC.t0*1000)});else rcLights()}
+ else if(m.k==='racelight'&&host&&Number.isFinite(m.at))RC.t0=(m.at-(RC.off||0))/1000;
+ else if(m.k==='racefin'&&mine&&Number.isFinite(m.v)){man.fin=Math.max(5,m.v);man.s=RC.t.end;if(RC.phase==='go'){rcSay(man.name+' финишировал. У тебя 60 секунд',2.6);RC.left??=performance.now()+60000}if(!rcEl.end.hidden)rcResult()}
+ else if(m.k==='racebots'&&host&&Array.isArray(m.v)){const l=RC.rivals.filter(b=>b.bot);m.v.slice(0,3).forEach((v,i)=>{const b=l[i];if(!b||!Array.isArray(v)||!v.every(Number.isFinite))return;b.to=[rcClamp(v[0],0,RC.t.L),rcClamp(v[1],-6,6),rcClamp(v[2],0,60)];if(v[3]&&b.fin==null)b.fin=v[3]})}
+ else if(m.k==='racebye'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.ids.includes(id)){rcAsked.yes.delete(id);rcAnswer(id)}if(mine)rcOut(man,' вышел из гонки')}
+ else if(m.k==='raceagain'&&mine){man.again=true;if(!rcEl.end.hidden)rcResult();rcAgain()}
 }
-function rcAgain(){const r=RC;if(r?.wantMe&&r.wantHim&&r.o.host){r.gone=true;const {peer,other,t,c,bots,level}=r.o;rcHost(peer,other,{t,c,bots,level})}}
-function raceGone(id){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.id===id)rcAsked=null;if(rcPick.to===id)rcEl.menu.hidden=true;if(RC?.o.peer===id&&!RC.gone){RC.gone=true;RC.rivals[0].out=RC.rivals[0].fin==null;RC.rivals[0].car=null;if(RC.t0==null)rcFinish();else{rcSay('Соперник отключился',2);if(!rcEl.end.hidden)rcResult()}}}
-function rcNetStep(){const r=RC,now=performance.now();r.born??=now;if(r.t0==null&&now-r.born>20000){rcFinish();notify('Соперник не вышел на старт');return}if(r.left&&now>r.left&&r.phase==='go'){r.left=0;r.phase='done';r.auto=true;r.endT=.4}}
+function rcAgain(){const r=RC;if(!r?.wantMe||!r.o.host||r.gone)return;const men=r.rivals.filter(b=>!b.bot&&!b.away);if(!men.every(b=>b.again))return;const {t,c,bots,level}=r.o;for(const b of men)b.away=true;rcHost(men.map(b=>[b.id,b.color]),{t,c,bots,level})}
+function raceGone(id){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.ids.includes(id)){rcAsked.yes.delete(id);rcAnswer(id)}rcPick.ask?.delete(id);if(rcPick.to===id)rcEl.menu.hidden=true;const b=rcMan(id);if(b){rcOut(b,' отключился');b.car=null}}
+function rcNetStep(){const r=RC,now=performance.now();r.born??=now;if(r.t0==null&&r.o.host&&r.firstReady&&now-r.firstReady>7000)rcLights(true);if(r.t0==null&&now-r.born>24000){rcFinish();notify('Соперники не вышли на старт');return}if(r.left&&now>r.left&&r.phase==='go'){r.left=0;r.phase='done';r.auto=true;r.endT=.4}}
 rcEl.ask.onclick=e=>{const a=e.target.dataset?.a;if(!a||!rcAsk)return;const id=rcAsk.id;rcAsk=null;rcEl.ask.hidden=true;if(a==='yes'){NET.raceYes=id;NET.bus.send(id,{k:'raceyes',p:rcPaint()});notify('Едем на старт…')}else NET.bus.send(id,{k:'raceno'})};
 function raceRow(p){const b=document.createElement('button');capBtn(b,'flag','На гонку');b.disabled=!!p.busy;b.onclick=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');rcMenu(p.id)};return b}
-function raceNear(p,roam){const now=performance.now();if(rcAsk&&now>rcAsk.until){NET.bus.send(rcAsk.id,{k:'raceno'});rcAsk=null;rcEl.ask.hidden=true}if(rcAsked&&now>rcAsked.until){NET.bus.send(rcAsked.id,{k:'raceoff'});rcAsked=null;notify('Нет ответа')}
- const show=!!p&&!RC&&!rcAsk&&rcEl.menu.hidden;if(rcEl.near.hidden===show)rcEl.near.hidden=!show;if(show){rcEl.near.to=p.id;rcEl.near.classList.toggle('wait',rcAsked?.id===p.id)}}
+function raceNear(p,roam){const now=performance.now();if(rcAsk&&now>rcAsk.until){NET.bus.send(rcAsk.id,{k:'raceno'});rcAsk=null;rcEl.ask.hidden=true}if(rcAsked&&now>rcAsked.until){if(rcAsked.yes.size)rcGoAll();else{for(const i of rcAsked.ids)NET.bus.send(i,{k:'raceoff'});rcAsked=null;notify('Нет ответа')}}
+ const show=!!p&&!RC&&!rcAsk&&rcEl.menu.hidden;if(rcEl.near.hidden===show)rcEl.near.hidden=!show;if(show){rcEl.near.to=p.id;rcEl.near.classList.toggle('wait',!!rcAsked?.ids.includes(p.id))}}
 capBtn(rcEl.near,'flag','На гонку','H');netEl.netFight.after(rcEl.near);
 rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
 
@@ -5632,7 +5648,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=69;
+const UI_VERSION=70;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
