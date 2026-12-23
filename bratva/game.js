@@ -4556,9 +4556,9 @@ function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setIte
 let regBusy=false;
 regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const n=netTidy(regForm.n.value,14).replace(/\s+/g,' '),first=regBox.classList.contains('first'),set=!!REG.me?.k&&regNeed&&!first,done=()=>{document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
  if(set&&n===REG.me.n){done();return}const bad=nickBad(n);if(bad){regBad(bad);regForm.n.focus();return}
- let name=n;regBusy=true;regBad('');try{if(set&&!modIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
-  if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([modIs()?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n;if(first&&name!==n){await nickAsk(n).catch(()=>{});notify('За тобой уже записан никнейм '+name+'. Просьба сменить его на '+n+' отправлена администратору')}}}finally{regBusy=false}
- const kept=regKeep({...REG.me,n:name,h:name,k:regNeed?1:0,c:1,...(REG.acc?{g:1}:{})});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
+ let name=n,sure=0;regBusy=true;regBad('');try{if(set&&!modIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
+  if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([modIs()?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n;sure=r.ok?1:0;if(first&&name!==n){await nickAsk(n).catch(()=>{});notify('За тобой уже записан никнейм '+name+'. Просьба сменить его на '+n+' отправлена администратору')}}}finally{regBusy=false}
+ const kept=regKeep({...REG.me,n:name,h:name,k:sure,c:1,...(REG.acc?{g:1}:{})});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
  if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();done()};
 // the nickname lives in the account: with no answer from the database nobody is asked again, he is told to try once more
@@ -4600,6 +4600,8 @@ if(!regIn())regOpen();else if(!REG.me||nickGuess(REG.me)){regBox.classList.add('
  // perhaps the account has its nickname already
  (async()=>{try{const app=netApp||await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(!u||u.isAnonymous)return;const [n,saved]=await Promise.all([nickRead(u.uid),regCloudGet(u.uid)]),w=(u.displayName||'').trim().split(/\s+/);if(!n||!regBox.classList.contains('first')||nickAuto(n,{f:w[0],l:w.slice(1).join(' ')})&&!saved?.id?.c)return;regKeep({...saved?.id,...REG.me,n,h:n,k:1,c:1,g:1});regBox.classList.remove('first');regBox.hidden=true;meNames();notify('Ты вошёл как '+n)}catch{}})()}
 // the list of the bratva may be known only later: they keep the names they have
+// written down on the device but not yet in the account (there was no connection then): it is sent there quietly, nobody is asked
+if(regNeed&&regIn()&&REG.me?.c&&!REG.me.k)setTimeout(async()=>{try{const app=netApp||await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(!u||u.isAnonymous)return;const r=await nickTake(REG.me.n);if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})}catch{}},4000);
 {const b=document.createElement('button');b.id='regBtn';b.textContent='Мой профиль';b.onclick=()=>regOpen();$('netBtn').after(b)}
 
 /* ---------- settings on a computer (the phone has its own, phone.js): key O or the gear, also at the wheel ---------- */
@@ -5061,7 +5063,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=53;
+const UI_VERSION=54;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
