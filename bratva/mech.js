@@ -678,7 +678,7 @@ function follow(dt,camPos,aim){
 }
 function look_(dx,dy,touch){
  const k=touch?.0068:.0052;
- if(driving){orbit=angle(orbit-dx*k);lastDrag=performance.now()}
+ if(aboard()){orbit=angle(orbit-dx*k);lastDrag=performance.now()}
  else c.yaw=c.yaw-dx*k;
  c.pitch=clamp(c.pitch+dy*k*.8,-.1,1.05);
 }

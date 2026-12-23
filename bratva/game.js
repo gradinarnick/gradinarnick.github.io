@@ -764,11 +764,28 @@ $('start').onclick=()=>{started=true;reset();$('intro').hidden=true;renderer.dom
 $('reset').onclick=()=>{if(started)reset();};$('inspect').onclick=inspect;$('atlas').onclick=()=>{if(started)overview=!overview;};
 for(const bt of document.querySelectorAll('[data-k]')){const k=bt.dataset.k;bt.addEventListener('pointerdown',e=>{bt.setPointerCapture(e.pointerId);if(k==="Space"&&jump===0)vert=5.9;keys.add(k);});for(const n of ['pointerup','pointercancel','lostpointercapture'])bt.addEventListener(n,()=>keys.delete(k));}
 const touches=new Map();let pinch=0;
+/* On foot the camera always comes round behind the back of the hero by itself. A drag of the mouse or a finger looks around; let go, and it returns.
+   A key to the side or back from a standstill: he turns that way and runs straight on (base keeps the direction) while the view goes round him.
+   To the side while he is already running forward: a curve, like a wheel. */
+const CAM={base:null,look:-1e9,w:0,go:false,a:0,was:false,steer:false};window.CAM=CAM;
+function camBase(dt){const st=phoneStick.on,up=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(st?phoneStick.y:0),side=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+(st?phoneStick.x:0),a=Math.atan2(side,up),b=Math.abs(a),any=Math.hypot(up,side)>.05;CAM.steer=false;
+ if(!phoneCfg.trail||mech.driving||mech.firstPerson||overview||!any)CAM.base=null;
+ else if(CAM.base===null){if(b>(CAM.was&&(st||up)?2.2:1.3)){CAM.base=yaw;CAM.a=a}}
+ else if(b<1.1)CAM.base=null;
+ else if(!st&&Math.abs(CAM.a)>2.9&&up<0&&side){CAM.base-=side*1.7*dt;CAM.steer=true}   // he runs on, the side keys only bend the way
+ else if(!st&&Math.abs(Math.atan2(Math.sin(a-CAM.a),Math.cos(a-CAM.a)))>.3){CAM.base=yaw;CAM.a=a}
+ CAM.was=any;return CAM.base??yaw}
+function camTrail(dt,now,pressed,face){
+ if(!phoneCfg.trail||mech.driving||mech.riding||mech.firstPerson||overview||portraitMode){CAM.w=0;return}
+ if(pressed)CAM.go=true;if(!CAM.go||touches.size||now-CAM.look<(pressed?700:1500)||!pressed&&jump>0){CAM.w=0;return}
+ let d=(pressed?face:mark.rotation.y)-Math.PI-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));const curve=pressed&&CAM.base===null,k=curve?1.5:4,max=curve?1.75:3.6;
+ CAM.w+=(T.MathUtils.clamp(d*k,-max,max)-CAM.w)*(1-Math.exp(-9*dt));yaw+=CAM.w*dt;if(pitch>.34)pitch+=(.34-pitch)*(1-Math.exp(-1.6*dt));else if(pitch<.03)pitch+=(.03-pitch)*(1-Math.exp(-1.6*dt));
+ if(!pressed&&Math.abs(d)<.012){CAM.go=false;CAM.w=0}}
 host.addEventListener('pointerdown',e=>{if(!started)return;host.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});drag=true;pinch=0;});
 host.addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);if(!p||!drag)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(portraitMode){faceYaw-=dx*.009;faceHeight=T.MathUtils.clamp(faceHeight+dy*.002,-.19,.21);return}
  if(touches.size>1){const [a,b]=[...touches.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)zoom=T.MathUtils.clamp(zoom-(d-pinch)*.018,2.45,8);pinch=d;return}
- mech.look(dx*phoneLook,dy*phoneLook,e.pointerType==='touch');});
+ const was=yaw;mech.look(dx*phoneLook,dy*phoneLook,e.pointerType==='touch');if(CAM.base!==null)CAM.base+=yaw-was;CAM.look=performance.now();CAM.go=true;CAM.w=0});
 for(const n of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(n,e=>{touches.delete(e.pointerId);pinch=0;if(!touches.size)drag=null});
 addEventListener('blur',()=>touches.clear());
 host.addEventListener('contextmenu',e=>e.preventDefault());
@@ -4969,7 +4986,7 @@ const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG
 // r: what the owner has given this player in the game: a administrator, m bratva, j Jackie, s a super of his own. It stands over members.json
 function roleClean(o){if(!o||typeof o!=='object')return null;const r={};if(o.a===0||o.a===2)r.a=o.a;if(o.m===0||o.m===1)r.m=o.m;if(o.j===0||o.j===1)r.j=o.j;if(typeof o.s==='string'&&o.s.length<17)r.s=o.s;return Object.keys(r).length?r:null}
 REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string'&&a.p===NET_CONFIG.projectId)REG.acc={u:a.u,p:a.p,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0,j:a.j===1?1:0,r:roleClean(a.r),bj:a.bj===1?1:0}}catch{}
-const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,jackieMay=()=>!regNeed||ownerIs()||REG.acc?.j===1||!!REG.jl,heroOk=id=>id===DOG_ID?jackieMay():id===ME_ID||id>DOG_ID||regMember();
+const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1||REG.acc?.a>0,jackieMay=()=>!regNeed||ownerIs()||REG.acc?.j===1||!!REG.jl,heroOk=id=>id===DOG_ID?jackieMay():id===ME_ID||id>DOG_ID||regMember();
 // c: the player has written the nickname himself. Without it nobody gets into the game: everybody writes his own once.
 // a name written down before version 49 that only repeats the Google account: the game took it by itself
 const nickAuto=(n,o)=>[o.f,...String(o.l||'').split(' ')].filter(Boolean).some(v=>[v.toLowerCase(),nickLatin(v).toLowerCase()].includes(String(n).toLowerCase()));
@@ -4977,7 +4994,7 @@ const nickGuess=o=>regNeed&&!!o?.n&&!o.c;
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
 async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),has=k=>Array.isArray(o[k])&&o[k].includes(REG.acc.h);REG.jl=has('jackie');REG.base={m:has('list')?1:0,a:has('admin')?1:has('mods')?2:0,s:Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:''}}catch{}regRoles()}
-function regRoles(){const c=REG.acc;if(!c)return;const b=REG.base,r=c.r||{},was=[c.m,c.a,c.j].join();if(b||r.m!==undefined)c.m=r.m??b.m;if(b||r.a!==undefined)c.a=b?.a===1||c.a===1&&!b?1:r.a??b.a;c.j=r.j??(c.bj||0);REG.sup=r.s!==undefined?Object.hasOwn(movesScripts,r.s)?r.s:'':b?.s||'';if(was!==[c.m,c.a,c.j].join()){const [m,a,j]=was.split(',').map(Number);if(c.m&&!m)notify('Герои братвы открыты');else if(c.a===2&&a!==2)notify('Ты теперь администратор игры');else if(a===2&&!c.a)notify('Ты больше не администратор');if(c.j&&!j){jackieLoad();notify('Тебе открыта Джеки: выбери её в круге героев')}}regAccKeep();regHeroes();if(NET.on)netPanel()}
+function regRoles(){const c=REG.acc;if(!c)return;const b=REG.base,r=c.r||{},was=[c.m,c.a,c.j].join();if(b||r.m!==undefined)c.m=r.m??b.m;if(b||r.a!==undefined)c.a=b?.a===1||c.a===1&&!b?1:r.a??b.a;c.j=r.j??(c.bj||0);REG.sup=r.s!==undefined?Object.hasOwn(movesScripts,r.s)?r.s:'':b?.s||'';if(was!==[c.m,c.a,c.j].join()){const [m,a,j]=was.split(',').map(Number);if(c.m&&!m)notify('Герои братвы открыты');else if(c.a===2&&a!==2)notify('Ты теперь администратор игры. Герои братвы открыты');else if(a===2&&!c.a)notify('Ты больше не администратор');if(c.j&&!j){jackieLoad();notify('Тебе открыта Джеки: выбери её в круге героев')}}regAccKeep();regHeroes();if(NET.on)netPanel()}
 // where Google does not let anybody sign in: windows inside other apps
 const regInside=!regApp&&/; wv\)|FBAN|FBAV|Instagram|TelegramBot|Telegram-|VKAndroidApp|Viber|WhatsApp|Line\//.test(navigator.userAgent);
 const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header><p class="lead"></p>
@@ -5508,7 +5525,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=63;
+const UI_VERSION=64;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5708,13 +5725,13 @@ worldInit({T,scene,renderer,sun,sky,camera,campus,player,mech,$,notify,grassMesh
 phoneInit.jump=()=>{if(jump===0&&!lifeSlow()&&!lifeHold())vert=5.9};phoneInit.air=()=>jump;
 phoneInit({renderer,resize,keys,driving:()=>mech.driving,riding:()=>!!mech.riding,drift:()=>mech.drift,tap:code=>movesTap(code),hold:(code,on)=>on?heldFight.add(code):heldFight.delete(code),redraw:()=>renderer.render(scene,camera)});
 function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){if(nickMe.tag)nickMe.tag.visible=false;showcase(dt);return}if(duel){stepDuel(dt);lifeDuel();return}
- let moving=false,sprint=false;if(started){front.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));delta.set(0,0,0);
+ let moving=false,sprint=false;if(started){const by=camBase(dt);front.set(-Math.sin(by),0,-Math.cos(by));right.set(Math.cos(by),0,-Math.sin(by));if(CAM.steer)right.set(0,0,0);delta.set(0,0,0);
  const held=(a,b)=>keys.has(a)||keys.has(b);
  if(held('KeyW','ArrowUp'))delta.add(front);if(held('KeyS','ArrowDown'))delta.sub(front);if(held('KeyD','ArrowRight'))delta.add(right);if(held('KeyA','ArrowLeft'))delta.sub(right);
  if(phoneStick.on&&!mech.driving)delta.addScaledVector(front,-phoneStick.y).addScaledVector(right,phoneStick.x);
- if(lifeHold())delta.set(0,0,0);siteWalk(delta);let pressed=delta.lengthSq()>0;
+ if(lifeHold())delta.set(0,0,0);siteWalk(delta);let pressed=delta.lengthSq()>0;const face=Math.atan2(delta.x,delta.z);
  if(mech.driving){mech.update(dt);moving=sprint=false;}
- else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;}
+ else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;camTrail(dt,now,pressed,face)}
  const nearest=metas.reduce((a,b)=>Math.hypot(player.x-b.x,player.z-b.z)<Math.hypot(player.x-a.x,player.z-a.z)?b:a);
  near=Math.hypot(player.x-nearest.x,player.z-nearest.z)<3.25?nearest:null;if($('inspect').hidden===!!near)$('inspect').hidden=!near;
  $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(campus.north.street(player.x,player.z)||'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6;$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
