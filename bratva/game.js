@@ -2,6 +2,15 @@
 const $=id=>document.getElementById(id), host=$('game'), T=THREE;
 let renderer;try{renderer=new T.WebGLRenderer({antialias:!LITE&&!(PHONE&&devicePixelRatio>1.9),powerPreference:PHONE?'low-power':'high-performance'});}catch{renderer=new CampusCanvasRenderer(T);}
 renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?1:1.55));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.71;
+// Cheaper light for phones and built-in graphics: four looks at the shadow instead of seventeen, shine only where something is mirrored.
+if(CHEAP&&renderer.isWebGLRenderer){const S=T.ShaderChunk,cut=(k,a,b,c)=>{const i=S[k].indexOf(a),j=S[k].indexOf(b,i);if(i>=0&&j>i)S[k]=S[k].slice(0,i)+c+S[k].slice(j)};
+ cut('shadowmap_pars_fragment','#if defined( SHADOWMAP_TYPE_PCF )','#elif defined( SHADOWMAP_TYPE_PCF_SOFT )',`#if defined( SHADOWMAP_TYPE_PCF )
+  vec2 q=shadowCoord.xy*shadowMapSize-.5,f=fract(q),t=1./shadowMapSize,o=(floor(q)+.5)*t;
+  shadow=mix(mix(texture2DCompare(shadowMap,o,shadowCoord.z),texture2DCompare(shadowMap,o+vec2(t.x,0.),shadowCoord.z),f.x),mix(texture2DCompare(shadowMap,o+vec2(0.,t.y),shadowCoord.z),texture2DCompare(shadowMap,o+t,shadowCoord.z),f.x),f.y);
+  `);
+ S.lights_physical_pars_fragment=S.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometry.viewDir, geometry.normal, material );','\n#if defined(USE_ENVMAP)||defined(USE_CLEARCOAT)\nreflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometry.viewDir, geometry.normal, material );\n#endif\n').replace(/(void RE_IndirectSpecular_Physical\([^{]*\{)/,'$1\n#if !defined(USE_ENVMAP)&&!defined(USE_CLEARCOAT)\nreturn;\n#endif\n')}
+// Near things are drawn first: what they hide costs nothing. Whole blocks of the town carry their distance (north.js).
+if(renderer.setOpaqueSort){const near=o=>{const q=o.object;if(q.parent?.block!==undefined)return q.parent.block;const e=q.matrixWorld.elements;return e[12]||e[14]?0:1};renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||near(a)-near(b)||a.material.id-b.material.id||a.z-b.z||a.id-b.id)}
 host.appendChild(renderer.domElement);renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Трёхмерная сцена кампуса');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(53,1,.1,230), sky=new T.Color('#a5cee5');
 scene.background=sky;scene.fog=new T.Fog(sky,121,246);scene.add(new T.HemisphereLight('#c4dcff','#b78a68',1.13));const sun=new T.DirectionalLight('#ffdeb4',2.73);sun.position.set(-36,60,41);scene.add(sun);
@@ -4512,6 +4521,8 @@ const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG
 REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
 // c: the player has written the nickname himself. Without it nobody gets into the game: everybody writes his own once.
+// a name written down before version 49 that only repeats the Google account: the game took it by itself
+const nickAuto=(n,o)=>[o.f,...String(o.l||'').split(' ')].filter(Boolean).some(v=>[v.toLowerCase(),nickLatin(v).toLowerCase()].includes(String(n).toLowerCase()));
 const nickGuess=o=>regNeed&&!!o?.n&&!o.c;
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
@@ -4543,9 +4554,11 @@ regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const 
  const kept=regKeep({...REG.me,n:name,h:name,k:regNeed?1:0,c:1,...(REG.acc?{g:1}:{})});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
  if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();done()};
+// the nickname lives in the account: with no answer from the database nobody is asked again, he is told to try once more
+const nickRead=async uid=>{try{return(await netApp.database().ref('names/'+uid).get()).val()||''}catch(e){if(/permission/i.test(e?.message||e?.code||''))return'';throw{code:'network'}}};
 async function regEnter(user){   // the account is known: from now on this device stays signed in
- REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickMine(user.uid),new Promise(r=>setTimeout(r,3500,''))])]);
- await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',old=nickGuess({...mine,n:named||kept})?'':named||(nickBad(kept)?'':kept);if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:REG.me?.k,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
+ REG.acc={u:user.uid,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickRead(user.uid),new Promise((_,r)=>setTimeout(r,9000,{code:'network'}))])]);
+ await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:REG.me?.k,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old)regKeep(REG.me);
  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
  const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
 const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
@@ -4576,7 +4589,9 @@ window.heroNeeded=()=>{if(heroOk(selected)&&(selected!==ME_ID||ME.cfg))return fa
 readyFaces.then(()=>setTimeout(()=>{regHeroes();regList();if(GPU_NONE&&!NET_CONFIG.test)notify('В браузере выключено аппаратное ускорение, поэтому игра идёт медленно. Включи его в настройках браузера, раздел «Система»')},0));
 function regSend(id){if(!REG.me)return;setTimeout(()=>{if(NET.on&&NET.players.has(id))NET.bus.send(id,{k:'id',v:{n:REG.me.n,h:REG.me.h}})},250)}
 function regGot(p,v){const r=regClean(v);if(!r)return;r.f=r.l='';delete r.g;r.n=nickShow(r.n);r.h=nickShow(r.h);p.who=r;if(p.own)names[p.own]=r.h||p.name;netPanel()}
-if(!regIn())regOpen();else if(!REG.me||nickGuess(REG.me)){regBox.classList.add('first');regOpen()}
+if(!regIn())regOpen();else if(!REG.me||nickGuess(REG.me)){regBox.classList.add('first');regOpen();
+ // perhaps the account has its nickname already
+ (async()=>{try{const app=netApp||await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(!u||u.isAnonymous)return;const [n,saved]=await Promise.all([nickRead(u.uid),regCloudGet(u.uid)]),w=(u.displayName||'').trim().split(/\s+/);if(!n||!regBox.classList.contains('first')||nickAuto(n,{f:w[0],l:w.slice(1).join(' ')})&&!saved?.id?.c)return;regKeep({...saved?.id,...REG.me,n,h:n,k:1,c:1,g:1});regBox.classList.remove('first');regBox.hidden=true;meNames();notify('Ты вошёл как '+n)}catch{}})()}
 // the list of the bratva may be known only later: they keep the names they have
 {const b=document.createElement('button');b.id='regBtn';b.textContent='Мой профиль';b.onclick=()=>regOpen();$('netBtn').after(b)}
 
@@ -5039,7 +5054,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=49;
+const UI_VERSION=50;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

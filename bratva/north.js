@@ -529,7 +529,7 @@ function mirror(camera){
 function frameStep(t,camera,overview,everything){
  uni.uTime.value=t;camera.updateMatrixWorld();fru.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const {x,z}=camera.position,far=overview?430:phoneFar()+3;
- for(const c of list){const q=Math.hypot(c.x-x,c.z-z);c.g.visible=everything?q<150+R:q<far+R&&fru.intersectsSphere(ball.set(P.set(c.x,4,c.z),R));}
+ for(const c of list){const q=Math.hypot(c.x-x,c.z-z);c.g.block=q/40|0;c.g.visible=everything?q<150+R:q<far+R&&fru.intersectsSphere(ball.set(P.set(c.x,4,c.z),R));}
  railway.step(t,x,z,far);
  const dist=Math.hypot(Math.max(box0[0]-x,0,x-box0[1]),Math.max(box0[2]-z,0,z-box0[3]));lake.visible=lake.bank.visible=dist<far;
  if(dist<130&&!water_.free&&!overview&&!everything&&fru.intersectsSphere(ball.set(P.set(cx,0,cz),165)))mirror(camera);else uni.uHas.value=0;

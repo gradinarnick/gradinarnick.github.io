@@ -5,7 +5,7 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 const phoneStick={x:0,y:0,on:false,wheel:0};   // wheel: analogue steering, -1 left .. 1 right
 let phoneFrame=()=>{},phonePaused=false,phoneLook=1;
 const phoneView={w:innerWidth,h:innerHeight,turned:false};
-const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'cool',gfx:'auto',dock:0,dash:1,top:.9,topAlpha:.75,clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
+const phoneCfg=(()=>{const d={view:'land',size:1,alpha:.6,look:1,left:false,buzz:1,music:.45,wheel:'stick',steer:1,engine:1,engineVol:1,camCar:2,camWalk:2,power:'smooth',gfx:'auto',dock:0,dash:1,top:.9,topAlpha:.75,clock:'run',season:'summer',pos:{}};try{Object.assign(d,JSON.parse(localStorage.getItem('bratva-controls')||'{}'))}catch{}if(!d.v50){d.v50=1;d.power='smooth';d.engineVol=1}if(typeof d.buzz!=='number')d.buzz=d.buzz?1:0;return d})();
 const phoneSave=()=>{try{localStorage.setItem('bratva-controls',JSON.stringify({...phoneCfg,...window.NET?.solo}))}catch{}};   // the season of a room is not the season of his own game
 // Short vibration for things that matter: never for steps, driving or holding a button. 0 off, 1 light, 2 strong.
 const haptic=(()=>{const SHAPE={tap:[7],pick:[12],door:[16,40,12],bump:[24],crash:[45],hit:[14],hurt:[30],heavy:[22,30,38],good:[12,50,12,50,24],call:[40,60,40]},ORDER=['tap','pick','hit','door','bump','hurt','good','heavy','crash','call'];let until=0,rank=0;
@@ -17,8 +17,10 @@ let phoneFit=()=>{};
 const GPU=PHONE?'':(()=>{try{const g=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'}),e=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));g.getExtension('WEBGL_lose_context')?.loseContext();return n}catch{return''}})();
 const GPU_NONE=/SwiftShader|Basic Render|llvmpipe|Software/i.test(GPU),gfxAsk=new URLSearchParams(location.search).get('gfx')||phoneCfg.gfx;
 const LITE=!PHONE&&(gfxAsk==='fast'||gfxAsk!=='full'&&(GPU_NONE||/Intel(?!.*Arc)|Radeon\(TM\) (Vega \d+ )?Graphics|Radeon Vega|Mali|Adreno|GeForce (MX|GT |9\d\dM|8\d\dM)/i.test(GPU)));if(LITE)document.body.classList.add('lite');
-const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',phoneFar=()=>phoneCool()||LITE?170:235;
-let phoneDrawn=0;const phoneTick=now=>{if(now-phoneDrawn<(phoneCool()?23:12.5))return false;phoneDrawn=now;return true};
+const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',CHEAP=PHONE||LITE;
+// The view comes nearer when the pictures are late (see pace below).
+let viewNear=0;const phoneFar=()=>{const a=CHEAP?170:235;return a+(80-a)*viewNear};
+let phoneDrawn=0;const phoneTick=now=>{if(now-phoneDrawn<(phoneCool()?23:10.4))return false;phoneDrawn=now;return true};
 if(PHONE){
  // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
  // by 90 degrees, so it also works on phones that cannot lock the orientation. Units and media queries follow it.
@@ -47,18 +49,25 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // Resolution follows the real frame rate, on computers too.
  let pace=()=>{};
  if(renderer.isWebGLRenderer){
-  const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),best=()=>Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?Math.min(1,dots(1.05e6)):1.55);let top=best();const floor=()=>Math.min(top,PHONE?.75:Math.max(.45,Math.min(.8,dots(LITE?4.2e5:7e5))));
-  let ratio=top,last=0,sum=0,count=0,good=0,cap=top;
+  // Sixty pictures a second is the rule. When they are late, the picture first gets fewer dots, then the haze comes nearer;
+  // when there is time to spare, everything comes back. 'level' 0 is the best picture, 1 the quickest.
+  const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),best=()=>Math.min(devicePixelRatio,PHONE?phoneCool()?1.15:1.4:LITE?Math.min(1,dots(1.05e6)):1.55),floor=()=>Math.min(best(),PHONE?.62:clamp(dots(LITE?3.2e5:5e5),.38,.8));
+  let level=CHEAP?.35:0,last=0,sum=0,count=0,good=0,ceil=0,tries=0,before=0,rest=0,shown=0;
+  const apply=()=>{const t=best(),f=floor(),r=t+(f-t)*Math.min(1,level*1.45);viewNear=clamp((level-.3)/.7,0,1);if(Math.abs(r-shown)>.012){shown=r;renderer.setPixelRatio(r);resize()}};
   pace=now=>{
    const ms=Math.min(now-last,400),gap=now-last>1200;last=now;if(ms<=0||gap||document.hidden||phonePaused){sum=count=0;return}
-   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.9:LITE?1:1.55);if(Math.abs(ratio-fine)>.01){ratio=fine;renderer.setPixelRatio(ratio);resize()}sum=count=0;top=0;return}
-   sum+=ms;if(++count<45&&(sum<1600||count<8))return;
-   const mean=sum/count,cool=phoneCool(),low=floor();sum=count=0;const now2=best();if(Math.abs(now2-top)>.01){top=cap=now2;ratio=top;good=0;renderer.setPixelRatio(ratio);resize();return}
-   if(mean>(cool?42:LITE?25:29)&&ratio>low){cap=ratio;ratio=Math.max(low,ratio*(mean>45?.72:.86));good=0}
-   else if(mean<(cool?36:19)&&ratio<top){if(++good<8)return;good=0;const next=Math.min(top,ratio*1.12);if(next>=cap)return;ratio=next}
-   else return;
-   renderer.setPixelRatio(ratio);resize();
+   if(document.body.classList.contains('choosing')){const fine=Math.min(devicePixelRatio,PHONE?1.6:LITE?1:1.55);if(Math.abs(shown-fine)>.01){shown=fine;renderer.setPixelRatio(fine);resize()}sum=count=0;return}
+   sum+=ms;if(++count<40&&(sum<900||count<6))return;
+   const mean=sum/count,want=phoneCool()?36:18.2;sum=count=0;
+   if(now<rest){apply();return}
+   if(mean>want){good=0;
+    // a screen or a browser that never gives sixty: poorer pictures do not help, so they are not made
+    if(tries&&mean>before*.965){if(++tries>4){level=Math.max(CHEAP?.35:0,level-.45);tries=0;rest=now+45000;apply();return}}else tries=1;before=mean;
+    if(level<1){ceil=level;level=Math.min(1,level+(mean>want*1.7?.34:mean>want*1.25?.2:.1))}}
+   else{tries=0;if(level>0&&++good>=(ceil&&level-.06<=ceil?22:7)){good=0;level=Math.max(0,level-.06)}}
+   apply();
   };
+  window.__pace=()=>[+level.toFixed(2),+shown.toFixed(2),Math.round(phoneFar())];
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('phoneLost').hidden=false});
  }
  phoneFrame=pace;
@@ -186,7 +195,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   slide=(name,title,min,max,step,low,high)=>`<label class="row"><span>${title}</span><div class="slide"><small>${low}</small><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><small>${high}</small></div></label>`;
  panel.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="pads">Кнопки</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="moves" data-in="duel">Приёмы</button><button data-do="leave" data-in="duel">В кампус</button><button data-do="net" data-in="walk car">Играть по сети</button><button data-do="places" data-in="walk car">Куда поехать</button><button data-do="sky" data-in="walk car ride">С высоты</button><button data-do="menu" data-in="walk car ride">Главное меню</button><button data-do="reg">Мой профиль</button><button data-do="life">Рейтинг и деньги</button><button data-do="full">На весь экран</button></div>
- ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['cool','Не греть'],['smooth','Плавнее, но теплее']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
+ ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['msk','Московское'],['run','Быстрое'],['day','День'],['evening','Вечер'],['night','Ночь']])}${seg('power','Телефон',[['smooth','60 кадров'],['cool','Не греть, 30 кадров']])}${seg('buzz','Вибрация',[[0,'Нет'],[1,'Лёгкая'],[2,'Сильная']])}${slide('look','Скорость камеры',.4,2.2,.1,'медленно','быстро')}</section>
  <section data-page="car">${seg('wheel','Чем рулить',[['stick','Джойстик'],['keys','Кнопки'],['tilt','Наклон телефона']])}${slide('steer','Чувствительность руля',.4,1.8,.1,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,.05,'тише','громче')}${slide('dash','Размер спидометра',.6,1.7,.05,'меньше','больше')}<div class="quick"><button data-do="garage" data-in="walk car">Вызвать другую машину</button><button data-do="arrangeCar" class="main">Расставить кнопки машины</button></div></section>
  <section data-page="pads"><div class="quick"><button data-do="arrange" class="main">Расставить кнопки</button></div>${slide('size','Размер кнопок',.7,1.5,.05,'меньше','больше')}${slide('alpha','Видимость кнопок',.15,1,.05,'еле видно','ярко')}${slide('top','Размер верхних кнопок',.6,1.5,.05,'меньше','больше')}${slide('topAlpha','Видимость верхних кнопок',.15,1,.05,'еле видно','ярко')}${seg('left','Джойстик',[[0,'Слева'],[1,'Справа']])}${seg('view','Экран',[['land','Горизонтально'],['free','Как держу']])}</section></div>`;
  const strip=document.createElement('div');strip.id='padBar';strip.hidden=true;body.append(strip);

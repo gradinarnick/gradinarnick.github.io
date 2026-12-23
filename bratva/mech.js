@@ -40,7 +40,8 @@ const loops=new Map(),gears=ENGINES.box();let gauge={rpm:0,gear:'N',shift:0,boos
 const soundOf=o=>{const k=o.spec.shape||'blue';return ENGINES.S[k]?k:'sedan'};
 // one loop at a time with a pause between them, so that getting in never makes the picture stop
 function loopsOf(a,k,ready){const l=loops.get(k)||[],P=ENGINES.at(k);loops.set(k,l);const step=()=>{if(l.length>=P.length){ready(l);return}const r=P[l.length],d=ENGINES.loop(k,r,22050),b=a.createBuffer(1,d.length,22050);b.copyToChannel(d,0);l.push({r,b});l.length<P.length?setTimeout(step,45):ready(l)};l.length>=P.length?ready(l):setTimeout(step,60)}
-const engineVol=()=>phoneCfg.engine===0?0:(phoneCfg.engineVol??1);
+// the motor is only a background: at the middle of the slider it is barely heard
+const engineVol=()=>phoneCfg.engine===0?0:.13*(phoneCfg.engineVol??1);
 function engineStart(){
  const a=ctxAudio();if(!a)return;const k=soundOf(car);if(engine){if(engine.k===k)return;engineStop()}
  const out=a.createGain(),filter=a.createBiquadFilter(),cap=a.createDynamicsCompressor();out.gain.value=0;filter.type='lowpass';filter.Q.value=.5;filter.frequency.value=900;cap.threshold.value=-9;cap.ratio.value=8;filter.connect(out);out.connect(cap);cap.connect(a.destination);
