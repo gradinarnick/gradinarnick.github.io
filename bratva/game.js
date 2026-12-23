@@ -3760,7 +3760,7 @@ const netEl={};
 <div id="netAsk" hidden><b></b><button data-a="yes" class="main">Принять бой</button><button data-a="no">Не сейчас</button></div>
 <div id="netPanel" hidden><div class="box"><header><b>Играем вместе</b><button data-n="close" class="main">Закрыть</button></header>
 <p id="netState"></p><div id="netList"></div>
-<div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="owner" hidden>Почты, IP и баны</button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
+<div class="quick"><button data-n="copy">Скопировать ссылку</button><button data-n="name"></button><button data-n="room"></button><button data-n="owner" hidden>Почты, IP и жалобы</button><button data-n="leave">Выйти из игры по сети</button></div></div></div>`;
  document.body.append(box);for(const id of ['netCount','netFight','netEye','netAsk','netPanel','netState','netList'])netEl[id]=$(id)}
 const netTidy=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g,'').trim().slice(0,n);
 const netRoomName=s=>netTidy(s,24).toLowerCase().replace(/[^a-zа-яё0-9-]/g,'');
@@ -4131,7 +4131,7 @@ function netPanel(){
  netEl.netCount.textContent=NET.players.size+1;
  netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle()+'. '+(NET.players.size?'Подойди к другу или вызови его отсюда.':'Пока ты один. Отправь друзьям ссылку.');
  netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.textContent='Вызвать на бой';go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(go,raceRow(p),voiceRow(p));row.append(b,s,w);return row}));
- netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Другая комната';netEl.netPanel.querySelector('[data-n=owner]').hidden=!ownerIs();
+ netEl.netPanel.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;netEl.netPanel.querySelector('[data-n=room]').textContent='Другая комната';netEl.netPanel.querySelector('[data-n=owner]').hidden=!modIs();
 }
 netEl.netCount.onclick=()=>{netPanel();netEl.netPanel.hidden=false;document.body.classList.add('netpanel')};
 netEl.netPanel.onclick=async e=>{const k=e.target.dataset?.n;if(!k)return;const close=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')};
@@ -4338,7 +4338,8 @@ function voiceRow(p){const b=document.createElement('button'),u=uidOf(p.id),set=
 
 /* ---- the owner: who played, bans, new nicknames. The database gives these lists to his account only ---- */
 const OWNER={ip:'',ban:null,off:null};window.OWNER=OWNER;
-const ownerIs=()=>REG.acc?.a===1,ownDb=()=>netApp?.database();
+// a: 1 the owner, 2 an administrator: sees the same lists and settles nicknames, but cannot ban, only complain to the owner
+const ownerIs=()=>REG.acc?.a===1,modIs=()=>REG.acc?.a===1||REG.acc?.a===2,ownDb=()=>netApp?.database();
 // the address as the internet sees it, from the same service that joins two phones
 function ownerIp(){if(OWNER.ip||typeof RTCPeerConnection==='undefined')return Promise.resolve(OWNER.ip);return new Promise(r=>{let done=false;const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),end=()=>{if(done)return;done=true;pc.close();r(OWNER.ip)};pc.createDataChannel('i');pc.onicecandidate=e=>{const c=e.candidate;if(!c){end();return}const m=/ (\S+) \d+ typ srflx/.exec(c.candidate);if(m){OWNER.ip=m[1];end()}};pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(end);setTimeout(end,4000)})}
 async function ownerSeen(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||!REG.me)return;const ip=await ownerIp();ownDb().ref('seen/'+u.uid).update({n:NET.name,e:u.email||'',ip:ip||'',t:firebase.database.ServerValue.TIMESTAMP,r:roomTitle()}).catch(()=>{})}
@@ -4349,17 +4350,18 @@ const ownerBox=document.createElement('section');ownerBox.id='ownerWin';ownerBox
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'сейчас':m<60?m+' мин назад':m<1440?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
 let ownerTab='here';
 async function ownerOpen(tab=ownerTab){ownerTab=tab;const db=ownDb();ownerBox.hidden=false;
- ownerBox.innerHTML=`<div class="box wide"><header><b>Игроки</b><button data-x class="main">Закрыть</button></header><nav>${[['here','В этой комнате'],['all','Все'],['ask','Смена никнейма'],['ban','Забанены']].map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav><div class="list"><p>Загружаю…</p></div></div>`;
- const list=ownerBox.querySelector('.list'),say=t=>{const p=document.createElement('p');p.textContent=t;list.replaceChildren(p)};let seen,bans;
- try{if(!db)throw 0;[seen,bans]=(await Promise.all([db.ref('seen').get(),db.ref('bans').get()])).map(s=>s.val()||{})}catch{say('База пока не отдаёт этот список. Нужны правила в Firebase.');return}
+ ownerBox.innerHTML=`<div class="box wide"><header><b>Игроки</b><button data-x class="main">Закрыть</button></header><nav>${[['here','В этой комнате'],['all','Все'],['ask','Смена никнейма'],['ban','Забанены'],...(ownerIs()?[['rep','Жалобы']]:[])].map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav><div class="list"><p>Загружаю…</p></div></div>`;
+ const list=ownerBox.querySelector('.list'),say=t=>{const p=document.createElement('p');p.textContent=t;list.replaceChildren(p)};let seen,bans,reps={};
+ try{if(!db)throw 0;[seen,bans]=(await Promise.all([db.ref('seen').get(),db.ref('bans').get()])).map(s=>s.val()||{});if(ownerIs())reps=(await db.ref('reports').get().catch(()=>null))?.val()||{}}catch{say('База пока не отдаёт этот список. Нужны правила в Firebase.');return}
  if(ownerTab!==tab)return;const here=new Set([...NET.players.keys()].map(uidOf)),me=REG.acc?.u,now=Date.now();
- let ids=Object.keys(seen).filter(u=>u!==me);if(tab==='here')ids=ids.filter(u=>here.has(u));if(tab==='ask')ids=ids.filter(u=>seen[u].w);if(tab==='ban')ids=Object.keys(bans).filter(u=>bans[u].t>now);ids.sort((a,b)=>(seen[b]?.t||0)-(seen[a]?.t||0));
- if(!ids.length){say({here:'В комнате больше никого.',all:'Пока никто не заходил.',ask:'Просьб нет.',ban:'Никто не забанен.'}[tab]);return}
+ let ids=Object.keys(seen).filter(u=>u!==me);if(tab==='here')ids=ids.filter(u=>here.has(u));if(tab==='ask')ids=ids.filter(u=>seen[u].w);if(tab==='ban')ids=Object.keys(bans).filter(u=>bans[u].t>now);if(tab==='rep')ids=Object.keys(reps);ids.sort((a,b)=>(seen[b]?.t||0)-(seen[a]?.t||0));
+ if(!ids.length){say({here:'В комнате больше никого.',all:'Пока никто не заходил.',ask:'Просьб нет.',ban:'Никто не забанен.',rep:'Жалоб нет.'}[tab]);return}
  const act=async(f,b)=>{b.disabled=true;try{await f();haptic('good')}catch{notify('База не приняла изменение')}ownerOpen()};
  list.replaceChildren(...ids.slice(0,200).map(u=>{const o=seen[u]||{},d=document.createElement('div'),i=document.createElement('div'),n=document.createElement('b'),s=document.createElement('small'),row=document.createElement('span'),bt=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=()=>act(f,b);row.append(b)},banned=bans[u]?.t>now;
   n.textContent=netTidy(o.n,14)||bans[u]?.n||'Игрок';s.textContent=[netTidy(o.e,80)||bans[u]?.e,o.ip?'IP '+netTidy(o.ip,45):'',o.t?ago(o.t):'',netTidy(o.r,24)].filter(Boolean).join(' · ');i.append(n,s);if(o.w){const w=document.createElement('small');w.textContent='Хочет никнейм: '+netTidy(o.w,14);i.append(w)}
-  const ban=t=>db.ref('bans/'+u).set({t,n:netTidy(o.n,14),e:netTidy(o.e,80)});
+  const ban=t=>db.ref('bans/'+u).set({t,n:netTidy(o.n,14),e:netTidy(o.e,80)});if(tab==='rep'){const w=document.createElement('small');w.textContent=netTidy(reps[u].b,14)+': '+(netTidy(reps[u].w,200)||'без пояснения')+' · '+ago(reps[u].t);i.append(w);if(!banned)bt('Забанить',async()=>{await ban(9e15);await db.ref('reports/'+u).remove()},'red');bt('Убрать жалобу',()=>db.ref('reports/'+u).remove());d.append(i,row);return d}
   if(o.w&&tab!=='ban'){bt('Разрешить',async()=>{const w=netTidy(o.w,14),k=nickKey(w);const q=(await db.ref('nicks/'+k).get()).val();if(q&&q!==u){notify('Никнейм '+w+' уже занят');return}const was=(await db.ref('names/'+u).get()).val();const up={['nicks/'+k]:u,['names/'+u]:w,['seen/'+u+'/w']:null,['seen/'+u+'/n']:w};if(was&&nickKey(was)!==k)up['nicks/'+nickKey(was)]=null;await db.ref().update(up)},'main');bt('Отказать',()=>db.ref('seen/'+u+'/w').remove())}
+  if(tab==='ask');else if(!ownerIs()){if(!banned)bt('Пожаловаться',async()=>{const w=window.prompt('За что? Владелец увидит твою жалобу','');if(w===null)return;await db.ref('reports/'+u).set({b:NET.name,w:netTidy(w,200),t:firebase.database.ServerValue.TIMESTAMP});notify('Жалоба отправлена владельцу')})}
   else if(banned)bt('Вернуть',()=>db.ref('bans/'+u).remove(),'main');else{if(here.has(u))bt('Выгнать на 10 минут',()=>ban(Date.now()+6e5));bt('Забанить',()=>ban(9e15),'red')}
   d.append(i,row);return d}))}
 ownerBox.onclick=e=>{if(e.target===ownerBox||e.target.closest('[data-x]')){ownerBox.hidden=true;return}const t=e.target.closest('[data-t]');if(t)ownerOpen(t.dataset.t)};
@@ -4373,7 +4375,7 @@ const NICK_RUDE=/ху[йеёяию]|пизд|пидо?р|педик|[её]бан
 const NICK_OWNER=/admin|moderat|vladelec|owner|gradinar|админ|модерат|владелец/;
 const nickRude=n=>{const low=String(n||'').toLowerCase(),plain=low.replace(/[^a-zа-яё0-9@$!|]/g,''),map=(s,t)=>s.replace(/[0134678@$!|]/g,c=>t[c]||c),forms=[plain,map(plain,{0:'o',1:'i',3:'e',4:'a',6:'b',7:'t',8:'b','@':'a',$:'s','!':'i','|':'i'}),map(plain,{0:'o',1:'l',3:'z',4:'ch',6:'b',7:'t',8:'v','@':'a',$:'s'}),map(plain,{0:'о',3:'з',4:'ч',6:'б','@':'а'}),low.replace(/[^a-zа-яё]/g,'')];return forms.some(f=>NICK_RUDE.test(f)||NICK_RUDE.test(f.replace(/(.)\1+/g,'$1')))};
 const nickShow=n=>{const t=netTidy(n,14);return t&&nickRude(t)?'Player':t};
-const nickBad=n=>n.length<2?'Напиши никнейм, хотя бы две буквы':nickRude(n)?'Такой никнейм нельзя. Придумай другой.':NICK_OWNER.test(n.toLowerCase())&&!ownerIs()&&regNeed?'Этот никнейм занят владельцем игры.':!regMember()&&!/^[A-Za-z0-9][A-Za-z0-9 _.-]*$/.test(n)?'Никнейм пиши английскими буквами':'';
+const nickBad=n=>n.length<2?'Напиши никнейм, хотя бы две буквы':nickRude(n)?'Такой никнейм нельзя. Придумай другой.':NICK_OWNER.test(n.toLowerCase())&&!modIs()&&regNeed?'Этот никнейм занят владельцем игры.':!regMember()&&!/^[A-Za-z0-9][A-Za-z0-9 _.-]*$/.test(n)?'Никнейм пиши английскими буквами':'';
 // {ok} taken for good, {busy} somebody has it, {off} the database does not keep names
 async function nickTake(n){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous)return{off:1};const db=ownDb(),k=nickKey(n);try{const mine=(await db.ref('names/'+u.uid).get()).val();if(mine)return{ok:mine};const who=(await db.ref('nicks/'+k).get()).val();if(who&&who!==u.uid)return{busy:1};await db.ref('nicks/'+k).set(u.uid);await db.ref('names/'+u.uid).set(n);return{ok:n}}catch(e){return{off:1}}}
 async function nickMine(uid){try{return(await ownDb().ref('names/'+uid).get()).val()||''}catch{return''}}
@@ -4391,17 +4393,17 @@ try{REG.me=regClean(JSON.parse(localStorage.getItem('bratva-id')||'null'));REG.k
 if(REG.me)NET.name=REG.me.n;meNames();
 // Google is the only way in, once per device. acc: {u number of the account, h print of the address, m may play the heroes of the bratva}.
 const regNeed=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!NET_CONFIG.test&&!window.BRATVA_FILE||new URLSearchParams(location.search).has('gate'),regApp=/BratvaApp/.test(navigator.userAgent),REG_SITE='https://gradinarnick.github.io/bratva/';
-REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1?1:0}}catch{}
+REG.acc=null;try{const a=JSON.parse(localStorage.getItem('bratva-acc')||'null');if(a&&typeof a.u==='string')REG.acc={u:a.u,h:String(a.h||''),m:a.m===1?1:0,a:a.a===1||a.a===2?a.a:0}}catch{}
 const regIn=()=>!regNeed||!!REG.acc,regMember=()=>!regNeed||REG.acc?.m===1,heroOk=id=>id===ME_ID||id>=HEROES||regMember();
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
-async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;REG.sup=Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:'';const a=Array.isArray(o.admin)&&o.admin.includes(REG.acc.h)?1:0;if(a!==REG.acc.a){REG.acc.a=a;regAccKeep()}if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
+async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),m=Array.isArray(o.list)&&o.list.includes(REG.acc.h)?1:0;REG.sup=Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:'';const a=Array.isArray(o.admin)&&o.admin.includes(REG.acc.h)?1:Array.isArray(o.mods)&&o.mods.includes(REG.acc.h)?2:0;if(a!==REG.acc.a){REG.acc.a=a;regAccKeep()}if(m!==REG.acc.m){REG.acc.m=m;regAccKeep();if(m)notify('Герои братвы открыты')}}catch{}regHeroes()}
 // where Google does not let anybody sign in: windows inside other apps
 const regInside=!regApp&&/; wv\)|FBAN|FBAV|Instagram|TelegramBot|Telegram-|VKAndroidApp|Viber|WhatsApp|Line\//.test(navigator.userAgent);
 const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header><p class="lead"></p>
 <div class="or"><button type="button" data-r="google"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#4285F4" d="M45.100 24.500c0-1.600-.1-3.100-.4-4.500H24v8.500h11.800c-.5 2.700-2.100 5-4.400 6.600v5.500h7.100c4.200-3.800 6.600-9.500 6.600-16.100z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.600-5.400l-7.100-5.500c-2 1.300-4.500 2.100-7.500 2.100-5.700 0-10.600-3.900-12.300-9.100H4.300v5.700C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.700 28.100c-.4-1.300-.7-2.700-.7-4.100s.2-2.800.7-4.100v-5.700H4.300C2.800 17.200 2 20.500 2 24s.8 6.800 2.300 9.800z"/><path fill="#EA4335" d="M24 10.800c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C35 4.200 30 2 24 2 15.400 2 8 6.900 4.300 14.200l7.400 5.700c1.700-5.200 6.600-9.100 12.300-9.100z"/></svg><span>Войти через Google</span></button><button type="button" data-r="chrome" class="main">Открыть в браузере</button></div>
 <label><span>Никнейм</span><input name="n" maxlength="14" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Например, Kolya"></label><p class="bad" role="alert"></p>
-<p class="see">Владелец игры видит почту, никнейм и IP-адрес игроков.</p><footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer><p class="tip"></p><button type="button" data-r="out">Сменить аккаунт</button></form>`;document.body.append(regBox);
+<p class="see">Владелец и администратор игры видят почту, никнейм и IP-адрес игроков.</p><footer><button type="button" data-r="close">Закрыть</button><button class="main">Играть</button></footer><p class="tip"></p><button type="button" data-r="out">Сменить аккаунт</button></form>`;document.body.append(regBox);
 let regThen=null,regFireOn=null;window.regOpen=(...a)=>regOpen(...a);
 const regForm=regBox.querySelector('form'),regBad=t=>regBox.querySelector('.bad').textContent=t,regQ=k=>regBox.querySelector('[data-r='+k+']');
 // the login window may only be opened straight from the press, so its scripts are fetched beforehand
@@ -4411,14 +4413,14 @@ function regShow(){const inn=regIn(),full=[REG.me?.f,REG.me?.l].filter(Boolean).
  const lead=regBox.querySelector('.lead');lead.hidden=inn;lead.textContent=regInside?'Эта страница открыта внутри другого приложения, а Google разрешает вход только в обычном браузере.':'Вход через Google нужен один раз на этом устройстве.';
  regBox.querySelector('.or').hidden=inn;regQ('google').hidden=regInside;regQ('chrome').hidden=!regInside;regBox.querySelector('label').hidden=regBox.querySelector('footer').hidden=!inn;
  regForm.querySelector('footer .main').textContent=REG.me?.n&&!regBox.classList.contains('first')?'Сохранить':'Дальше';regQ('close').hidden=!REG.me?.n||regBox.classList.contains('first');
- {const set=!!REG.me?.k&&regNeed&&!ownerIs();regBox.querySelector('label span').textContent=set?'Никнейм (сменить может только владелец игры)':regMember()?'Никнейм':'Никнейм английскими буквами';if(set&&inn)regForm.querySelector('footer .main').textContent='Попросить сменить';regBox.querySelector('.see').hidden=inn&&!regBox.classList.contains('first')}
+ {const set=!!REG.me?.k&&regNeed&&!modIs();regBox.querySelector('label span').textContent=set?'Никнейм (сменить может только владелец игры)':regMember()?'Никнейм':'Никнейм английскими буквами';if(set&&inn)regForm.querySelector('footer .main').textContent='Попросить сменить';regBox.querySelector('.see').hidden=inn&&!regBox.classList.contains('first')}
  const tip=regBox.querySelector('.tip');tip.textContent=inn&&full?'Аккаунт Google: '+full:'';tip.hidden=!tip.textContent;regQ('out').hidden=!(regNeed&&inn)||regBox.classList.contains('first')}
 function regOpen(then=null){regThen=then;{const v=REG.me?.n||NET.name||REG.me?.f||'';regForm.n.value=regMember()||REG.me?.k?v:nickLatin(v)}regShow();regBad('');keys.clear();regBox.hidden=false;if(!regIn()&&!regApp&&!regInside)regFire().catch(()=>{});if(regIn()&&!PHONE)regForm.n.focus()}
 function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));localStorage.setItem('bratva-name',NET.name);return true}catch{return false}}
 let regBusy=false;
 regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const n=netTidy(regForm.n.value,14).replace(/\s+/g,' '),first=regBox.classList.contains('first'),set=!!REG.me?.k&&regNeed,done=()=>{document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;const go=regThen;regThen=null;if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};
  if(set&&n===REG.me.n){done();return}const bad=nickBad(n);if(bad){regBad(bad);regForm.n.focus();return}
- let name=n;regBusy=true;regBad('');try{if(set&&!ownerIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
+ let name=n;regBusy=true;regBad('');try{if(set&&!modIs()){try{if(!netApp)await regFire();await window.regUser();await nickAsk(n);regBad('Просьба отправлена. Никнейм сменится, когда владелец разрешит.')}catch{regBad('Просьба не отправилась. Попробуй позже.')}return}
   if(regNeed){try{if(!netApp)await regFire()}catch{}const r=await Promise.race([set?nickOwn(n):nickTake(n),new Promise(r=>setTimeout(r,6000,{off:1}))]);if(r.busy){regBad('Такой никнейм уже есть. Придумай другой.');regForm.n.focus();return}name=r.ok||n}}finally{regBusy=false}
  const kept=regKeep({...REG.me,n:name,h:name,k:regNeed?1:0});navigator.storage?.persist?.().catch(()=>{});meNames();mePortrait();if(!choosing&&started)mechCard();
  if(NET.on){NET.bus.info({n:NET.name});for(const id of NET.players.keys())regSend(id);netPanel()}
@@ -4917,7 +4919,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=41;
+const UI_VERSION=42;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
