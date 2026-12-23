@@ -4156,19 +4156,20 @@ NET.spin=v=>{spin=v};NET.draft=o=>{Object.assign(meDraft,o);mePage();meTouch()};
 var SUP_COMMON='exam';const supFree=()=>{try{return regMember()}catch{return true}};
 const supMine=was=>supFree()?movesScripts[was]?was:SUP_COMMON:REG.sup||SUP_COMMON;
 /* ---------- life on the campus: a blow in the street, cleaning with a broom and a wheelbarrow, rating and money ---------- */
-const LIFE={r:0,m:0,c:'',own:[],n:0};window.LIFE=LIFE;
+const LIFE={r:0,m:0,c:'',own:[],n:0,s:0,f:0,w:0};window.LIFE=LIFE;
 
-function lifeTake(o){LIFE.r=Math.round(netNum(+o.r,-500,1e6));LIFE.m=Math.round(netNum(+o.m,0,1e7));LIFE.n=Math.round(netNum(+o.n,0,1e6));LIFE.own=Array.isArray(o.own)?o.own.filter(k=>LIFE_TAGS[k]).slice(0,20):[];LIFE.c=LIFE.own.includes(o.c)?o.c:''}
+function lifeTake(o){LIFE.r=Math.round(netNum(+o.r,-500,1e6));LIFE.m=Math.round(netNum(+o.m,0,1e7));LIFE.n=Math.round(netNum(+o.n,0,1e6));LIFE.s=Math.round(netNum(+o.s,0,1e8));LIFE.f=Math.round(netNum(+o.f,0,1e6));LIFE.w=Math.round(netNum(+o.w,0,1e6));LIFE.own=Array.isArray(o.own)?o.own.filter(k=>LIFE_TAGS[k]).slice(0,20):[];LIFE.c=LIFE.own.includes(o.c)?o.c:''}
 var LIFE_TAGS;function lifeRank(r){let n='Хулиган';for(const [k,t] of [[-10,'Новичок'],[30,'Свой человек'],[100,'Помощник'],[250,'Хозяин двора'],[600,'Гордость кампуса']])if(r>=k)n=t;return n}
-const lifeSelf=()=>({k:'life',r:LIFE.r,c:LIFE.c});
+const lifeAll=()=>({r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w});
+const lifeSelf=()=>({k:'life',r:LIFE.r,c:LIFE.c,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w});
 const lifeEl={};
 {const d=document.createElement('div');d.id='lifeUI';d.innerHTML='<button id="lifeChip" hidden><i class="ico star"></i><b></b><i class="ico coin"></i><b></b></button><button id="jobPill" hidden></button><button id="jobEnd" hidden></button><section class="win" id="lifeWin" hidden></section>';document.body.append(d);for(const k of ['lifeChip','jobPill','jobEnd','lifeWin'])lifeEl[k]=$(k);document.querySelector('.mini').append(lifeEl.lifeChip)}
 let lifeSaved=0,lifeShown=0;
-function lifeKeep(){try{localStorage.setItem('bratva-life',JSON.stringify({r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own}))}catch{}clearTimeout(lifeSaved);lifeSaved=setTimeout(()=>regCloudPut(),4000);if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,lifeSelf());lifeChipSet()}
+function lifeKeep(){try{localStorage.setItem('bratva-life',JSON.stringify(lifeAll()))}catch{}clearTimeout(lifeSaved);lifeSaved=setTimeout(()=>{regCloudPut();topPut()},4000);if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,lifeSelf());lifeChipSet()}
 function lifeChipSet(){const [a,b]=lifeEl.lifeChip.querySelectorAll('b');a.textContent=LIFE.r;b.textContent=LIFE.m+' ₽'}
 function lifeAdd(r,m,why){const was=lifeRank(LIFE.r);LIFE.r=Math.max(-500,LIFE.r+r);LIFE.m=Math.max(0,LIFE.m+m);lifeShown=performance.now()+7000;lifeKeep();const now=lifeRank(LIFE.r);
  notify(why+': '+[r?'рейтинг '+(r>0?'+':'−')+Math.abs(r):'',m?'+'+m+' ₽':''].filter(Boolean).join(', ')+(now!==was?'. Теперь ты «'+now+'»':''))}
-function lifeGot(p,m){p.rating=Math.round(netNum(+m.r,-500,1e6));const c=LIFE_TAGS[m.c]?m.c:'';if(c!==p.tagColor){p.tagColor=c;if(p.tag)p.tag.userData.text='';netTag(p)}}
+function lifeGot(p,m){p.score={r:Math.round(netNum(+m.r,-500,1e6)),s:netNum(+m.s,0,1e8),f:netNum(+m.f,0,1e6),w:netNum(+m.w,0,1e6)};p.rating=Math.round(netNum(+m.r,-500,1e6));const c=LIFE_TAGS[m.c]?m.c:'';if(c!==p.tagColor){p.tagColor=c;if(p.tag)p.tag.userData.text='';netTag(p)}}
 
 /* ---- poses shared by the own hero and by friends: what the arms do while the legs walk ---- */
 const lifeCart=movesPose({sx:.16,hx:-.1,aR:-.5,aRz:.06,eR:-.3,aL:-.5,aLz:.06,eL:-.3,in:-.12}),lifeSweepA=movesPose({sx:.26,sy:.42,hx:.24,aR:-.62,aRz:-.12,eR:-1.95,aL:-.62,aLz:-.12,eL:-.38,in:.34}),lifeSweepB=movesPose({sx:.3,sy:-.38,hx:.24,aR:-.5,aRz:.05,eR:-1.9,aL:-.82,aLz:.12,eL:-.3,in:.18});
@@ -4232,7 +4233,7 @@ function lifeDraw(){
 function lifeGone(i,slot){if(slot===JOB.slot&&JOB.piles[i]&&!JOB.piles[i].gone){JOB.piles[i].gone=true;lifeDraw()}}
 WORLD.jobs=()=>JOB.on?[...JOB.piles.filter(p=>!p.gone).map(p=>[p.x,p.z,0]),[JOB.stand[0],JOB.stand[1],1]]:JOB.stand?[[JOB.stand[0],JOB.stand[1],1]]:[];
 function lifeStart(){if(JOB.on)return;JOB.on=true;JOB.load=0;haptic('pick');lifeAudio();movesNoise(0,.1,.2,1800,2);notify(JOB.piles.every(p=>p.gone)?'Сейчас чисто. Скоро нападает снова':'Убирай кучи, они отмечены на карте. Полную тачку вези сюда')}
-function lifeEnd(text='Смена закончена'){if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
+function lifeEnd(text='Смена закончена'){if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeKeep();lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
 function lifeAudio(){try{sound??=new AudioContext();sound.resume()}catch{}}
 function lifeJob(){const s=JOB.spot;if(!s)return;if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
 lifeEl.jobPill.onclick=()=>{lifeJob();PHONE||renderer.domElement.focus()};lifeEl.jobEnd.onclick=()=>{lifeEnd();PHONE||renderer.domElement.focus()};
@@ -4260,10 +4261,12 @@ const lifeHold=()=>!!HIT.down||JOB.sweep>0;   // the hero stays where he is
 const lifeSlow=()=>JOB.on;
 const lifeAct=()=>HIT.down?'down':performance.now()<HIT.until?HIT.act:JOB.sweep>0?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
 let lifeWait=0,lifePrize=null;
-function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>lifeAdd(n?3:1,n?60:30,'Победа в бою'),600)}}
+function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
  const now=performance.now(),roam=lifeRoam();
  lifeDuel();
+ // working time: only while he moves or sweeps, a pause longer than ten seconds does not count
+ if(JOB.on&&roam&&!document.hidden){if(JOB.sweep>0||vel.lengthSq()>.2)JOB.busy=now;if(now-(JOB.busy||0)<1e4)LIFE.s+=dt}
  if(mech.driving&&JOB.on)lifeEnd('Инструмент вернулся на место');if(!started&&JOB.on)JOB.on=false;
  if(HIT.soon&&now>HIT.soon){HIT.soon=0;if(roam)lifeStrike()}
  if(HIT.push){const [x,z]=HIT.push;if(!blocked(player.x+x*dt,player.z))player.x+=x*dt;if(!blocked(player.x,player.z+z*dt))player.z+=z*dt;const k=Math.exp(-7*dt);HIT.push=Math.hypot(x,z)<.1?null:[x*k,z*k]}
@@ -4291,12 +4294,25 @@ function lifeFriend(p,act,dt,floor){   // the same for a friend; his body has ju
 /* ---- the window: rating, money, what they are for ---- */
 LIFE_TAGS={sky:['Небесный',200,'#8fd0ff'],mint:['Мятный',200,'#9be8bd'],rose:['Розовый',300,'#ffb3c7'],lilac:['Сиреневый',300,'#cdb4ff'],gold:['Золотой',800,'#ffd766'],red:['Красный',800,'#ff8379']};
 try{const o=JSON.parse(localStorage.getItem('bratva-life')||'null');if(o)lifeTake(o)}catch{}lifeChipSet();
-function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box"><header><b>Рейтинг и деньги</b><button data-x class="main">Закрыть</button></header><div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p></div>
+const lifeHead=on=>`<header><nav><button data-l="me" class="${on?'':'on'}">Мой счёт</button><button data-l="top" class="${on?'on':''}">Лучшие игроки</button></nav><button data-x class="main">Закрыть</button></header>`;
+function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box">${lifeHead(false)}<div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p><p><span>Отработано</span><b>${topTime(LIFE.s)}</b><small>С метлой и тачкой</small></p><p><span>Победы</span><b>${LIFE.f+LIFE.w}</b><small>Бои: ${LIFE.f}, гонки: ${LIFE.w}</small></p></div>
  <dl><div><dt>Подмести кучу</dt><dd>рейтинг +2, 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>рейтинг +5, 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>рейтинг +3, 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>рейтинг +1, 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>рейтинг +3, 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>рейтинг −5</dd></div></dl>
  <p>Метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
  const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
  add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c);w.hidden=false}
-window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]'))lifeEl.lifeWin.hidden=true};lifeEl.lifeChip.onclick=lifeOpen;
+/* the best players in four lists; kept in the database, without it the lists hold those who are in the room */
+const TOPS=[['r','Рейтинг',v=>String(v)],['s','Часы работы',v=>topTime(v)],['f','Бои',v=>v+' '+topWord(v)],['w','Гонки',v=>v+' '+topWord(v)]];
+function topWord(n){const a=n%10,b=n%100;return a===1&&b!==11?'победа':a>1&&a<5&&(b<12||b>14)?'победы':'побед'}
+function topTime(s){const m=Math.floor(s/60),h=Math.floor(m/60);return h?h+' ч '+m%60+' мин':m+' мин'}
+function topPut(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||!NET.name)return;netApp.database().ref('top/'+u.uid).set({n:NET.name,r:LIFE.r,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w}).catch(()=>{})}
+let topKey='r';
+async function topOpen(k=topKey){topKey=k;const w=lifeEl.lifeWin,def=TOPS.find(t=>t[0]===k),mine=REG.acc?.u||'me';w.innerHTML=`<div class="box">${lifeHead(true)}<nav class="kinds">${TOPS.map(t=>`<button data-k="${t[0]}" class="${t[0]===k?'on':''}">${t[1]}</button>`).join('')}</nav><ol class="top"><li><span>Загружаю…</span></li></ol><p></p></div>`;w.hidden=false;
+ const all={};for(const p of NET.players.values())if(p.score)all[uidOf(p.id)]={n:p.name,...p.score};let far=false;
+ try{const db=netApp?.database();if(db&&!NET_CONFIG.test){const v=await Promise.race([db.ref('top').orderByChild(k).limitToLast(50).get(),new Promise((_,no)=>setTimeout(no,4000))]);v.forEach(s=>{const o=s.val();if(o&&typeof o.n==='string')all[s.key]??=o});far=true}}catch{}
+ if(topKey!==k||w.hidden||!w.querySelector('.top'))return;all[mine]={n:NET.name||REG.me?.n||'Ты',r:LIFE.r,s:LIFE.s,f:LIFE.f,w:LIFE.w};
+ const list=Object.entries(all).map(([id,o])=>({id,n:nickShow(o.n)||'Player',v:Math.round(+o[k]||0)})).sort((a,b)=>b.v-a.v),row=(o,i)=>{const li=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span'),e=document.createElement('em');b.textContent=i+1;s.textContent=o.n;e.textContent=def[2](o.v);li.append(b,s,e);if(o.id===mine)li.className='me';return li},at=list.findIndex(o=>o.id===mine),L=list.slice(0,20).map(row);if(at>=20)L.push(row(list[at],at));
+ w.querySelector('.top').replaceChildren(...L);w.querySelector('.box>p').textContent=(k==='s'?'Время идёт, пока ты с метлой и тачкой и не стоишь без дела. ':k==='f'?'Считаются победы над друзьями и над компьютером. ':k==='w'?'Считаются первые места, с друзьями и с компьютером. ':'')+(far?'':'Здесь те, кто сейчас с тобой в комнате.')}
+window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]')){lifeEl.lifeWin.hidden=true;return}const l=e.target.closest('[data-l]')?.dataset.l,k=e.target.closest('[data-k]')?.dataset.k;if(l==='me')lifeOpen();else if(l==='top')topOpen();else if(k)topOpen(k)};lifeEl.lifeChip.onclick=lifeOpen;
 /* ---------- rooms with a password, voice, the owner's tools ---------- */
 const hex256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(v=>v.toString(16).padStart(2,'0')).join('');
 // A closed room lives at an address made of its name and its password: without both nobody can find it.
@@ -4455,7 +4471,7 @@ async function regOut(){if(NET.on)netStop();OWNER.off?.();REG.acc=null;regAccKee
 window.regUser=async()=>{if(!regNeed)return null;const app=await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(u&&!u.isAnonymous)return u;REG.acc=null;regAccKeep();regOpen(netStart);throw Error('Войди через Google')};
 // the profile in the account: works when the database allows it, otherwise everything stays on the device
 async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
-function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg,life:{r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own}})).catch(()=>{})}
+function regCloudPut(){const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg,life:lifeAll()})).catch(()=>{})}
 regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle();if(k==='out')regOut();
  if(k==='chrome'){const u=location.host+location.pathname+location.search;if(/Android/.test(navigator.userAgent))location.href='intent://'+u+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';else{navigator.clipboard?.writeText('https://'+u).catch(()=>{});regBad('Ссылка скопирована. Вставь её в Safari или Chrome.')}}};
 for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me?.n&&regIn()&&!regBox.classList.contains('first'))regBox.hidden=true});
@@ -4480,7 +4496,7 @@ if(!PHONE){
  box.innerHTML=`<div class="box"><header><div class="tabs"><button data-tab="game">Игра</button><button data-tab="car">Машина</button><button data-tab="keys">Клавиши</button></div><button data-do="close" class="main">Играть дальше</button></header>
  <section data-page="game"><div class="quick"><button data-do="helpBtn" data-in="duel">Приёмы</button><button data-do="exitRing" data-in="duel">В кампус</button><button data-do="netJoin" data-in="walk">Играть по сети</button><button data-do="life">Рейтинг и деньги</button><button data-do="placesOpen" data-in="walk">Куда поехать</button><button data-do="reg">Мой профиль</button><button data-do="atlas" data-in="walk">С высоты</button><button data-do="menuBack" data-in="walk">Главное меню</button><button data-do="full">На весь экран</button></div>
  ${seg('music','Музыка',[[0,'Нет'],[.25,'Тихо'],[.45,'Средне'],[.75,'Громко']])}${seg('season','Время года',[['summer','Лето'],['autumn','Осень'],['winter','Зима']])}${seg('clock','Время',[['run','Идёт'],['day','День'],['evening','Вечер'],['night','Ночь']])}${slide('look','Скорость камеры',.4,2.2,'медленно','быстро')}${slide('top','Размер кнопок',.6,1.5,'меньше','больше')}${slide('topAlpha','Видимость кнопок',.15,1,'еле видно','ярко')}</section>
- <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
+ <section data-page="car">${slide('steer','Чувствительность руля',.4,1.8,'плавно','резко')}${seg('drift','Режим дрифта',[[0,'Выключен'],[1,'Включён']])}${seg('engine','Звук мотора',[[0,'Выключен'],[1,'Включён']])}${slide('engineVol','Громкость мотора',0,1.5,'тише','громче')}${slide('dash','Размер спидометра',.6,1.7,'меньше','больше')}<div class="quick"><button data-do="garage" data-in="walk" class="main">Вызвать другую машину</button></div></section>
  <section data-page="keys"><dl>${KEYS.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
  const show=()=>{const real=duel?'duel':'walk';for(const i of box.querySelectorAll('input'))i.value=phoneCfg[i.name];for(const b of box.querySelectorAll('[data-in]'))b.hidden=b.dataset.in!==real||b.dataset.do==='netJoin'&&NET.on;
   for(const b of box.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===tab);for(const p of box.querySelectorAll('[data-page]'))p.hidden=p.dataset.page!==tab;
@@ -4756,7 +4772,7 @@ function rcResult(){
  <ol>${l.map((q,i)=>`<li class="${q.me?'me':''}"><b>${i+1}</b><i style="background:${q.color}"></i><span>${rcEsc(q.name)}</span><em>${q.fin!=null?rcTime(q.fin):q.out?'сошёл':q.me?'—':'едет'}</em></li>`).join('')}</ol>
  <div class="btns"><button data-e="again" class="main">${net?(r.wantMe?'Жду соперника…':r.wantHim?'Реванш! Соперник готов':'Реванш'):'Ещё раз'}</button>${net?'':'<button data-e="menu">Другая трасса</button>'}<button data-e="leave">Выйти</button></div>`;
  rcEl.end.hidden=false;rcEl.msg.hidden=true;
- if(!r.paid&&r.fin!=null&&p===1&&l.length>1){r.paid=true;lifeAdd(3,100,'Победа в гонке')}
+ if(!r.paid&&r.fin!=null&&p===1&&l.length>1){r.paid=true;LIFE.w++;lifeAdd(3,100,'Победа в гонке')}
 }
 setInterval(()=>{if(RC&&!rcEl.end.hidden&&RC.rivals.some(b=>b.fin==null&&!b.out)&&!phonePaused){const b=rcEl.end.querySelectorAll('li').length;if(b)rcResult()}},1000);
 rcEl.end.onclick=e=>{const k=e.target.closest('[data-e]')?.dataset.e;if(!k||!RC)return;const o=RC.o;haptic('tap');
@@ -4929,7 +4945,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=43;
+const UI_VERSION=44;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -4970,13 +4986,13 @@ function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',pho
   if(s.red!==red)marks(s.red);const now=performance.now(),a=A0+span*Math.min(1,s.rpm/top);angleNow+=(a-angleNow)*Math.min(1,(now-time)/45);time=now;
   put('a',Math.round(angleNow*2)/2,v=>{needle.setAttribute('transform',`rotate(${v} 110 110)`);live.setAttribute('stroke-dasharray',((v-A0)/span*100).toFixed(1)+' 200')});
   put('v',Math.round(s.speed),v=>speed.textContent=v);put('g',s.gear,v=>gear.textContent=v);put('hot',s.rpm>s.red*.93,v=>el.classList.toggle('hot',v));put('h',!!s.hand,v=>hand.classList.toggle('on',v));put('guest',!!s.guest,v=>hand.hidden=v);
-  put('p',s.points,v=>{drift.hidden=!v;if(v)sum.textContent=v});if(PHONE&&now-placed>400)place()};
+  put('p',s.points,v=>{drift.hidden=!v;if(v)sum.textContent=v});if(now-placed>400)place()};
  // the handbrake works while it is held, like the space bar
  const press=on=>{if(on){keys.add('Space');haptic('tap')}else if(last.held)keys.delete('Space');last.held=on};
  hand.onpointerdown=e=>{e.preventDefault();e.stopPropagation();hand.setPointerCapture(e.pointerId);press(true)};for(const n of ['pointerup','pointercancel','lostpointercapture'])hand.addEventListener(n,()=>press(false));hand.oncontextmenu=e=>e.preventDefault();
- // on a phone: the free place nearest to the right lower corner, away from every control
- let placed=0;function place(){placed=performance.now();if(!PHONE)return;const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(118,Math.min(w,h)*.345))),list=Object.values(phoneInit.spots||{}),free=(x,y)=>list.every(s=>{const px=Math.max(x,Math.min(s.x,x+d)),py=Math.max(y,Math.min(s.y,y+d)),cx=x+d/2,cy=y+d/2;return Math.hypot(px-s.x,py-s.y)>s.r+3||Math.hypot(cx-s.x,cy-s.y)>s.r+d/2+3});
-  let x=w-d-10,y=h-d-8;const spots=[];for(let b=8;b<h*.6;b+=12)for(let r=10;r<=w*(w>h?.5:.4);r+=8)spots.push([r,b]);if(h>w)spots.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);for(const [r,b] of spots){const X=phoneCfg.left?r:w-r-d;if(free(X,h-b-d)){x=X;y=h-b-d;break}}
+ // small and out of the way: on a phone at the top beside the map, on a computer in the lower corner; the size is chosen in the settings
+ let placed=0;function place(){placed=performance.now();const k=phoneCfg.dash||1;if(!PHONE){const d=Math.round(144*k);put('place',d,()=>{el.style.width=el.style.height=d+'px';document.documentElement.style.setProperty('--dash',d+'px')});return}
+  const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(74,Math.min(w,h)*.225))*k),map=document.querySelector('.mini'),right=map&&map.offsetWidth?map.offsetLeft:w-150,x=Math.max(8,right-d-10),y=10;
   put('place',x+' '+y+' '+d,()=>{el.style.cssText=`left:${x}px;top:${y}px;width:${d}px;height:${d}px`})}
 }
 
