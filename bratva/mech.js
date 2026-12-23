@@ -639,6 +639,7 @@ function body(){mark.rotation.x=pitchLean+crouch*.05;mark.rotation.z=lean;}
 
 // ---------- Camera ----------
 function camSolid(x,y,z){
+ if(player.x>1500)y+=BATH.ground(player.x,player.z);   // the picture is lifted together with the floor
  if(x>1500){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15))return true}
  for(const [a,b,d,e] of collide){
   if(x<a-.24||x>b+.24||z<d-.24||z>e+.24)continue;
