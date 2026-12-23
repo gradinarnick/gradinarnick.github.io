@@ -22,5 +22,17 @@
         "08:C7:94:CA:5B:35:78:F1:87:3E:F7:71:57:A3:3B:53:6C:CB:BF:3D:0C:D5:0B:FF:8F:8D:FC:DE:B9:47:EF:27"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.gradinarnick.finansy",
+      "sha256_cert_fingerprints": [
+        "08:C7:94:CA:5B:35:78:F1:87:3E:F7:71:57:A3:3B:53:6C:CB:BF:3D:0C:D5:0B:FF:8F:8D:FC:DE:B9:47:EF:27"
+      ]
+    }
   }
 ]
