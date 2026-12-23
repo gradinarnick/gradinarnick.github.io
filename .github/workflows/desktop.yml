@@ -6,11 +6,32 @@ on:
 permissions:
   contents: write
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-app
+          target_commitish: desktop
+          name: Братва для Mac и Windows
+          body: "Mac: Bratva-Mac.dmg. Windows: Bratva-Windows.exe. Игра внутри обновляется сама."
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-check
+          target_commitish: desktop
+          prerelease: true
+          make_latest: "false"
+          name: Проверка запуска
+          body: "Снимки экрана с проверки сборки."
   build:
+    needs: prepare
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: macos-latest, run: mac, file: Bratva-Mac.dmg }
+          - { os: macos-14, run: mac, file: Bratva-Mac.dmg }
+          - { os: macos-15-intel, run: mac, file: Bratva-Mac.dmg }
           - { os: windows-latest, run: win, file: Bratva-Windows.exe }
     runs-on: ${{ matrix.os }}
     env:
@@ -42,32 +63,12 @@ jobs:
           $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
           [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/shot-win.png")
           "STARTED"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.run }}
-          path: |
-            dist/${{ matrix.file }}
-            shot-*.png
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { merge-multiple: true, path: all }
-      - run: mkdir f && find all -type f -exec mv {} f/ \; && ls -la f
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: desktop-app
-          target_commitish: desktop
-          name: Братва для Mac и Windows
-          body: "Mac: Bratva-Mac.dmg. Windows: Bratva-Windows.exe. Игра внутри обновляется сама."
-          files: f/Bratva-*
+          files: dist/${{ matrix.file }}
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: desktop-check
-          target_commitish: desktop
           prerelease: true
-          make_latest: "false"
-          name: Проверка запуска
-          body: "Снимки экрана с проверки сборки."
-          files: f/shot-*.png
+          files: shot-*.png
