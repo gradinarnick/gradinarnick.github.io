@@ -4891,7 +4891,7 @@ function callLook(){const id=callId(),p=NET.players.get(id);if(callEl.hidden&&p)
 const callIn=id=>VOICE.group.has(id),CALL_MAX=5;
 const callTell=()=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'tel',v:VOICE.call?1:0,w:[...VOICE.group]})};
 const callClean=q=>{q.hold=false;q.talk=0;q.heard=0;q.loud=0};
-function callJoin(id,more=[]){VOICE.ask=VOICE.wait=null;VOICE.call=id;VOICE.group=new Set([id,...more]);VOICE.since=performance.now();VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;for(const q of NET.players.values()){q.told=false;if(callIn(q.id))callClean(q)}haptic('good');callTone('yes');callFold=VOICE.since+2600;callLook()}
+function callJoin(id,more=[]){VOICE.ask=VOICE.wait=null;VOICE.call=id;VOICE.group=new Set([id,...more]);VOICE.since=performance.now();VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;for(const q of NET.players.values()){q.told=false;if(callIn(q.id))callClean(q)}haptic('good');callTone('yes');callFold=VOICE.since+4000;callLook()}
 /* a talk of several: everybody sends his voice to everybody. One who asks is let in by any of them; the owner of the game comes in by himself, and all see his name */
 function callAdd(id){const p=NET.players.get(id);if(!p||!VOICE.call||callIn(id))return;VOICE.group.add(id);callClean(p);notify(p.name+' вошёл в разговор');callTone('yes');callLook()}
 function callGuest(id){const p=NET.players.get(id);if(!p||!VOICE.call||callIn(id))return;const more=[...VOICE.group];NET.bus.send(id,{k:'callin',v:more});for(const q of more)NET.bus.send(q,{k:'calladd',id});callAdd(id)}
@@ -4934,7 +4934,7 @@ function callStep(now){if(VOICE.knock&&now>VOICE.knock.until){NET.bus.send(VOICE
  if(a&&now>callNext){callNext=now+(VOICE.ask?2600:3400);callTone(VOICE.ask?'in':'wait');if(VOICE.ask)haptic('call')}
  if(VOICE.call&&now>telNext){telNext=now+6000;callTell()}if(callFold&&now>callFold){callFold=0;if(VOICE.call)callSize(false)}
  if(callBig&&VOICE.wait&&now-VOICE.wait.from>1500&&(vel.lengthSq()>1||mech.driving&&Math.abs(mech.car.u)>1))callSize(false);if(callId())callDraw(now)}
-callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a){if(!callBig){haptic('tap');callFold=0;callSize(true)}return}if(a==='small'){callFold=0;callSize(false)}else if(a==='yes')callYes();else if(a==='end')callEnd(true);else if(a==='mute'){if(!VOICE.on&&!VOICE.busy)voiceToggle(true).then(v=>{if(v&&VOICE.call)callHold(false)});else callHold(!VOICE.hold)}};
+callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a){if(!VOICE.ask){haptic('tap');callFold=0;callSize(!callBig)}return}if(a==='small'){callFold=0;callSize(false)}else if(a==='yes')callYes();else if(a==='end')callEnd(true);else if(a==='mute'){if(!VOICE.on&&!VOICE.busy)voiceToggle(true).then(v=>{if(v&&VOICE.call)callHold(false)});else callHold(!VOICE.hold)}};
 const callRow=p=>{const b=document.createElement('button'),on=callIn(p.id)||VOICE.wait?.id===p.id,far=!on&&telNow(p),shut=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')};
  if(far&&ownerIs()){capBtn(b,'phone','Войти');b.title='Войти в разговор';b.onclick=()=>{shut();ownerJoin(p)};return b}if(far&&!VOICE.call){capBtn(b,'phone','Попроситься');b.title='Попроситься в разговор';b.onclick=()=>{shut();callStart(p.id)};return b}
  uiIcon(b,on?'hang':'phone',on?'Закончить разговор':VOICE.ask?.id===p.id?'Ответить':'Позвонить');if(on)b.classList.add('red');b.onclick=()=>{if(!on)shut();callStart(p.id)};return b};
@@ -5612,7 +5612,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=66;
+const UI_VERSION=67;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
