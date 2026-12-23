@@ -41,7 +41,7 @@ const musicBox=(()=>{
   start(){try{if(!ctx){ctx=new AudioContext();out=ctx.createGain();out.gain.value=0;const soft=ctx.createDynamicsCompressor();out.connect(soft);soft.connect(ctx.destination);
     noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;timer=setInterval(run,90)}
    if(level()>0)ctx.resume();this.volume()}catch{}},
-  volume(){if(!ctx)return;const v=level();if(v>0&&!document.hidden)ctx.resume();out.gain.setTargetAtTime(v*v*2.3,ctx.currentTime,.25);if(!v)setTimeout(()=>{if(!level())ctx.suspend()},900)},
+  volume(){if(!ctx)return;const v=level();if(v>0&&!document.hidden)ctx.resume();out.gain.setTargetAtTime(v*v*2.3*(window.VOICE?.call?.3:1),ctx.currentTime,.25);if(!v)setTimeout(()=>{if(!level())ctx.suspend()},900)},
   mood(m){if(m!==mood){mood=m;if(ctx)next=Math.max(next,ctx.currentTime+.05)}},sleep(on){if(!ctx)return;if(on)ctx.suspend();else if(level()>0)ctx.resume()},
   get state(){return {mood,step,run:ctx?.state}},render:undefined,SONG};
 })();

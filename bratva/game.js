@@ -4179,7 +4179,7 @@ function netMessage(id,m){
  else if(m.k==='say')sayGot(p,m.t,m.own===1);
  else if(m.k==='vo')voiceGot(p,m);
  else if(m.k==='heard')voiceHeard(p,m);
- else if(m.k==='call'||m.k==='callyes'||m.k==='callend')callGot(p,m);
+ else if(/^(call|callyes|callend|callring|callhold|tel)$/.test(m.k))callGot(p,m);
  else if(m.k==='life')lifeGot(p,m);
  else if(m.k==='hit')lifeHurt(p,m);
  else if(m.k==='dog')petGot(id,m);
@@ -4418,8 +4418,8 @@ function netPanel(){
  netEl.netCount.textContent=NET.players.size+1;if(SAY.peer&&!NET.players.has(SAY.peer)){SAY.un.delete(SAY.peer);SAY.peer=null}if(!SAY.peer)SAY.peer=[...SAY.un.keys()].find(k=>k!=='all')||NET.players.keys().next().value||null;for(const k of SAY.un.keys())if(k!=='all'&&!NET.players.has(k))SAY.un.delete(k);talkMarks();
  const P=netEl.netPanel,talk=SAY.tab==='all'||SAY.tab==='own';for(const b of P.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.n===SAY.tab);for(const s of P.querySelectorAll('section'))s.hidden=s.dataset.tab!==(talk?'talk':SAY.tab);if(P.hidden)return;
  netEl.netState.textContent=!NET.on?'':(NET.online?'':'Связь пропала, подключаюсь снова. ')+'Комната: '+roomTitle();
- ownerMails();const mic=P.querySelector('[data-n=mic]');mic.textContent=VOICE.on?'Выключить микрофон':'Включить микрофон';mic.classList.toggle('main',!VOICE.on);P.querySelector('.voice p').textContent=!NET.players.size?'Пока ты один. Ссылка для друзей во вкладке «Комната».':VOICE.call?'Ты в личном разговоре':'Голос рядом слышат все. Далеко: звони лично.';
- netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);uiIcon(go,'fight','Вызвать на бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>netOpenTab('own',p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(callRow(p),say,go,raceRow(p),voiceRow(p));if(ownerIs()){const u=uidOf(p.id),k=document.createElement('button');uiIcon(k,'own','Управлять игроком');k.classList.add('s-user');k.onclick=()=>{netShut();ownerOpen('here',u)};w.append(k);if(OWNER.mail[u]){const m=document.createElement('small');m.className='mail';m.textContent=OWNER.mail[u];row.classList.add('hasmail');row.append(b,s,m,w);return row}}row.append(b,s,w);return row}));
+ ownerMails();const mic=P.querySelector('[data-n=mic]');mic.textContent=VOICE.on?'Выключить микрофон':'Включить микрофон';mic.classList.toggle('main',!VOICE.on);P.querySelector('.voice p').textContent=!NET.players.size?'Пока ты один. Ссылка для друзей во вкладке «Комната».':VOICE.call?'Ты в личном разговоре: '+(NET.players.get(VOICE.call)?.name||'')+'. Остальные тебя не слышат.':'Голос рядом слышат все. Далеко: звони лично.';
+ netEl.netList.replaceChildren(...[...NET.players.values()].map(p=>{const row=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),go=document.createElement('button');b.textContent=p.name;s.textContent=(names[p.hero]===p.name?'':names[p.hero])+(p.away?' · отошёл':p.busy===4?' · в гонке':p.busy>=2?' · дерётся':p.busy?' · занят':'')+(VOICE.call===p.id?' · говорит с тобой':performance.now()-(p.telAt||-1e9)<16000?' · говорит по телефону':'');go.disabled=!!p.busy;go.onclick=()=>netInvite(p.id);uiIcon(go,'fight','Вызвать на бой');const say=document.createElement('button');uiIcon(say,'chat','Написать лично');say.onclick=()=>netOpenTab('own',p.id);if(p.rating!==undefined)s.textContent='Рейтинг '+p.rating+(s.textContent?' · '+s.textContent.replace(/^ · /,''):'');const w=document.createElement('div');w.append(callRow(p),say,go,raceRow(p),voiceRow(p));if(ownerIs()){const u=uidOf(p.id),k=document.createElement('button');uiIcon(k,'own','Управлять игроком');k.classList.add('s-user');k.onclick=()=>{netShut();ownerOpen('here',u)};w.append(k);if(OWNER.mail[u]){const m=document.createElement('small');m.className='mail';m.textContent=OWNER.mail[u];row.classList.add('hasmail');row.append(b,s,m,w);return row}}row.append(b,s,w);return row}));
  if(talk)talkDraw();
  P.querySelector('[data-n=name]').textContent='Мой профиль: '+NET.name;P.querySelector('[data-n=room]').textContent='Другая комната';P.querySelector('[data-n=owner]').hidden=!modIs();
 }
@@ -4759,7 +4759,7 @@ $('netJoin').onclick=()=>{if(!NET.on&&!duel)roomOpen()};
    Straight from phone to phone where that is possible (WebRTC). Where it is not (two mobile networks, for example), or where the
    straight way turns out to be silent, small packets go the same way as the letters of the game: 12 kHz, 4 bits a sample.
    Who gets my voice is decided here, at the speaker: those who stand near, everybody in a room with a password, or only the one I am calling. */
-const VOICE={on:false,track:null,stream:null,mute:new Set(),busy:false,call:null,ask:null,wait:null,level:0,ctx:null};window.VOICE=VOICE;try{for(const u of JSON.parse(localStorage.getItem('bratva-mute')||'[]'))VOICE.mute.add(u)}catch{}
+const VOICE={on:false,track:null,stream:null,mute:new Set(),busy:false,call:null,ask:null,wait:null,level:0,ctx:null,hold:false,had:false,since:0};window.VOICE=VOICE;try{for(const u of JSON.parse(localStorage.getItem('bratva-mute')||'[]'))VOICE.mute.add(u)}catch{}
 const VO_RATE=12000,VO_PACK=2400,VO_FAR=46,VO_TALK=.007;
 const uidOf=id=>id.slice(0,id.lastIndexOf('_'));
 const micBtn=document.createElement('button');micBtn.id='micBtn';micBtn.setAttribute('aria-label','Микрофон');micBtn.title='Микрофон · Y';
@@ -4782,27 +4782,28 @@ function micListen(){
   for(let i=0;i<a.length;i++){MIC.sum+=a[i];MIC.cnt++;MIC.rest++;if(MIC.rest>=step){MIC.rest-=step;MIC.buf[MIC.n++]=MIC.sum/MIC.cnt;MIC.sum=MIC.cnt=0;if(MIC.n===VO_PACK){MIC.n=0;micSend()}}}};
 }
 function micQuiet(){try{MIC.node&&(MIC.node.onaudioprocess=null);MIC.src?.disconnect();MIC.node?.disconnect()}catch{}MIC.src=MIC.node=null;VOICE.level=0;VOICE.spoke=undefined}
-function micSend(){if(!NET.on||performance.now()>MIC.hush)return;const to=[...NET.players.values()].filter(p=>p.sending&&p.relay);if(!to.length)return;const {p,i}=MIC.enc,b=voPack(MIC.buf,MIC.enc);let s='';for(const v of b)s+=String.fromCharCode(v);const m={k:'vo',s:++MIC.seq,p,i,d:btoa(s)};for(const q of to)NET.bus.send(q.id,m)}
+function micSend(){if(!NET.on||VOICE.hold||performance.now()>MIC.hush)return;const to=[...NET.players.values()].filter(p=>p.sending&&p.relay);if(!to.length)return;const {p,i}=MIC.enc,b=voPack(MIC.buf,MIC.enc);let s='';for(const v of b)s+=String.fromCharCode(v);const m={k:'vo',s:++MIC.seq,p,i,d:btoa(s)};for(const q of to)NET.bus.send(q.id,m)}
 const micWhy=e=>/NotAllowed|Security|Permission/.test(e?.name)?(regApp&&!regDesk?'Микрофон запрещён. Настройки телефона → Приложения → Братва → Разрешения → Микрофон':'Микрофон запрещён. Нажми на значок слева от адреса сайта и разреши микрофон'):/NotReadable|Abort/.test(e?.name)?'Микрофон занят другим приложением. Закрой звонок или запись и нажми ещё раз':/NotFound|Overconstrained/.test(e?.name)?'Микрофон не найден':'Микрофон не включился. Нажми ещё раз';
 async function micTake(plain){
  VOICE.stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});const media=navigator.mediaDevices;if(!media?.getUserMedia)throw{name:'NotFoundError'};
  let s;try{s=await media.getUserMedia({audio:plain?true:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}catch(e){if(plain||/NotAllowed|Security/.test(e?.name))throw e;s=await media.getUserMedia({audio:true})}
- VOICE.stream=s;VOICE.track=s.getAudioTracks()[0];VOICE.track.enabled=true;VOICE.track.onended=()=>{if(VOICE.on){voiceToggle(false);notify('Телефон забрал микрофон. Включи его ещё раз')}};micListen();
+ VOICE.stream=s;VOICE.track=s.getAudioTracks()[0];VOICE.track.enabled=!VOICE.hold;VOICE.track.onended=()=>{if(VOICE.on){voiceToggle(false);notify('Телефон забрал микрофон. Включи его ещё раз')}};micListen();
  for(const p of NET.players.values())if(p.sending)NET.bus?.voiceTo(p.id,VOICE.track)}
 async function voiceToggle(on=!VOICE.on){
- if(VOICE.busy)return false;if(!on){if(VOICE.call||VOICE.wait)callEnd(true);micQuiet();VOICE.stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});VOICE.stream=VOICE.track=null;for(const p of NET.players.values()){p.sending=false;NET.bus?.voiceTo(p.id,null)}if(VOICE.on){VOICE.on=false;notify('Микрофон выключен')}voiceLook();return false}
+ if(VOICE.busy)return false;if(!on){if(VOICE.call||VOICE.wait)callEnd(true);micQuiet();VOICE.stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});VOICE.stream=VOICE.track=null;for(const p of NET.players.values()){p.sending=false;NET.bus?.voiceTo(p.id,null)}if(VOICE.on){VOICE.on=false;if(!VOICE.quiet)notify('Микрофон выключен')}voiceLook();return false}
  if(!NET.on){notify('Голосовой чат работает в игре по сети');return false}VOICE.busy=true;voCtx();
- try{await micTake();VOICE.on=true;MIC.tries=0;for(const p of NET.players.values()){p.heard=0;p.told=false}haptic('good');notify(VOICE.call||VOICE.wait?'Микрофон включён, проверяю…':roomClosed()?'Микрофон включён. Тебя слышит вся комната':'Микрофон включён. Тебя слышат те, кто рядом')}
+ try{await micTake();VOICE.on=true;MIC.tries=0;for(const p of NET.players.values()){p.heard=0;p.told=false}haptic('good');if(!VOICE.call&&!VOICE.wait)notify(roomClosed()?'Микрофон включён. Тебя слышит вся комната':'Микрофон включён. Тебя слышат те, кто рядом')}
  catch(e){notify(micWhy(e));VOICE.on=false}
  VOICE.busy=false;voiceLook();return VOICE.on}
-micBtn.onclick=()=>{voiceToggle();PHONE||renderer.domElement.focus()};window.voiceToggle=voiceToggle;
-addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&NET.on&&started&&!choosing&&!/INPUT/.test(e.target.tagName)){e.preventDefault();voiceToggle()}});
+const micPress=()=>{if(VOICE.call&&VOICE.on)callHold(!VOICE.hold);else voiceToggle()};micBtn.onclick=()=>{micPress();PHONE||renderer.domElement.focus()};window.voiceToggle=voiceToggle;
+addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&NET.on&&started&&!choosing&&!/INPUT/.test(e.target.tagName)){e.preventDefault();micPress()}});
 // the question of the phone about the microphone hides the page for a moment: that is not leaving
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setTimeout(()=>{if(document.hidden&&VOICE.on)voiceToggle(false)},1500)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setTimeout(()=>{if(document.hidden&&VOICE.on&&!VOICE.call&&!VOICE.wait)voiceToggle(false)},1500)});
 // each time it is switched on: is there any sound at all, and does it reach anybody
 function micCheck(now){
+ if(VOICE.hold){MIC.since=now;document.body.style.setProperty('--lv',0);return}
  document.body.style.setProperty('--lv',Math.min(1,VOICE.level*9).toFixed(2));
- if(!MIC.said&&VOICE.spoke){MIC.said=true;notify('Микрофон работает, голос слышно')}
+ if(!MIC.said&&VOICE.spoke){MIC.said=true;if(!VOICE.call&&!VOICE.wait)notify('Микрофон работает, голос слышно')}
  if(!MIC.said&&now-MIC.since>3500&&MIC.peak<.0004){   // not even noise: the phone gives an empty sound
   if(MIC.tries++<1){MIC.since=now;micTake(true).catch(e=>{notify(micWhy(e));voiceToggle(false)})}else{MIC.said=true;notify('Микрофон включён, но молчит. Проверь, не отключён ли он в телефоне и не занят ли звонком')}}
 }
@@ -4818,7 +4819,7 @@ function voiceGot(p,m){   // a packet that came like a letter
 const voiceDist=p=>{const b=p.buf?.at?.(-1),x=b?b[1]:p.x,z=b?b[2]:p.z;return Number.isFinite(x)&&Number.isFinite(z)?Math.hypot(x-player.x,z-player.z):1e9},voiceTight=p=>roomClosed()||duel?.net?.peer===p.id||mechRace&&p.busy===4||mech.riding?.id===p.id||netSeat(p)?.id===NET.bus?.id;
 function voiceVolume(p){if(VOICE.mute.has(uidOf(p.id)))return 0;if(VOICE.call===p.id||voiceTight(p))return 1;const n=Math.max(0,Math.min(1,1-(voiceDist(p)-6)/(VO_FAR-6)));return n*n*(VOICE.call?.4:1)}
 const voiceWant=p=>VOICE.on&&!VOICE.wait&&(VOICE.call?p.id===VOICE.call:voiceTight(p)||voiceDist(p)<VO_FAR+4);
-let voiceWait=0,voiceTex=null;
+let voiceWait=0,voiceTex=null,telTex=null;
 function voiceStep(dt){
  if(!NET.on){if(VOICE.on)voiceToggle(false);if(VOICE.call||VOICE.ask||VOICE.wait)callEnd(false);return}if((voiceWait-=dt)>0)return;voiceWait=.12;const now=performance.now();
  if(VOICE.on)micCheck(now);callStep(now);
@@ -4828,29 +4829,58 @@ function voiceStep(dt){
   if(want){if(VOICE.spoke&&now<MIC.hush){p.talk=(p.talk||0)+.12;if(now-(p.heard||0)<6000)p.talk=0}const far=!NET.bus.isDirect(p.id);if(far)p.relay=true;else if(!p.relay&&p.talk>5)p.relay=true;else if(p.relay&&!far&&p.heard&&p.way==='rtc')p.relay=false}else p.talk=0;
   const v=voiceVolume(p),packs=now-(p.packAt||-1e9)<900;if(p.vg&&Math.abs(p.vg.gain.value-v)>.01)p.vg.gain.value=v;
   let loud=packs?p.packLevel||0:0;if(p.ear){const w=packs?0:v;if(Math.abs(p.ear.volume-w)>.01)p.ear.volume=w;p.ear.muted=w<.01;if(p.ear.paused&&w>0)p.ear.play().catch(()=>{});const l=p.hear.getSynchronizationSources?.()[0];if(!packs&&l&&performance.timeOrigin+now-l.timestamp<400)loud=l.audioLevel||0}
-  if(loud>.012){p.loud=now;if(v>.01&&now-(p.toldAt||-1e9)>3000&&(packs||p.ear&&!p.ear.paused)){p.toldAt=now;NET.bus.send(p.id,{k:'heard',w:packs?'pack':'rtc'})}}
+  p.lv=Math.max(loud,(p.lv||0)*.7);if(loud>.012){p.loud=now;if(v>.01&&now-(p.toldAt||-1e9)>3000&&(packs||p.ear&&!p.ear.paused)){p.toldAt=now;NET.bus.send(p.id,{k:'heard',w:packs?'pack':'rtc'})}}
   const show=v>.01&&now-(p.loud||-1e9)<420;
-  if(show&&!p.mic&&p.root){voiceTex??=tex(96,96,g=>{g.fillStyle='#b5342c';g.beginPath();g.arc(48,48,44,0,7);g.fill();g.strokeStyle=g.fillStyle='#fff';g.lineWidth=6;g.lineCap='round';g.beginPath();g.roundRect(38,20,20,34,10);g.fill();g.beginPath();g.arc(48,46,19,.15,Math.PI-.15);g.moveTo(48,66);g.lineTo(48,76);g.stroke()});p.mic=new T.Sprite(new T.SpriteMaterial({map:voiceTex,transparent:true,depthWrite:false}));p.mic.scale.set(.24,.24,1);p.mic.position.y=2.44;p.root.add(p.mic)}if(p.mic)p.mic.visible=show&&!p.bubble}}
-function voiceHeard(p,m){p.heard=performance.now();p.way=m.w==='pack'?'pack':'rtc';p.talk=0;if(!p.told&&VOICE.on&&p.sending){p.told=true;notify(p.name+' тебя слышит')}}
+  if(show&&!p.mic&&p.root){voiceTex??=tex(96,96,g=>{g.fillStyle='#b5342c';g.beginPath();g.arc(48,48,44,0,7);g.fill();g.strokeStyle=g.fillStyle='#fff';g.lineWidth=6;g.lineCap='round';g.beginPath();g.roundRect(38,20,20,34,10);g.fill();g.beginPath();g.arc(48,46,19,.15,Math.PI-.15);g.moveTo(48,66);g.lineTo(48,76);g.stroke()});p.mic=new T.Sprite(new T.SpriteMaterial({map:voiceTex,transparent:true,depthWrite:false}));p.mic.scale.set(.24,.24,1);p.mic.position.y=2.44;p.root.add(p.mic)}if(p.mic)p.mic.visible=show&&!p.bubble&&!p.tel?.visible;
+  // everybody sees who is on the phone
+  const tel=now-(p.telAt||-1e9)<16000;if(tel&&!p.tel&&p.root){telTex??=tex(96,96,g=>{g.fillStyle='#2f8f4e';g.beginPath();g.arc(48,48,44,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=13;g.lineCap='round';g.beginPath();g.arc(66,30,42,Math.PI*.62,Math.PI*.98);g.stroke();g.lineWidth=17;g.beginPath();g.moveTo(26,32);g.lineTo(34,27);g.moveTo(58,72);g.lineTo(66,66);g.stroke()});p.tel=new T.Sprite(new T.SpriteMaterial({map:telTex,transparent:true,depthWrite:false}));p.tel.scale.set(.27,.27,1);p.tel.position.y=2.44;p.root.add(p.tel)}if(p.tel)p.tel.visible=tel&&!p.bubble}}
+function voiceHeard(p,m){p.heard=performance.now();p.way=m.w==='pack'?'pack':'rtc';p.talk=0;if(!p.told&&VOICE.on&&p.sending){p.told=true;if(VOICE.call!==p.id)notify(p.name+' тебя слышит')}}
 
-/* a private talk with somebody who is far away */
-const callEl=document.createElement('div');callEl.id='call';callEl.hidden=true;callEl.innerHTML='<b></b><button data-a="yes"></button><button data-a="end"></button>';document.body.append(callEl);uiIcon(callEl.children[1],'phone','Ответить');uiIcon(callEl.children[2],'hang','Закончить');
-function callLook(){const id=VOICE.call||VOICE.wait?.id||VOICE.ask?.id,p=NET.players.get(id);callEl.hidden=!p;document.body.classList.toggle('calling',!!p);if(!p)return;callEl.firstChild.textContent=VOICE.call?'Разговор: '+p.name:VOICE.wait?'Звоню: '+p.name:p.name+' звонит';callEl.children[1].hidden=!VOICE.ask}
+/* a private talk: the plate always tells what is going on now, with the time, both voices and the reason when something is wrong */
+const callEl=document.createElement('div');callEl.id='call';callEl.hidden=true;callEl.innerHTML='<i class="who"></i><div><b></b><small></small></div><i class="lv me" title="Твой голос"><u></u><u></u><u></u></i><i class="lv him"><u></u><u></u><u></u></i><button data-a="yes"></button><button data-a="mute"></button><button data-a="end"></button>';document.body.append(callEl);
+const callBt=k=>callEl.querySelector('[data-a='+k+']');uiIcon(callBt('yes'),'phone','Ответить');uiIcon(callBt('end'),'hang','Закончить');uiIcon(callBt('mute'),'mic','Выключить свой микрофон');
+// quiet tones: he is called, I am waiting, we are joined, it is over
+function callTone(kind){const c=voCtx();if(!c)return;const t0=c.currentTime+.02;for(const [f,t,l,v] of {in:[[660,0,.16,.11],[880,.2,.16,.11],[660,.4,.16,.11],[880,.6,.2,.11]],wait:[[425,0,.9,.05]],yes:[[520,0,.09,.09],[780,.1,.16,.09]],end:[[520,0,.1,.08],[390,.12,.18,.08]]}[kind]){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0+t);g.gain.linearRampToValueAtTime(v,t0+t+.02);g.gain.setValueAtTime(v,t0+t+l-.04);g.gain.linearRampToValueAtTime(0,t0+t+l);o.connect(g).connect(c.destination);o.start(t0+t);o.stop(t0+t+l+.02)}}
+const callId=()=>VOICE.call||VOICE.wait?.id||VOICE.ask?.id,callClock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function callNote(p,now){
+ if(VOICE.ask)return'Звонит тебе лично';
+ if(VOICE.wait)return VOICE.busy||!VOICE.on?'Включаю микрофон':VOICE.wait.rang?'Звонит, жду ответа':'Вызываю';
+ if(VOICE.hold&&!VOICE.busy)return'Ты без микрофона';if(VOICE.busy||!VOICE.on)return'Включаю микрофон';if(p.hold)return'Без микрофона';
+ if(now-(p.loud||-1e9)<600)return'Говорит';if((p.talk||0)>3.5)return'Налаживаю связь';if(now<MIC.hush&&now-(p.heard||-1e9)<5000)return'Тебя слышно';
+ return p.heard>VOICE.since||p.loud>VOICE.since?'На связи':'Соединяю голос'}
+function callDraw(now=performance.now()){const p=NET.players.get(callId());if(!p)return;const q=callEl.querySelector('small'),t=(VOICE.call?callClock(now-VOICE.since)+' · ':VOICE.wait?callClock(now-VOICE.wait.from)+' · ':'')+callNote(p,now);if(q.textContent!==t)q.textContent=t;
+ callEl.style.setProperty('--me',VOICE.hold?0:Math.min(1,VOICE.level*9).toFixed(2));callEl.style.setProperty('--him',now-(p.loud||-1e9)<500?Math.min(1,.25+(p.lv||0)*6).toFixed(2):0);callEl.classList.toggle('hears',now-(p.loud||-1e9)<600)}
+let callOn=false;
+function callLook(){const id=callId(),p=NET.players.get(id);callEl.hidden=!p;document.body.classList.toggle('calling',!!p);callEl.className=VOICE.call?'live':VOICE.wait?'wait':'ask';
+ if(!!VOICE.call!==callOn){callOn=!!VOICE.call;try{musicBox.volume()}catch{}callTell()}
+ if(p){callEl.querySelector('b').textContent=p.name;const u=portraitUrl?.[p.hero]||$('disc').querySelectorAll('img')[p.hero]?.src;callEl.querySelector('.who').style.backgroundImage=u?'url('+u+')':'';callBt('yes').hidden=!VOICE.ask;callBt('mute').hidden=!VOICE.call;const m=callBt('mute');uiIcon(m,VOICE.hold?'mute':'mic',VOICE.hold?'Включить свой микрофон':'Выключить свой микрофон');m.classList.toggle('off',VOICE.hold);callDraw()}
+ if(NET.on&&!netEl.netPanel.hidden)netPanel()}
+const callTell=()=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'tel',v:VOICE.call?1:0})};
+function callJoin(id){VOICE.ask=VOICE.wait=null;VOICE.call=id;VOICE.since=performance.now();VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;const p=NET.players.get(id);if(p){p.hold=false;p.talk=0;p.heard=0;p.loud=0}for(const q of NET.players.values())q.told=false;haptic('good');callTone('yes');callLook()}
 async function callStart(id){
- const p=NET.players.get(id);if(!p)return;if(VOICE.call===id){callEnd(true);return}if(VOICE.call||VOICE.wait||VOICE.ask){notify('Сначала закончи этот разговор');return}
- if(voiceTight(p)||voiceDist(p)<20){notify(p.name+' рядом. Говори, тебя слышат все вокруг');if(!VOICE.on)voiceToggle(true);return}
- VOICE.wait={id,until:performance.now()+32000};callLook();if(!VOICE.on&&!await voiceToggle(true)){VOICE.wait=null;callLook();return}if(VOICE.wait?.id===id)NET.bus.send(id,{k:'call'})}
-async function callYes(){const id=VOICE.ask?.id;if(!NET.players.has(id))return;VOICE.ask=null;VOICE.call=id;callLook();NET.bus.send(id,{k:'callyes'});for(const p of NET.players.values())p.told=false;if(!VOICE.on)await voiceToggle(true)}
-function callEnd(tell){const id=VOICE.call||VOICE.wait?.id||VOICE.ask?.id,was=VOICE.call||VOICE.wait;VOICE.call=VOICE.wait=VOICE.ask=null;if(tell&&id)NET.bus?.send(id,{k:'callend'});callLook();if(was&&VOICE.on)voiceToggle(false)}
+ const p=NET.players.get(id);if(!p)return;if(VOICE.call===id||VOICE.wait?.id===id){callEnd(true);return}if(VOICE.ask?.id===id){callYes();return}if(VOICE.call||VOICE.wait||VOICE.ask){notify('Сначала закончи этот разговор');return}
+ const now=performance.now();VOICE.had=VOICE.on;VOICE.hold=false;VOICE.wait={id,from:now,until:now+40000,sent:now};voCtx();callLook();NET.bus.send(id,{k:'call'});   // it rings there at once, while the microphone is still being switched on here
+ if(!VOICE.on&&!await voiceToggle(true)){if(VOICE.call===id||VOICE.wait?.id===id)callEnd(true)}else callLook()}
+async function callYes(){const id=VOICE.ask?.id;if(!NET.players.has(id))return;VOICE.had=VOICE.on;callJoin(id);NET.bus.send(id,{k:'callyes'});if(!VOICE.on&&!await voiceToggle(true)&&VOICE.call===id)callHold(true)}
+// without a microphone one may still listen
+function callHold(v){VOICE.hold=v;if(VOICE.track)VOICE.track.enabled=!v;MIC.hush=0;if(VOICE.call)NET.bus?.send(VOICE.call,{k:'callhold',v:v?1:0});callLook()}
+function callEnd(tell){const id=callId(),was=VOICE.call||VOICE.wait,talk=VOICE.call;VOICE.call=VOICE.wait=VOICE.ask=null;VOICE.hold=false;if(VOICE.track)VOICE.track.enabled=true;if(tell&&id)NET.bus?.send(id,{k:'callend'});if(was)callTone('end');if(talk)notify('Разговор окончен · '+callClock(performance.now()-VOICE.since));callLook();if(was&&VOICE.on&&!VOICE.had){VOICE.quiet=true;voiceToggle(false);VOICE.quiet=false}}
 function callGot(p,m){
- if(m.k==='call'){if(VOICE.wait?.id===p.id){VOICE.wait=null;VOICE.call=p.id;NET.bus.send(p.id,{k:'callyes'});callLook();return}if(VOICE.call||VOICE.wait||VOICE.ask||VOICE.mute.has(uidOf(p.id))||!started||choosing||duel){NET.bus.send(p.id,{k:'callend',busy:1});return}VOICE.ask={id:p.id,until:performance.now()+30000};haptic('call');callLook()}
- else if(m.k==='callyes'){if(VOICE.wait?.id!==p.id){if(VOICE.call!==p.id)NET.bus.send(p.id,{k:'callend'});return}VOICE.wait=null;VOICE.call=p.id;for(const q of NET.players.values())q.told=false;haptic('good');notify(p.name+' на связи. Слышит только он');callLook()}
- else if(VOICE.call===p.id||VOICE.wait?.id===p.id||VOICE.ask?.id===p.id){notify(m.busy?p.name+' сейчас занят':VOICE.call?'Разговор закончен':VOICE.wait?p.name+' не ответил':p.name+' передумал звонить');callEnd(false)}}
-function callStep(now){const a=VOICE.ask||VOICE.wait;if(a&&now>a.until){if(VOICE.wait)notify('Нет ответа');callEnd(true);return}if(a&&VOICE.ask&&now-(a.buzz||0)>2600){a.buzz=now;haptic('call')}
- // they have met: from here on it is an ordinary talk that everybody around hears
- const p=VOICE.call&&NET.players.get(VOICE.call);if(p&&voiceDist(p)<14){VOICE.call=null;callLook();notify('Вы рядом. Теперь вас слышат все вокруг')}}
-callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a==='yes')callYes();else if(a==='end')callEnd(true)};
-const callRow=p=>{const b=document.createElement('button');uiIcon(b,'phone','Позвонить');b.onclick=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');callStart(p.id)};return b};
+ if(m.k==='tel'){p.telAt=m.v?performance.now():-1e9;if(!netEl.netPanel.hidden)netPanel();return}
+ if(m.k==='callring'){if(VOICE.wait?.id===p.id){VOICE.wait.rang=true;callDraw()}return}
+ if(m.k==='callhold'){if(VOICE.call===p.id){p.hold=!!m.v;callDraw()}return}
+ if(m.k==='call'){if(VOICE.wait?.id===p.id){callJoin(p.id);NET.bus.send(p.id,{k:'callyes'});return}if(VOICE.call===p.id){NET.bus.send(p.id,{k:'callyes'});return}
+  if(VOICE.ask?.id===p.id){NET.bus.send(p.id,{k:'callring'});return}   // the same call once more: letters may get lost
+  if(VOICE.call||VOICE.wait||VOICE.ask||VOICE.mute.has(uidOf(p.id))||!started||choosing||duel){NET.bus.send(p.id,{k:'callend',busy:VOICE.call?2:1});return}VOICE.ask={id:p.id,until:performance.now()+41000};haptic('call');NET.bus.send(p.id,{k:'callring'});callLook()}
+ else if(m.k==='callyes'){if(VOICE.wait?.id!==p.id){if(VOICE.call!==p.id)NET.bus.send(p.id,{k:'callend'});return}callJoin(p.id)}
+ else if(callId()===p.id){if(!VOICE.call)notify(m.busy===2?p.name+' уже разговаривает':m.busy?p.name+' сейчас занят':VOICE.wait?p.name+' не ответил':p.name+' больше не звонит');callEnd(false)}}
+let callNext=0,telNext=0;
+function callStep(now){const a=VOICE.ask||VOICE.wait;if(a&&now>a.until){if(VOICE.wait)notify('Нет ответа');callEnd(true);return}
+ if(VOICE.wait&&!VOICE.wait.rang&&now-VOICE.wait.sent>4000){VOICE.wait.sent=now;NET.bus.send(VOICE.wait.id,{k:'call'})}
+ if(a&&now>callNext){callNext=now+(VOICE.ask?2600:3400);callTone(VOICE.ask?'in':'wait');if(VOICE.ask)haptic('call')}
+ if(VOICE.call&&now>telNext){telNext=now+6000;callTell()}if(callId())callDraw(now)}
+callEl.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a==='yes')callYes();else if(a==='end')callEnd(true);else if(a==='mute'){if(!VOICE.on&&!VOICE.busy)voiceToggle(true).then(v=>{if(v&&VOICE.call)callHold(false)});else callHold(!VOICE.hold)}};
+const callRow=p=>{const b=document.createElement('button'),on=VOICE.call===p.id||VOICE.wait?.id===p.id;uiIcon(b,on?'hang':'phone',on?'Закончить разговор':VOICE.ask?.id===p.id?'Ответить':'Позвонить');if(on)b.classList.add('red');b.onclick=()=>{if(!on){netEl.netPanel.hidden=true;document.body.classList.remove('netpanel')}callStart(p.id)};return b};
 function voiceRow(p){const b=document.createElement('button'),u=uidOf(p.id),set=()=>uiIcon(b,VOICE.mute.has(u)?'mute':'sound',VOICE.mute.has(u)?'Вернуть голос':'Заглушить голос');set();b.onclick=()=>{VOICE.mute.has(u)?VOICE.mute.delete(u):VOICE.mute.add(u);try{localStorage.setItem('bratva-mute',JSON.stringify([...VOICE.mute].slice(-60)))}catch{}set()};return b}
 
 /* ---- the owner: who played, bans, new nicknames. The database gives these lists to his account only ---- */
@@ -5478,7 +5508,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=62;
+const UI_VERSION=63;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
