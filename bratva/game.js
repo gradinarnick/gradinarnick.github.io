@@ -3792,7 +3792,7 @@ function netStop(){
 }
 function netJoin(id,info){
  const p={id,name:nickShow(info.n)||'Игрок',hero:netHero(null,netNum(info.h|0,0,HEROES-1)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone&&!p.off?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
 }
 function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=nickShow(info.n)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,HEROES-1));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
@@ -3931,7 +3931,7 @@ function netMessage(id,m){
  else if(m.k==='life')lifeGot(p,m);
  else if(m.k==='hit')lifeHurt(p,m);
  else if(m.k==='clean')lifeGone(m.i|0,m.s);
- else if(m.k==='cleaned'&&Array.isArray(m.v))for(const i of m.v.slice(0,20))lifeGone(i|0,m.s);
+ else if(m.k==='cleaned'&&Array.isArray(m.v))for(const i of m.v.slice(0,90))lifeGone(i|0,m.s);
  else if(m.k==='id')regGot(p,m.v);
  else if(m.k==='me'||m.k==='mf')netMeGot(p,m);
  else if(m.k==='rmcar')mech.dropNamed(m.v,id);
@@ -4207,7 +4207,18 @@ function lifeTools(o,act,root,rig,floor,dt,load){   // o keeps the tools of one 
 function lifeToolsGone(o){if(o?.cart){scene.remove(o.cart,o.broom);for(const g of [o.cart,o.broom])g.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose()}});o.cart=o.broom=null}}
 
 /* ---- rubbish: the same heaps for everybody in the room, a new set every ten minutes ---- */
-const LIFE_PILES=14,LIFE_BITS=64,lifeLeaf=()=>({summer:'#51452a',autumn:'#4e3119',winter:'#eef3f7'})[phoneCfg.season]||'#a4622a';
+// places of long work: two minutes without a break, the hero goes from heap to heap himself. [name, sign, eight heaps]
+const SITES=[
+ ['Перед админкорпусом',[4.6,27.2],[[-4.6,24.6],[-3.4,19.6],[-4.4,14.6],[-9.5,12.8],[4.4,13.2],[3.6,18],[8.6,20.6],[5,24]]],
+ ['Возле админкорпуса',[32.6,14],[[30,24],[31.2,19],[29.2,14.6],[30.6,9.6],[29.6,4.6],[30.8,-.4],[29.6,-5.4],[30.4,-10]]],
+ ['Сзади админкорпуса',[-6.4,-17.4],[[-17,-14.8],[-12,-13.4],[-7,-14.8],[-2,-13.4],[3,-14.8],[8.4,-13.4],[13.6,-14.8],[19,-13.6]]],
+ ['Перед НУКом',[-27,-26.6],[[-29.4,-25.4],[-26.6,-29.6],[-28.6,-32.4],[-24.8,-33.4],[-28.8,-37.4],[-25.4,-38.6],[-21.4,-35.6],[-21,-29.8]]],
+ ['У гаража',[-17.4,-46.4],[[-24,-54.4],[-20,-54.8],[-18.4,-50.6],[-22.6,-49.6],[-24,-45.6],[-19.6,-45],[-22.6,-41.6],[-18.8,-40.6]]],
+ ['Перед корпусом Мак-Нилоса',[46.4,-49],[[47.8,-68],[48.6,-63.6],[47,-59.4],[48.4,-55],[47.2,-46],[48.6,-41.6],[47,-37],[48.2,-32.4]]],
+ ['Возле 16-квартирного дома',[35.4,-37],[[36,-22],[35.6,-28],[36,-34],[35.8,-41],[36,-48],[35.8,-55],[36,-62],[35.8,-69]]],
+ ['Возле МФК',[6.6,62.8],[[-19,65],[-14.6,68.6],[-10,64.4],[-6,69.6],[-1.6,65],[2.6,70],[6.6,66.4],[9.4,71.4]]]];
+const SITE={now:null,need:120,wait:0};window.SITE=SITE;
+const LIFE_SMALL=8,LIFE_PILES=LIFE_SMALL+SITES.length*8,LIFE_BITS=44,lifeLeaf=()=>({summer:'#51452a',autumn:'#4e3119',winter:'#eef3f7'})[phoneCfg.season]||'#a4622a';
 const JOB={on:false,load:0,sweep:0,slot:-1,piles:[],stand:null,spot:null,tools:{},body:{}};window.JOB=JOB;
 let lifeMesh=null,lifeSpots=null;
 function lifeRand(s){return()=>{s=Math.imul(s^s>>>15,1|s);s=s+Math.imul(s^s>>>7,61|s)^s;return((s^s>>>14)>>>0)/4294967296}}
@@ -4215,27 +4226,44 @@ function lifePlaces(){   // the edges of the campus lanes that can be reached on
  if(lifeSpots)return lifeSpots;const l=[],ok=(x,z)=>[[0,0],[.8,0],[-.8,0],[0,.8],[0,-.8]].every(([a,b])=>!campus.blocked(x+a,z+b));
  for(const [a,b,c,d,w=3] of campus.roads.slice(0,14)){const L=Math.hypot(c-a,d-b),u=(c-a)/L,v=(d-b)/L;for(let s=3;s<L-2;s+=5)for(const q of [-1,1]){const x=a+u*s-v*q*(w/2+.7),z=b+v*s+u*q*(w/2+.7);if(Math.abs(x)<75&&z>-125&&z<52&&ok(x,z)&&!l.some(p=>Math.hypot(p[0]-x,p[1]-z)<6))l.push([x,z])}}
  let at=null;for(const [x,z] of [[9.5,24.5],[-9.5,24.5],[8,28.6],[12,24],[-12,28.4],[6,29],[14,29]])if(!at&&ok(x,z)&&ok(x+1.6,z)&&ok(x-1.6,z))at=[x,z];JOB.stand=at||l.reduce((a,b)=>Math.hypot(b[0],b[1]-24)<Math.hypot(a[0],a[1]-24)?b:a);
- lifeStand();return lifeSpots=l.filter(p=>Math.hypot(p[0]-JOB.stand[0],p[1]-JOB.stand[1])>5)}
+ lifeStand();siteSigns();return lifeSpots=l.filter(p=>Math.hypot(p[0]-JOB.stand[0],p[1]-JOB.stand[1])>5)}
 function lifeStand(){   // a green container, and the tools beside it
  const g=new T.Group(),green=movesMat(0x2c5a3d,{metalness:.25,roughness:.6}),dark=movesMat(0x1d2126,{roughness:.8}),lid=movesMat(0x24282d,{roughness:.6});
  movesBox(g,green,0,.62,0,1.25,.86,.8);for(const x of [-.42,-.14,.14,.42])movesBox(g,green,x,.62,.41,.06,.8,.05);movesBox(g,dark,0,1.06,0,1.32,.05,.88);movesBox(g,lid,0,1.13,-.1,1.28,.05,.66,-.16);for(const x of [-.5,.5])for(const z of [-.3,.3]){const w=movesCyl(g,dark,x,.1,z,.09,.09,.06,14);w.rotation.z=Math.PI/2}for(const s of [-1,1])movesCyl(g,dark,s*.68,.85,0,.02,.02,.5,8,Math.PI/2);
  const cart=lifeBarrow(),broom=broomModel();cart.position.set(1.35,0,-.35);broom.position.set(-.86,.02,.1);broom.rotation.z=-.16;g.add(cart,broom);g.userData={cart,broom};
  const [x,z]=JOB.stand;g.position.set(x,campus.north.ground(x,z)+.06,z);g.rotation.y=x>0?-.35:.35;scene.add(g);JOB.group=g}
+function siteFree(x,z){const ok=(a,b)=>[[0,0],[.55,0],[-.55,0],[0,.55],[0,-.55]].every(([u,v])=>!campus.blocked(a+u,b+v));if(ok(x,z))return[x,z];for(let r=.5;r<5;r+=.5)for(let a=0;a<6.28;a+=.52)if(ok(x+Math.cos(a)*r,z+Math.sin(a)*r))return[x+Math.cos(a)*r,z+Math.sin(a)*r];return[x,z]}
+const siteClean=i=>JOB.piles.filter(p=>p.site===i).every(p=>p.gone);
+function siteSigns(){   // a small board on two legs at every place of work
+ const post=movesMat(0x24282d,{metalness:.3,roughness:.6});for(const s of SITES){const [x,z]=siteFree(...s[1]),g=new T.Group(),mid=s[2].reduce((a,q)=>[a[0]+q[0]/8,a[1]+q[1]/8],[0,0]);for(const k of [-1,1])movesCyl(g,post,k*.5,.6,0,.022,.022,1.2,8);
+  const map=tex(640,320,(c,W,H)=>{c.fillStyle='#1f4a34';c.fillRect(0,0,W,H);c.strokeStyle='#ffffffd0';c.lineWidth=8;c.strokeRect(14,14,W-28,H-28);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='800 76px Golos,system-ui';c.fillText('ОТРАБОТКА',W/2,104);c.font='600 44px Golos,system-ui';const w=s[0].split(' '),L=[''];for(const q of w)if((L.at(-1)+' '+q).length>20&&L.at(-1))L.push(q);else L[L.length-1]+=(L.at(-1)?' ':'')+q;L.forEach((q,i)=>c.fillText(q,W/2,(L.length>1?186:212)+i*56))});
+  movesBox(g,post,0,1.12,-.012,1.16,.6,.02);for(const k of [1,-1])movesPart(g,new T.PlaneGeometry(1.12,.56),new T.MeshStandardMaterial({map,roughness:.7}),0,1.12,k>0?.004:-.028,0,k>0?0:Math.PI);
+  g.position.set(x,campus.north.ground(x,z)+.05,z);g.rotation.y=Math.atan2(mid[0]-x,mid[1]-z)+Math.PI*(Math.hypot(mid[0]-x,mid[1]-z)<.5?0:0);scene.add(g);s.sign=g;s.mid=mid}}
+function siteStart(i){lifeAudio();if(!JOB.on){JOB.on=true;JOB.load=0}const own=JOB.piles.map((p,n)=>[p,n]).filter(([p])=>p.site===i);let at=[player.x,player.z];const path=[];while(own.length){own.sort((a,b)=>Math.hypot(a[0].x-at[0],a[0].z-at[1])-Math.hypot(b[0].x-at[0],b[0].z-at[1]));const q=own.shift();path.push(q[1]);at=[q[0].x,q[0].z]}
+ for(const n of path){JOB.piles[n].gone=false;JOB.piles[n].k=1}SITE.now={i,path,n:0,t:0,go:true,stuck:0};lifeDraw();haptic('good');notify('Отработка началась. Две минуты, без перерыва')}
+function siteStop(done){const s=SITE.now;if(!s)return;SITE.now=null;if(done){for(const n of s.path)JOB.piles[n].gone=true;lifeDraw();haptic('good');LIFE.n+=8;if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'cleaned',v:s.path,s:JOB.slot});JOB.on=false;lifeTools(JOB.tools,'',mark,body,0,0,0);lifeAdd(10,120,'Отработка сдана')}else{for(const n of s.path){JOB.piles[n].gone=false;JOB.piles[n].k=1}lifeDraw();lifeEnd('Отработка прервана, придётся начать сначала')}}
+// where he goes now; called with the wish of the player, which does not count during this work
+function siteWalk(d){const s=SITE.now;if(!s)return;d.set(0,0,0);if(!s.go||HIT.down)return;const p=JOB.piles[s.path[s.n]],x=p.x-player.x,z=p.z-player.z,q=Math.hypot(x,z);if(q>1.05){d.set(x/q,0,z/q);if(s.turn){const c=Math.cos(s.turn),n=Math.sin(s.turn);d.set(d.x*c-d.z*n,0,d.x*n+d.z*c)}}}
+function siteStep(dt,now){const s=SITE.now;if(!s)return;if(HIT.down)return;s.t+=dt;const p=JOB.piles[s.path[s.n]],q=Math.hypot(p.x-player.x,p.z-player.z),part=SITE.need/8;
+ if(s.go){if(vel.length()<.3){if((s.stuck+=dt)>.8){s.stuck=0;s.tries=(s.tries||0)+1;s.turn=s.tries%2?1.1:-1.1;s.back=now+900}}if(s.back&&now>s.back){s.back=0;s.turn=0}if(q<1.2||s.tries>7){s.go=false;s.tries=0;s.turn=0;s.from=s.t;vel.set(0,0,0)}}
+ else{const end=(s.n+1)*part,k=Math.max(0,Math.min(1,(end-s.t)/Math.max(1,end-s.from))),a=Math.atan2(p.x-player.x,p.z-player.z)+.45*Math.sin(now*.0011);mark.rotation.y+=Math.atan2(Math.sin(a-mark.rotation.y),Math.cos(a-mark.rotation.y))*Math.min(1,dt*4);if((s.rub=(s.rub||0)-dt)<0){s.rub=.49;movesNoise(0,.3,.1,3200,.8,'bandpass',1700);if(Math.random()<.5)movesPuff(p.x,.2,p.z,'dust',2,.6,.04,1,.4);p.k=.2+.8*k;lifeDraw(s.path[s.n])}
+  if(s.t>=end){p.gone=true;p.k=1;lifeDraw(s.path[s.n]);s.n++;if(s.n>=8){siteStop(true);return}s.go=true;s.stuck=0}}}
 function lifeSlot(now=Date.now()){return Math.floor(now/6e5)}
-function lifeNew(slot){const rnd=lifeRand(slot*7919+13),l=[...lifePlaces()];JOB.slot=slot;JOB.piles=[];while(JOB.piles.length<LIFE_PILES&&l.length){const [x,z]=l.splice(Math.floor(rnd()*l.length),1)[0];if(JOB.piles.some(p=>Math.hypot(p.x-x,p.z-z)<9))continue;JOB.piles.push({x,z,k:1,a:rnd()*6,gone:false})}lifeDraw()}
-function lifeDraw(){
+function lifeNew(slot){const rnd=lifeRand(slot*7919+13),l=[...lifePlaces()];JOB.slot=slot;JOB.piles=[];while(JOB.piles.length<LIFE_SMALL&&l.length){const [x,z]=l.splice(Math.floor(rnd()*l.length),1)[0];if(JOB.piles.some(p=>Math.hypot(p.x-x,p.z-z)<9)||SITES.some(s=>s[2].some(q=>Math.hypot(q[0]-x,q[1]-z)<7)))continue;JOB.piles.push({x,z,k:1,gone:false})}while(JOB.piles.length<LIFE_SMALL)JOB.piles.push({x:0,z:-400,k:0,gone:true,off:1});
+ SITES.forEach((s,i)=>{for(const [x,z] of s.spots??=s[2].map(q=>siteFree(...q)))JOB.piles.push({x,z,k:1,gone:false,site:i})});lifeDraw()}
+function lifeDraw(only=-1){
  const n=JOB.piles.length*LIFE_BITS;if(!lifeMesh){const s=new T.Shape();s.moveTo(0,-.5);s.quadraticCurveTo(.42,-.1,0,.5);s.quadraticCurveTo(-.42,-.1,0,-.5);const g=new T.ShapeGeometry(s,5);g.rotateX(-Math.PI/2);lifeMesh=new T.InstancedMesh(g,new T.MeshStandardMaterial({roughness:.95,side:T.DoubleSide}),LIFE_PILES*LIFE_BITS);lifeMesh.frustumCulled=false;scene.add(lifeMesh);
   const hg=new T.SphereGeometry(1,14,8,0,Math.PI*2,0,Math.PI/2);JOB.heaps=new T.InstancedMesh(hg,new T.MeshStandardMaterial({roughness:1}),LIFE_PILES);JOB.heaps.frustumCulled=false;scene.add(JOB.heaps)}
  const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),sc=new T.Vector3(),col=new T.Color(),set={summer:['#8c7a3a','#6b5a2c','#a89a55','#e4e0d2','#7a4f2a'],autumn:['#8a5524','#6e3a1c','#a47c30','#5a2e1a','#93652a'],winter:['#ffffff','#e6edf3','#dfe7ee','#f4f7fa']}[phoneCfg.season]||['#b8742c'],snow=phoneCfg.season==='winter';JOB.look=phoneCfg.season;
- JOB.piles.forEach((p,i)=>{const y=campus.north.ground(p.x,p.z)+.085,rnd=lifeRand(i*31+7),k=p.gone?0:p.k;for(let b=0;b<LIFE_BITS;b++){const r=Math.sqrt(rnd())*.72*(.5+.5*k),a=rnd()*6.283,s=(.13+rnd()*.1)*Math.min(1,k*1.4)*(snow?1.2:1);v.set(p.x+Math.cos(a)*r,y+Math.max(0,(snow?.3:.19)*Math.sqrt(Math.max(0,1-(r/.5)**2)))*k+.012+rnd()*.035,p.z+Math.sin(a)*r);q.setFromEuler(e.set((rnd()-.5)*.9,rnd()*6.28,(rnd()-.5)*.9));m.compose(v,q,sc.set(s,s,s));lifeMesh.setMatrixAt(i*LIFE_BITS+b,m);lifeMesh.setColorAt(i*LIFE_BITS+b,col.set(set[b%set.length]))}
+ JOB.piles.forEach((p,i)=>{if(only>=0&&i!==only)return;const y=campus.north.ground(p.x,p.z)+.085,rnd=lifeRand(i*31+7),k=p.gone?0:p.k;for(let b=0;b<LIFE_BITS;b++){const r=Math.sqrt(rnd())*.72*(.5+.5*k),a=rnd()*6.283,s=(.13+rnd()*.1)*Math.min(1,k*1.4)*(snow?1.2:1);v.set(p.x+Math.cos(a)*r,y+Math.max(0,(snow?.3:.19)*Math.sqrt(Math.max(0,1-(r/.5)**2)))*k+.012+rnd()*.035,p.z+Math.sin(a)*r);q.setFromEuler(e.set((rnd()-.5)*.9,rnd()*6.28,(rnd()-.5)*.9));m.compose(v,q,sc.set(s,s,s));lifeMesh.setMatrixAt(i*LIFE_BITS+b,m);lifeMesh.setColorAt(i*LIFE_BITS+b,col.set(set[b%set.length]))}
   m.compose(v.set(p.x,y-.03,p.z),q.identity(),sc.set(.52*k+.001,(snow?.3:.17)*k+.001,.48*k+.001));JOB.heaps.setMatrixAt(i,m)});
  JOB.heaps.material.color.set(lifeLeaf());JOB.heaps.count=JOB.piles.length;JOB.heaps.instanceMatrix.needsUpdate=true;lifeMesh.count=n;lifeMesh.instanceMatrix.needsUpdate=true;if(lifeMesh.instanceColor)lifeMesh.instanceColor.needsUpdate=true}
 function lifeGone(i,slot){if(slot===JOB.slot&&JOB.piles[i]&&!JOB.piles[i].gone){JOB.piles[i].gone=true;lifeDraw()}}
-WORLD.jobs=()=>JOB.on?[...JOB.piles.filter(p=>!p.gone).map(p=>[p.x,p.z,0]),[JOB.stand[0],JOB.stand[1],1]]:JOB.stand?[[JOB.stand[0],JOB.stand[1],1]]:[];
+WORLD.jobs=()=>!JOB.stand?[]:[...(JOB.on?JOB.piles.filter(p=>!p.gone&&(p.site===undefined||SITE.now?.i===p.site)).map(p=>[p.x,p.z,0]):[]),...SITES.flatMap((s,i)=>s.mid&&!siteClean(i)?[[...s.mid,2,s[0]]]:[]),[...JOB.stand,1]];
 function lifeStart(){if(JOB.on)return;JOB.on=true;JOB.load=0;haptic('pick');lifeAudio();movesNoise(0,.1,.2,1800,2);notify(JOB.piles.every(p=>p.gone)?'Сейчас чисто. Скоро нападает снова':'Убирай кучи, они отмечены на карте. Полную тачку вези сюда')}
-function lifeEnd(text='Смена закончена'){if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeKeep();lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
+function lifeEnd(text='Смена закончена'){if(SITE.now){siteStop(false);return}if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeKeep();lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
 function lifeAudio(){try{sound??=new AudioContext();sound.resume()}catch{}}
-function lifeJob(){const s=JOB.spot;if(!s)return;if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
+function lifeJob(){const s=JOB.spot;if(s===null)return;if(typeof s==='string'&&s.startsWith('site')){siteStart(+s.slice(4));return}if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
 lifeEl.jobPill.onclick=()=>{lifeJob();PHONE||renderer.domElement.focus()};lifeEl.jobEnd.onclick=()=>{lifeEnd();PHONE||renderer.domElement.focus()};
 
 /* ---- blows ---- */
@@ -4257,16 +4285,17 @@ function lifeHurt(p,m){
 addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName)||!lifeRoam())return;if(e.code==='KeyJ'){e.preventDefault();streetHit()}else if(e.code==='KeyQ'&&JOB.spot!==null){e.preventDefault();lifeJob()}});
 
 /* ---- every frame ---- */
-const lifeHold=()=>!!HIT.down||JOB.sweep>0;   // the hero stays where he is
+const lifeHold=()=>!!HIT.down||JOB.sweep>0||!!SITE.now&&!SITE.now.go;   // the hero stays where he is
 const lifeSlow=()=>JOB.on;
-const lifeAct=()=>HIT.down?'down':performance.now()<HIT.until?HIT.act:JOB.sweep>0?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
+const lifeAct=()=>HIT.down?'down':performance.now()<HIT.until?HIT.act:JOB.sweep>0||SITE.now&&!SITE.now.go?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
 let lifeWait=0,lifePrize=null;
 function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
  const now=performance.now(),roam=lifeRoam();
  lifeDuel();
  // working time: only while he moves or sweeps, a pause longer than ten seconds does not count
- if(JOB.on&&roam&&!document.hidden){if(JOB.sweep>0||vel.lengthSq()>.2)JOB.busy=now;if(now-(JOB.busy||0)<1e4)LIFE.s+=dt}
+ if(JOB.on&&roam&&!document.hidden){if(JOB.sweep>0||SITE.now||vel.lengthSq()>.2)JOB.busy=now;if(now-(JOB.busy||0)<1e4)LIFE.s+=dt}
+ if(SITE.now){if(roam)siteStep(dt,now);else siteStop(false)}
  if(mech.driving&&JOB.on)lifeEnd('Инструмент вернулся на место');if(!started&&JOB.on)JOB.on=false;
  if(HIT.soon&&now>HIT.soon){HIT.soon=0;if(roam)lifeStrike()}
  if(HIT.push){const [x,z]=HIT.push;if(!blocked(player.x+x*dt,player.z))player.x+=x*dt;if(!blocked(player.x,player.z+z*dt))player.z+=z*dt;const k=Math.exp(-7*dt);HIT.push=Math.hypot(x,z)<.1?null:[x*k,z*k]}
@@ -4276,11 +4305,12 @@ function lifeStep(dt){   // before the pose of the own hero
  if(JOB.sweep>0){const p=JOB.piles[JOB.at];JOB.sweep-=dt;if(!p||p.gone)JOB.sweep=0;else{mark.rotation.y+=Math.atan2(Math.sin(Math.atan2(p.x-player.x,p.z-player.z)-mark.rotation.y),Math.cos(Math.atan2(p.x-player.x,p.z-player.z)-mark.rotation.y))*Math.min(1,dt*8);const k=Math.max(0,JOB.sweep/2.3);if((JOB.rub=(JOB.rub||0)-dt)<0){JOB.rub=.49;movesNoise(0,.3,.13,3200,.8,'bandpass',1700);movesPuff(p.x,.2,p.z,'dust',3,.7,.04,1,.4);p.k=.25+.75*k;lifeDraw()}
    if(JOB.sweep<=0){JOB.sweep=0;p.gone=true;p.k=1;JOB.load++;LIFE.n++;lifeDraw();haptic('good');if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'clean',i:JOB.at,s:JOB.slot});lifeAdd(2,15,JOB.load>=5?'Тачка полная, вези к контейнеру':'Чисто')}}}
  if(!started)return;
- if((lifeWait-=dt)<0){lifeWait=.2;const s=lifeSlot();if(s!==JOB.slot&&JOB.sweep<=0)lifeNew(s);if(JOB.look!==phoneCfg.season)lifeDraw();
-  let spot=null,text='';if(roam&&!lifeHold()&&!NET.ask){const q=Math.hypot(player.x-JOB.stand[0],player.z-JOB.stand[1]);if(q<2.9){spot=!JOB.on?'take':JOB.load?'dump':'end';text={take:'Взять метлу и тачку',dump:'Высыпать в контейнер',end:'Вернуть метлу и тачку'}[spot]}
-   else if(JOB.on){let b=2.1;JOB.piles.forEach((p,i)=>{const d=Math.hypot(p.x-player.x,p.z-player.z);if(!p.gone&&d<b){b=d;spot=i}});if(spot!==null)text=JOB.load>=5?'Тачка полная':phoneCfg.season==='winter'?'Убрать снег':'Подмести'}}
+ if((lifeWait-=dt)<0){lifeWait=.2;const s=lifeSlot();if(s!==JOB.slot&&JOB.sweep<=0&&!SITE.now)lifeNew(s);if(JOB.look!==phoneCfg.season)lifeDraw();
+  let spot=null,text='';if(roam&&!SITE.now&&!lifeHold()&&!NET.ask){const q=Math.hypot(player.x-JOB.stand[0],player.z-JOB.stand[1]);if(q<2.9){spot=!JOB.on?'take':JOB.load?'dump':'end';text={take:'Взять метлу и тачку',dump:'Высыпать в контейнер',end:'Вернуть метлу и тачку'}[spot]}
+   else if(JOB.on){let b=2.1;JOB.piles.forEach((p,i)=>{const d=Math.hypot(p.x-player.x,p.z-player.z);if(!p.gone&&p.site===undefined&&d<b){b=d;spot=i}});if(spot!==null)text=JOB.load>=5?'Тачка полная':phoneCfg.season==='winter'?'Убрать снег':'Подмести'}
+   if(spot===null){let b=5;SITES.forEach((s,i)=>{const d=Math.min(...(s.spots||[]).map(q=>Math.hypot(q[0]-player.x,q[1]-player.z)));if(d<b&&!siteClean(i)){b=d;spot='site'+i;text='Отработать 2 минуты'}})}}
   JOB.spot=spot;const on=spot!==null;if(lifeEl.jobPill.hidden===on)lifeEl.jobPill.hidden=!on;if(on){const l=text+(PHONE?'':' · Q');if(lifeEl.jobPill.textContent!==l)lifeEl.jobPill.textContent=l}
-  const work=JOB.on&&roam;if(lifeEl.jobEnd.hidden===work)lifeEl.jobEnd.hidden=!work;if(work){const l='В тачке '+JOB.load+' из 5 · Закончить';if(lifeEl.jobEnd.textContent!==l)lifeEl.jobEnd.textContent=l}
+  const work=JOB.on&&roam;if(lifeEl.jobEnd.hidden===work)lifeEl.jobEnd.hidden=!work;if(work){const S=SITE.now,left=S?Math.max(0,Math.ceil(SITE.need-S.t)):0;lifeEl.jobEnd.style.setProperty('--part',S?S.t/SITE.need*100+'%':'0%');const l=S?SITES[S.i][0]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · Прервать':'В тачке '+JOB.load+' из 5 · Закончить';if(lifeEl.jobEnd.textContent!==l)lifeEl.jobEnd.textContent=l}
   const chip=roam&&(JOB.on||now<lifeShown);if(lifeEl.lifeChip.hidden===chip)lifeEl.lifeChip.hidden=!chip;
   if(JOB.group){JOB.group.userData.cart.visible=JOB.group.userData.broom.visible=!JOB.on;JOB.group.visible=!duel}}
 }
@@ -4296,8 +4326,9 @@ LIFE_TAGS={sky:['Небесный',200,'#8fd0ff'],mint:['Мятный',200,'#9be
 try{const o=JSON.parse(localStorage.getItem('bratva-life')||'null');if(o)lifeTake(o)}catch{}lifeChipSet();
 const lifeHead=on=>`<header><nav><button data-l="me" class="${on?'':'on'}">Мой счёт</button><button data-l="top" class="${on?'on':''}">Лучшие игроки</button></nav><button data-x class="main">Закрыть</button></header>`;
 function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box">${lifeHead(false)}<div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p><p><span>Отработано</span><b>${topTime(LIFE.s)}</b><small>С метлой и тачкой</small></p><p><span>Победы</span><b>${LIFE.f+LIFE.w}</b><small>Бои: ${LIFE.f}, гонки: ${LIFE.w}</small></p></div>
- <dl><div><dt>Подмести кучу</dt><dd>рейтинг +2, 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>рейтинг +5, 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>рейтинг +3, 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>рейтинг +1, 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>рейтинг +3, 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>рейтинг −5</dd></div></dl>
- <p>Метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
+ <dl><div><dt>Отработка, 2 минуты</dt><dd>рейтинг +10, 120 ₽</dd></div><div><dt>Подмести кучу</dt><dd>рейтинг +2, 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>рейтинг +5, 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>рейтинг +3, 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>рейтинг +1, 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>рейтинг +3, 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>рейтинг −5</dd></div></dl>
+ <h3>Места отработки</h3><div class="sites"></div><p>Маленькие кучи можно убирать самому, метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
+ w.querySelector('.sites').replaceChildren(...SITES.map((s,i)=>{const b=document.createElement('button'),t=document.createElement('b'),e=document.createElement('small'),q=s.mid||s[1];t.textContent=s[0];e.textContent=siteClean(i)?'Чисто':started?Math.round(Math.hypot(q[0]-player.x,q[1]-player.z))+' м':'';b.append(t,e);b.onclick=()=>{WORLD.setTarget(q[0],q[1],s[0]);w.hidden=true;notify('Метка поставлена: '+s[0])};return b}));
  const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
  add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c);w.hidden=false}
 /* the best players in four lists; kept in the database, without it the lists hold those who are in the room */
@@ -4945,7 +4976,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=44;
+const UI_VERSION=45;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -5105,7 +5136,7 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  const held=(a,b)=>keys.has(a)||keys.has(b);
  if(held('KeyW','ArrowUp'))delta.add(front);if(held('KeyS','ArrowDown'))delta.sub(front);if(held('KeyD','ArrowRight'))delta.add(right);if(held('KeyA','ArrowLeft'))delta.sub(right);
  if(phoneStick.on&&!mech.driving)delta.addScaledVector(front,-phoneStick.y).addScaledVector(right,phoneStick.x);
- if(lifeHold())delta.set(0,0,0);let pressed=delta.lengthSq()>0;
+ if(lifeHold())delta.set(0,0,0);siteWalk(delta);let pressed=delta.lengthSq()>0;
  if(mech.driving){mech.update(dt);moving=sprint=false;}
  else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;}
  const nearest=metas.reduce((a,b)=>Math.hypot(player.x-b.x,player.z-b.z)<Math.hypot(player.x-a.x,player.z-a.z)?b:a);
