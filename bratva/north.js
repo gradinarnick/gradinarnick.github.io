@@ -38,7 +38,7 @@ const along=([[a,b],[c,d]],x,z)=>{const u=c-a,v=d-b,L=Math.hypot(u,v),t=((x-a)*u
 const ARCH=t=>.1+.62*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));   // the long footbridge
 const FLOOR=.78,hump=t=>.12+(FLOOR-.12)*t+.95*Math.sin(Math.PI*Math.max(0,Math.min(1,t)));
 function ground(x,z){   // height of the floor under the feet
- if(x>2400)return MFK.ground(x,z);if(z>74&&z<130&&x>-40&&x<12)return MFK.ground(x,z);if(x>1500)return BATH.ground(x,z);if(z<-680||x<-1700){const h=away(x,z);if(h>0)return h;if(z<-1400||x<-1800)return 0}
+ if(x>2400)return MFK.ground(x,z);if(z>74&&z<138&&x>-40&&x<12)return MFK.ground(x,z);if(x>1500)return BATH.ground(x,z);if(z<-680||x<-1700){const h=away(x,z);if(h>0)return h;if(z<-1400||x<-1800)return 0}
  {const h=railway.lift(x,z);if(h>0)return h;}if(x<-900)return railway.floor(x,z);if(z>-250)return 0;const [t,s]=along(span,x,z);if(Math.abs(s)<1.1&&t>-.04&&t<1.02)return t<0?.12*(1+t/.04):hump(t);
  {const [t,s]=along(arch,x,z);if(Math.abs(s)<1.05&&t>-.03&&t<1.03)return t<0?.1*(1+t/.03):t>1?.1*(1-(t-1)/.03):ARCH(t);}
  const r=Math.hypot(x-isle[0],z-isle[1]);if(r<isle[2]+.2)return FLOOR;
@@ -189,9 +189,9 @@ const nearSolid=(x,z,m)=>inside(x,z,m,1),garden=[],lotCars=[];                  
  for(let q=0;q<180;q+=12)for(let s=10;s<104;s+=12)garden.push([...at(q,s),9]);
 }
 /* ---------- МФК: the solid outline from the map; the facade is built in campus.js ---------- */
-const mfk={x:-15.45,z:100.9,ry:Math.atan2(5.8,-21.2),w:27.4,d:43.8,h:9.8};for(const [u0,q0,u1,q1,h,top] of MFK.solids){const [x,z]=MFK.at((u0+u1)/2,(q0+q1)/2,top);solid(x,z,Math.max(.2,u1-u0),Math.max(.2,q1-q0),MFK.RY,h)}for(const [u,q,w,d,h,top] of MFK.things){const [x,z]=MFK.at(u,q,top);solid(x,z,w,d,MFK.RY,h)}
+const mfk={x:-15.45-MFK.s*3.4,z:100.9-MFK.c*3.4,ry:MFK.RY,w:27.4,d:MFK.D,h:9.8};for(const [u0,q0,u1,q1,h,top] of MFK.solids){const [x,z]=MFK.at((u0+u1)/2,(q0+q1)/2,top);solid(x,z,Math.max(.2,u1-u0),Math.max(.2,q1-q0),MFK.RY,h)}for(const [u,q,w,d,h,top] of MFK.things){const [x,z]=MFK.at(u,q,top);solid(x,z,w,d,MFK.RY,h)}
 // its fence: 5 m round the walls, a wicket before the door; [u0,v0,u1,v1] in the frame of the facade (v>0 towards the street)
-mfk.fence=[[-18.7,5,-1.6,5],[1.6,5,18.7,5],[-18.7,5,-18.7,-48],[18.7,5,18.7,-48],[-18.7,-48,18.7,-48]];{const c=Math.cos(mfk.ry),s=Math.sin(mfk.ry),d=mfk.d/2;for(const [a,b,e,f] of mfk.fence){const u=(a+e)/2,v=(b+f)/2+d;solid(mfk.x+u*c+v*s,mfk.z-u*s+v*c,Math.max(.16,Math.abs(e-a)),Math.max(.16,Math.abs(f-b)),mfk.ry,1.7);}}garden.push([-15,101,30],[-6,70,17],[-18,68,14]);
+mfk.fence=[[-18.7,5,-1.6,5],[1.6,5,18.7,5],[-18.7,5,-18.7,-55],[18.7,5,18.7,-55],[-18.7,-55,18.7,-55]];{const c=Math.cos(mfk.ry),s=Math.sin(mfk.ry),d=mfk.d/2;for(const [a,b,e,f] of mfk.fence){const u=(a+e)/2,v=(b+f)/2+d;solid(mfk.x+u*c+v*s,mfk.z-u*s+v*c,Math.max(.16,Math.abs(e-a)),Math.max(.16,Math.abs(f-b)),mfk.ry,1.7);}}garden.push([-15,101,30],[-6,70,17],[-18,68,14]);
 
 /* ---------- pond: water, banks, reeds ---------- */
 const uni={uTime:{value:0},uRefl:{value:null},uMat:{value:new T.Matrix4()},uHas:{value:0},uIce:WORLD.ice,uDay:WORLD.day};
@@ -317,7 +317,8 @@ const tint=(h,k=1)=>{const c=C('#'+(h||'8a8a86'));return k===1?c:c.multiplyScala
 function windowAt(f,u,y,v,a,w=1.2,h=1.35){const o=a%2?[Math.sign(u),0]:[0,Math.sign(v)];   // a: 0,2 on the long sides, 1,3 on the ends
  f(unit,plain,u,y,v,...(a%2?[.1,h+.2,w+.2]:[w+.2,h+.2,.1]),W);f(unit,glass,u+o[0]*.035,y,v+o[1]*.035,...(a%2?[.08,h,w]:[w,h,.08]));if(!FAST)f(unit,plain,u+o[0]*.05,y,v+o[1]*.05,...(a%2?[.08,h,.06]:[.06,h,.08]),W);}
 function townHouse(e,n,w,d,deg,hex){
- const [x,z]=conv(e,n),r0=REALRY+deg*Math.PI/180,to=nearRoad(x,z),dir=to?[to[1]-x,to[2]-z]:[0,1];let best=-1e9,q=0;
+ let [x,z]=conv(e,n);{const [u,q]=MFK.to(x,z);if(Math.abs(u)<21&&q>40&&q<62&&Math.max(w,d)<12){z+=8.5;x-=5}}   // room behind the sports hall
+ const r0=REALRY+deg*Math.PI/180,to=nearRoad(x,z),dir=to?[to[1]-x,to[2]-z]:[0,1];let best=-1e9,q=0;
  for(let k=0;k<4;k++){const a=r0+k*Math.PI/2,v=Math.sin(a)*dir[0]+Math.cos(a)*dir[1];if(v>best){best=v;q=k;}}
  const ry=r0+q*Math.PI/2,A=q%2?d:w,B=q%2?w:d,f=frame(x,z,ry),lum=hex?parseInt(hex.slice(0,2),16)*.3+parseInt(hex.slice(2,4),16)*.59+parseInt(hex.slice(4),16)*.11:120,rc=tint(hex);
  solid(x,z,A+.1,B+.1,ry,6);

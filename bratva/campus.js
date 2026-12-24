@@ -297,9 +297,12 @@ function fenceRun(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(
  for(const y of [.32,1.3])box(postRed,mx,y,mz,L,.07,.07,ry);box(edge,mx,.08,mz,L,.16,.34,ry);
  const step=PHONE?.36:.24;for(let q=step;q<L;q+=step){const u=q%l/l,h=1.62-.32*Math.sin(u*Math.PI);box(postRed,x0+ux*q,h/2+.12,z0+uz*q,.045,h,.045);}
  solid(Math.min(x0,x1)-.12,Math.max(x0,x1)+.12,Math.min(z0,z1)-.12,Math.max(z0,z1)+.12);}
-for(const r of [[-54,FZ,-3.4,FZ],[3.4,FZ,37.4,FZ],[37.4,FZ,37.4,-11.2],[-54,FZ,-54,-11.2],[-54,-16.8,-54,-78.4],[-54,-78.4,-26.6,-78.4]])fenceRun(...r);
+for(const r of [[-54,FZ,-3.4,FZ],[3.4,FZ,38.2,FZ],[45.8,FZ,51,FZ],[51,FZ,51,-21],[-54,FZ,-54,-11.2],[-54,-16.8,-54,-78.4],[-54,-78.4,-26.6,-78.4]])fenceRun(...r);
 for(const k of [-1,1]){box(postRed,k*3.4,1.35,FZ,.55,2.7,.55);box(white,k*3.4,2.75,FZ,.72,.14,.72);put(blob,glow,k*3.4,3.05,FZ,.48,.48,.48);solid(k*3.4-.3,k*3.4+.3,FZ-.3,FZ+.3);
  for(let z=29.6;z<31.4;z+=.24)box(postRed,k*4.1,.8,z,.05,1.5,.05);} // open gate leaves
+// the main gate stands on the street itself: two big posts, the leaves are open
+for(const [x,s] of [[38.2,1],[45.8,-1]]){box(edge,x,.14,FZ,.95,.28,.95);box(postRed,x,1.7,FZ,.7,3.4,.7);for(const y of [.6,1.75,2.9])box(white,x,y,FZ,.76,.1,.76);box(white,x,3.47,FZ,.95,.16,.95);put(blob,glow,x,3.83,FZ,.56,.56,.56);solid(x-.42,x+.42,FZ-.42,FZ+.42);
+ const X=x+s*.42,z0=FZ-.4,W=3.3;for(const y of [.28,1.15])box(postRed,X,y,z0-W/2,.07,.08,W);for(const z of [z0-.05,z0-W+.05])box(postRed,X,1.2,z,.1,2.3,.1);for(let q=.2;q<W;q+=PHONE?.3:.2){const h=1.75+.55*Math.sin(q/W*Math.PI);box(postRed,X,h/2+.15,z0-q,.045,h,.045);put(cone4,ball,X,h+.2,z0-q,.07,.15,.07)}for(let i=0;i<8;i++){const a=(i+.5)/8;box(postRed,X,1.95+.55*Math.sin(a*Math.PI),z0-W*a,.06,.07,W/8+.06)}solid(X-.08,X+.08,z0-W,z0)}
 function lamp(x,z){put(cyl,postRed,x,1.55,z,.11,3.1,.11);box(lampDark,x,3.13,z,.34,.07,.34);box(glow,x,3.34,z,.26,.36,.26);put(cone4,lampDark,x,3.65,z,.55,.26,.55,Math.PI/4);for(const a of [-1,1])for(const b of [-1,1])box(lampDark,x+a*.14,3.34,z+b*.14,.025,.38,.025);}
 for(const [x,z] of [[-4.6,13],[4.6,13],[-4.6,23.5],[4.6,23.5],[-14,12.7],[14,12.7],[-24,25],[24,25]])lamp(x,z);
 for(const [x,z] of [[-7,-18.2],[-30,-22],[8.2,-50],[25,-22]]){put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.5,.5,.5);}
@@ -370,7 +373,7 @@ roads.push(...north.roads);
   f.put(prism,hallBrick,k*12.5,h,-.1,.6,.95,2.2,Math.PI/2);for(const q of [-1,1])f.box(whiteRoof,k*12.5+q*.55,h+.5,-.1,1.45,.09,.75,-q*.712);
   for(const u of [4.65,8.4])f.archWin(k*u,4.8,.8,2.5);f.archWin(k*2.35,4.8,.8,2.9,.25);
   for(const u of [10.7,12.6]){f.box(hallBrick,k*u,2.8,.3,.5,5.6,.6);f.box(whiteRoof,k*u,6,.24,.56,1.1,.12);}
-  for(let i=0;i<9;i++){const g=face(...((a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)])(k*w/2,d/2-3-i*4.7),ry+k*Math.PI/2);g.archWin(0,3.4,1.1,3.4);g.box(hallBrick,2.35,2.8,.25,.5,5.6,.5);g.box(whiteRoof,2.35,5.8,.22,.56,.9,.12);}}
+  for(let i=0;i<10;i++){const g=face(...((a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)])(k*w/2,d/2-3-i*4.7),ry+k*Math.PI/2);g.archWin(0,3.4,1.1,3.4);g.box(hallBrick,2.35,2.8,.25,.5,5.6,.5);g.box(whiteRoof,2.35,5.8,.22,.56,.9,.12);}}
  f.archWin(0,4.85,2.05,3.45,.25);f.box(mat('#a98b45'),0,4.2,.3,.7,.35,.05);
  f.box(tin,0,3.25,1.1,6.4,.1,2.3);for(const u of [-2.6,2.6])f.box(tin,u,1.6,2,.1,3.2,.1);f.box(tin,0,3.4,.6,6.2,.3,.9);
  f.box(concrete,0,.08,1.3,6.6,.16,2.7);for(const u of [-2,2])f.box(whiteRoof,u,1.4,.3,1.15,2.5,.1);
