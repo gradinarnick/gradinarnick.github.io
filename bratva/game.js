@@ -911,7 +911,7 @@ const outfits=new Map();
 // In the campus every hero keeps a ready body, so changing him takes no time. The duel gets fresh ones: its supers bend them.
 const kits=[];
 function kitOf(id){if(kits[id])return kits[id];const g=new T.Group();bindMark(g,[],id);const k=actors.get(g);k.kit=true;actors.delete(g);g.remove(k.model,k.shade);return kits[id]=k}
-function wear(group,parts,id,fresh){if(group.userData.bath)id=bathBody(id,group);
+function wear(group,parts,id,fresh){if(group.userData.kit)id=group.userData.kit;else if(group.userData.bath)id=bathBody(id,group);
  parts.forEach((_,i)=>group.children[i].visible=false);
  const old=actors.get(group);if(old){group.remove(old.model,old.shade);if(!old.kit){old.model.geometry.dispose();old.model.skeleton.dispose()}}
  if(fresh||group!==body)bindMark(group,[],id);else{const k=kitOf(id);group.add(k.model,k.shade);k.model.visible=true;actors.set(group,k)}
@@ -5622,7 +5622,7 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>!worn.includes(p)),kinds=rcKinds().filter(k=>k!=='bus'&&k!=='van');let grid=0;
  for(let n=0;n<(o.bots||0);n++){while(seats.includes(grid))grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*5+(RC_START*7+t.n)%7+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:RC_SKILL[o.level??1][n],far:!!o.peer&&!o.host,i:RC.i,fin:null});grid++}
  for(const b of RC.rivals)if(b.bot)rcBotDraw(b,.001);
- {const c=new T.ConeGeometry(.13,1.1,10,1,true);c.rotateX(-Math.PI/2);c.translate(0,0,-.55);RC.flames=[-.45,.45].map(q=>{const f=new T.Mesh(c,rcMats().flame);f.position.set(q,.33,-car.spec.half+.05);f.visible=false;f.userData.noCast=true;car.root.add(f);return f});
+ {const c=new T.ConeGeometry(.13,1.1,10,1,true);c.rotateX(-Math.PI/2);c.translate(0,0,-.55);RC.flames=[-.45,.45].map(q=>{const f=new T.Mesh(c,rcMats().flame);f.position.set(q,.33,-car.spec.half+.05);f.visible=false;f.userData.noCast=true;car.root.add(f);return f});RC.flameG=c;
   RC.bumper=new T.Mesh(new T.BoxGeometry(1.5,.2,.07),new T.MeshStandardMaterial({color:o.paint,roughness:.5}));RC.bumper.visible=false;RC.bumper.userData.noCast=true;car.root.add(RC.bumper);RC.tail=RC.bumper.clone();car.root.add(RC.tail);
   RC.puffs=Array.from({length:PHONE?5:9},()=>{const s=new T.Sprite(new T.SpriteMaterial({map:rcPuff(),color:'#6d6f72',transparent:true,opacity:0,depthWrite:false}));s.visible=false;s.life=0;scene.add(s);return s})}
  const p=rcPath(t);RC.view=p;for(const e of rcEl.map.querySelectorAll('path'))e.setAttribute('d',p.d);rcEl.dots.innerHTML=RC.rivals.map(r=>`<circle r="4.6" fill="${r.color}" stroke="#fff" stroke-width="1.4"/>`).join('')+'<circle r="6" fill="#fff" stroke="#b5342c" stroke-width="3"/>';
@@ -5632,7 +5632,7 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
 let rcPuffMap=null;const rcPuff=()=>rcPuffMap??=tex(64,64,(g)=>{const a=g.createRadialGradient(32,32,2,32,32,31);a.addColorStop(0,'#ffffffcc');a.addColorStop(.5,'#ffffff55');a.addColorStop(1,'#ffffff00');g.clearRect(0,0,64,64);g.fillStyle=a;g.fillRect(0,0,64,64)});
 const rcAll=(m,r=RC)=>{for(const b of r?.rivals||[])if(!b.bot&&!b.away)NET.bus?.send(b.id,m)},rcMan=id=>RC?.rivals.find(b=>b.id===id&&!b.bot);
 function rcFinish(quiet){   // leave the race: everything as it was before
- const r=RC;if(!r)return;RC=null;mechRace=null;scene.remove(r.built.g);if(r.dr)mech.setDrift(false);r.built.g.traverse(o=>o.geometry?.dispose());for(const p of r.puffs||[]){scene.remove(p);p.material.dispose()}
+ const r=RC;if(!r)return;RC=null;mechRace=null;for(const b of r.rivals)for(const f of b.fx||[])f.removeFromParent();scene.remove(r.built.g);if(r.dr)mech.setDrift(false);r.built.g.traverse(o=>o.geometry?.dispose());for(const p of r.puffs||[]){scene.remove(p);p.material.dispose()}
  for(const b of r.rivals)if(b.bot)mech.dropOf(b.id);if(!r.dead)mech.raceOut(...r.back);r.restore();campus.north.railway.race=false;
  rcAll({k:'racebye'},r);
  if(r.car&&NET.on){const name=r.car.name;for(const ms of [900,2500])setTimeout(()=>{for(const id of NET.players.keys())NET.bus?.send(id,{k:'rmcar',v:name})},ms)}   // late pictures of it may have come after the first word
@@ -5738,8 +5738,18 @@ function rcStep(dt){
  const e=r.parts.engine;if(e>.45&&(r.smoke-=dt)<=0&&r.phase!=='wait'){r.smoke=e>.72?.09:.2;const s=r.puffs[r.puffN=((r.puffN||0)+1)%r.puffs.length];s.visible=true;s.life=1;s.material.color.set(e>.72?'#9b9ea2':'#d3d5d7');s.position.set(c.x+Math.sin(c.h)*1.5,1,c.z+Math.cos(c.h)*1.5)}
  for(const s of r.puffs)if(s.visible){s.life-=dt*.95;if(s.life<=0){s.visible=false;continue}s.position.y+=dt*1.5;s.position.x+=c.vx*.62*dt;s.position.z+=c.vz*.62*dt;s.scale.setScalar(.9+(1-s.life)*2.4);s.material.opacity=.85*Math.sqrt(s.life)}
  if(r.msgT>0&&(r.msgT-=dt)<=0)rcEl.msg.hidden=true;
+ rcLooks(dt);
  if(r.o.peer)rcNetStep();
  if((r.hudT-=dt)<=0){r.hudT=.066;rcHud()}
+}
+// what the others see of a car: the turbo flame, the smoke of a hurt engine, a hanging bumper
+function rcLooks(dt){
+ const r=RC;if(r.o.peer&&(r.lookT=(r.lookT||0)-dt)<=0){const v=[r.on?1:0,+r.parts.engine.toFixed(1),+r.parts.bumper.toFixed(1)],s=v.join();if(s!==r.lookS||(r.lookN=(r.lookN||0)+1)>14){r.lookS=s;r.lookN=0;rcAll({k:'racelook',v})}r.lookT=.18}
+ for(const b of r.rivals){const o=b.car;if(!o||b.bot||!b.look)continue;const [on,e,d]=b.look;
+  if(b.fxOf!==o){b.fxOf=o;for(const f of b.fx||[])f.removeFromParent();b.fx=[-.45,.45].map(q=>{const f=new T.Mesh(r.flameG,rcMats().flame);f.position.set(q,.33,-o.spec.half+.05);f.userData.noCast=true;o.root.add(f);return f});const p=r.bumper.clone();p.material=new T.MeshStandardMaterial({color:b.color||'#8a8f96',roughness:.5});o.root.add(p);b.fx.push(p)}
+  for(let i=0;i<2;i++){const f=b.fx[i];f.visible=on>.5;if(f.visible)f.scale.set(1,1,.8+Math.random()*.7)}
+  const p=b.fx[2];p.visible=d>.72;if(p.visible){p.position.set(.12,.27+Math.sin(r.clock*19)*.02,o.spec.half+.03);p.rotation.set(.35,0,.2+Math.sin(r.clock*13)*.04)}
+  if(e>.45&&(b.smoke=(b.smoke||0)-dt)<=0){b.smoke=e>.72?.09:.2;const s=r.puffs[r.puffN=((r.puffN||0)+1)%r.puffs.length];s.visible=true;s.life=1;s.material.color.set(e>.72?'#9b9ea2':'#d3d5d7');s.position.set(o.x+Math.sin(o.h)*1.5,1,o.z+Math.cos(o.h)*1.5)}}
 }
 function rcOrder(){const r=RC,l=[{me:1,name:rcHero(),color:r.o.paint,s:r.s,fin:r.fin??null,p:r.dr?.pts},...r.rivals];if(r.dr)return l.sort((a,b)=>(a.out?1:0)-(b.out?1:0)||(b.p||0)-(a.p||0));return l.sort((a,b)=>a.fin!=null&&b.fin!=null?a.fin-b.fin:a.fin!=null?-1:b.fin!=null?1:(a.out?1:0)-(b.out?1:0)||b.s-a.s)}
 function rcHud(){
@@ -5827,6 +5837,7 @@ function raceMessage(id,p,m){
  else if(m.k==='racerdy'&&mine&&RC.o.host){man.ready=true;RC.firstReady??=performance.now();if(RC.t0!=null)NET.bus.send(id,{k:'racelight',at:Math.round(RC.t0*1000)});else rcLights()}
  else if(m.k==='racelight'&&host&&Number.isFinite(m.at))RC.t0=(m.at-(RC.off||0))/1000;
  else if(m.k==='racefin'&&mine&&Number.isFinite(m.v)){man.fin=Math.max(5,m.v);man.s=RC.t.end;if(RC.phase==='go'){rcSay(man.name+' финишировал. У тебя 60 секунд',2.6);RC.left??=performance.now()+60000}if(!rcEl.end.hidden)rcResult()}
+ else if(m.k==='racelook'&&mine&&Array.isArray(m.v))man.look=m.v.slice(0,3).map(v=>rcClamp(+v||0,0,1));
  else if(m.k==='racept'&&mine&&Number.isFinite(m.v))man.p=rcClamp(m.v,0,1e7);
  else if(m.k==='racebots'&&host&&Array.isArray(m.v)){const l=RC.rivals.filter(b=>b.bot);m.v.slice(0,3).forEach((v,i)=>{const b=l[i];if(!b||!Array.isArray(v)||!v.every(Number.isFinite))return;b.to=[rcClamp(v[0],0,RC.t.L),rcClamp(v[1],-6,6),rcClamp(v[2],0,60)];if(v[3]&&b.fin==null)b.fin=v[3];if(v[4]!=null)b.p=rcClamp(v[4],0,1e7)})}
  else if(m.k==='racebye'){if(rcAsk?.id===id){rcAsk=null;rcEl.ask.hidden=true}if(rcAsked?.ids.includes(id)){rcAsked.yes.delete(id);rcAnswer(id)}if(mine)rcOut(man,' вышел из гонки')}
@@ -6285,7 +6296,19 @@ function spMan(team,hero,me,extra={}){
  const m={team,hero,me:!!me,u:0,q:0,y:0,vy:0,vu:0,vq:0,face:0,act:'',at:0,dur:1,cool:0,wait:spR(.3),stride:spR(6),gait:0,run:0,shape:movesPose({}),k:0,legs:0,want:[0,0,0],...extra};
  if(me){m.name=NET.name||'Ты';m.ring=spRing(SP_COL[team]);{const o=spRing(SP_COL[team]);o.rotation.x=0;o.position.set(0,0,0);o.scale.setScalar(1.45);m.ring.add(o)}spG.add(m.ring)}else{m.name=extra.label||names[hero]||'Братва';m.root=new T.Group();m.root.rotation.order='YXZ';m.rig=new T.Group();m.root.add(m.rig);bindMark(m.rig,[],hero);m.root.add(spRing(SP_COL[team]));m.tag=spName(m.name,SP_COL[team]);m.root.add(m.tag);spG.add(m.root)}
  SPORT.men.push(m);return m}
-function spClear(){for(const m of SPORT.men){m.ring?.removeFromParent();if(m.rig){const a=actors.get(m.rig);if(a){a.model.geometry.dispose();a.model.skeleton.dispose();if(a.shade.geometry!==a.model.geometry)a.shade.geometry.dispose()}m.tag.material.map.dispose();m.tag.material.dispose();m.root.removeFromParent()}}SPORT.men=[];if(spThings){for(const b of Object.values(spThings.balls))b.m.visible=b.s.visible=false;spThings.table.visible=spThings.spot.visible=spThings.aim.visible=false;for(const b of spThings.bats){b.visible=false;b.removeFromParent()}}}
+// ---- the teams wear their colours: white or red shirts, dark shorts; a goalkeeper stands out ----
+const SP_KIT=[[['tee','#f1f2f4','#23406b',0],['shorts','#23406b','#f1f2f4',0],['sneakers','#f1f2f4','#23406b',0]],[['tee','#c4281e','#f1f2f4',0],['shorts','#23262b','#c4281e',0],['sneakers','#f1f2f4','#c4281e',0]],[['tee','#2f6b45','#f1f2f4',0],['shorts','#1d2a22','#f1f2f4',0],['sneakers','#f1f2f4','#23406b',0]],[['tee','#e3c13a','#23262b',0],['shorts','#23262b','#e3c13a',0],['sneakers','#f1f2f4','#23262b',0]]],spOwn={};
+async function spWear(m){
+ if(!renderer.isWebGLRenderer||typeof MARK3D==='undefined'||SPORT.game==='table'||SPORT.game==='three')return;const n=m.team+(m.keeper?2:0),kit=SP_KIT[n],h=m.me?selected:m.hero;if(h===DOG_ID)return;let k=700+n*20+h;
+ if(!WARD.ready)await WARD.load();
+ if(h<=6)heroAssets[k]??=bathData(h,kit);
+ else{const src=h===ME_ID?ME.cfg:NET.players.get(m.id)?.mc;if(!src)return;const cfg=h===ME_ID?src:meClean(src);if(!cfg)return;k=700+n*20+h;if(!heroAssets[k]||spOwn[k]!==src){const [t,s,f]=kit;if(!await meMake(k,{...cfg,wear:crWear({top:t,bot:['sportshorts',s[1],s[2],0],shoe:f},cfg)}))return;spOwn[k]=src}}
+ if(!heroAssets[k]||!SPORT.on||!SPORT.men.includes(m))return;
+ if(m.me){body.userData.kit=k;wear(body,skins,selected)}else if(actors.get(m.rig))wear(m.rig,[],k,true);
+}
+function spWearAll(){SPORT.men.forEach((m,i)=>setTimeout(()=>spWear(m).catch(e=>console.warn('kit',e)),60+i*140))}
+const spBare=()=>{if(!body.userData.kit)return;body.userData.kit=0;if(!duel&&!choosing)wear(body,skins,selected)};
+function spClear(){spBare();for(const m of SPORT.men){m.ring?.removeFromParent();if(m.rig){const a=actors.get(m.rig);if(a){a.model.geometry.dispose();a.model.skeleton.dispose();if(a.shade.geometry!==a.model.geometry)a.shade.geometry.dispose()}m.tag.material.map.dispose();m.tag.material.dispose();m.root.removeFromParent()}}SPORT.men=[];if(spThings){for(const b of Object.values(spThings.balls))b.m.visible=b.s.visible=false;spThings.table.visible=spThings.spot.visible=spThings.aim.visible=false;for(const b of spThings.bats){b.visible=false;b.removeFromParent()}}}
 const spAct=(m,a,d)=>{m.act=a;m.at=0;m.dur=d;m.actN=(m.actN||0)+1};
 
 /* ---- the ball in the air ---- */
@@ -6621,7 +6644,7 @@ function sportStart(g,lvl,o={}){
  if(MFK.now!=='gym'||duel||mech.driving)return;if(SIT.at)sitUp();spBuild();spClear();const S=SPORT,F=MFK.hoops,q=F[2][1],size=spC(o.size|0||2,1,4);Object.assign(S,{on:true,game:g,lvl:spC(lvl|0,0,2),guest:o.guest||null,score:[0,0],t:0,beat:0,wasH:1,pause:0,next:'',big:'',note:'',noteT:0,press:{},ask:null,rally:0,row:0,shots:0,place:g==='turn'?0:2,turn:0,left:60,clock:24,had:null,ft:null,inb:null,fouls:[0,0],tells:[],heardN:0,buf:[],last:null,off:null,heard:null,ords:[],ordN:0,trail:[],inN:0,sn:0,fixN:0,sendT:0,mid2:0,fresh:true,zone:0,mid:q,need:{hoop:o.need||11,foot:o.need||5,table:11,three:1e9,turn:1e9}[g],lost:0,beg:-1});window.sporting=true;
  S.near=MFK.goals[0][1];S.far=MFK.goals[1][1];S.hoops=g==='three'||g==='turn'?[F.find(h=>h[1]===q&&h[2]===1)]:F.filter(h=>h[1]===q);S.area=g==='foot'?[-13,13,S.near-1.1,S.far+.86]:g==='hoop'?[-12.85,12.85,q-9,q+9]:[-12.45,12.45,q-5,q+5];S.run=g==='foot'?[-12.6,12.6,S.near-.75,S.far+.6]:[-12,12,q-4.55,q+4.55];
  S.ball={u:0,q,y:1,vu:0,vq:0,vy:0,r:{hoop:.121,three:.121,turn:.121,foot:.112,table:.026}[g],by:null,free:0,spin:0,loose:0};
- for(const m of o.men||spCast(g,size,[{id:spMy(),team:0}])){const me=m.id===spMy(),p=m.id&&!me?NET.players.get(m.id):null,x=spMan(m.team,me?selected:p?p.hero:Math.max(0,Math.min(6,m.h|0)),me,{hum:!!(me||p),id:m.id||null,keeper:!!m.k,pts:0,stam:1,actN:0,...(p?{label:p.name}:{})});if(me)S.me=x}
+ for(const m of o.men||spCast(g,size,[{id:spMy(),team:0}])){const me=m.id===spMy(),p=m.id&&!me?NET.players.get(m.id):null,x=spMan(m.team,me?selected:p?p.hero:Math.max(0,Math.min(6,m.h|0)),me,{hum:!!(me||p),id:m.id||null,keeper:!!m.k,pts:0,stam:1,actN:0,...(p?{label:p.name}:{})});if(me)S.me=x}spWearAll();
  if(!S.men.includes(S.me)){sportStop();return}
  spThings.table.visible=g==='table';spThings.table.position.set(0,0,-q);spThings.spot.visible=g==='three'||g==='turn';spThings.aim.visible=false;
  if(!S.guest){if(g==='three'){const [u,z]=threeAt(2);S.me.u=u;S.me.q=z;S.me.face=Math.PI/2;spTake(S.me)}else if(g==='turn'){turnSet();S.pause=1.2;S.next='';spTell(S.men[0],'Твоя очередь','Бросает '+S.men[0].name,true)}else{S.lost=Math.random()*2|0;spAgain();S.pause=.9;S.next='';S.big=SP_GAMES[g][0]}}
@@ -6789,9 +6812,9 @@ function bathBody(id,who){
  const cfg=id===ME_ID?ME.cfg:who?.mc?meClean(who.mc):null;if(!cfg||cfg.sex===1)return id;const k=600+id,src=id===ME_ID?ME.cfg:who.mc;if(heroAssets[k]&&bathOwn[k]===src)return k;if(bathOwn[k]===src)return id;bathOwn[k]=src;
  const top=/^(tee|tank|polo|shirtshort)$/.test(cfg.wear.top[0])?cfg.wear.top:['tee','#e9e4d6','#23406b',0];meMake(k,{...cfg,wear:crWear({top,bot:['sportshorts','#23406b','#f1eee6',0],shoe:['sandals','#4a3a2c','#2b2119',0]},cfg)}).then(ok=>ok&&bathAgain(who)).catch(e=>console.warn(e));return id}
 function bathAgain(who){if(who===body){if(body.userData.bath&&!choosing&&!duel&&selected!==DOG_ID)wear(body,skins,selected)}else if(who?.bath)netUndress(who)}
-function bathData(id){   // the photographed head and hands on the bare body of the wardrobe, in trunks
+function bathData(id,kit){   // the photographed head and hands on the bare body of the wardrobe, in trunks
  try{const base=markData(id),meta=MARK3D.meta,hero=meta.heroes[id],raw=heroShared.raw,B=WARD.body,cfg=meClean({arms:id===6?.35:.15,fat:-.1}),S=WARD.shape(cfg,1),H=WARD.heap(),[a,b,pat]=BATH_CLOTH[id];
- WARD.add(H,'shorts',WARD.dress('shorts',S,.9),{a,b,pat,trim:b});const cov=crPatch(['shorts']),h=headsUnpack(raw,meta.hands,hero.head),nh=meta.hands.n,keep=[],skin=new Int32Array(B.n).fill(-1),sk=[];
+ const L=kit||[['shorts',a,b,pat]];for(const [k,c,d,q] of L)WARD.add(H,k,WARD.dress(k,S,k==='tee'?1:.9,k==='tee'?.007:.0035),{a:c,b:d,pat:q||0,trim:d});const cov=crPatch(L.map(q=>q[0])),h=headsUnpack(raw,meta.hands,hero.head),nh=meta.hands.n,keep=[],skin=new Int32Array(B.n).fill(-1),sk=[];
  for(let t=0;t<B.idx.length;t+=3){const v=[B.idx[t],B.idx[t+1],B.idx[t+2]];if(v.every(i=>cov[i]))continue;if(v.every(i=>B.part[i]===3&&B.P[i*3+1]<1.338)||v.every(i=>B.P[i*3+1]>=1.572))continue;for(const i of v){if(skin[i]<0){skin[i]=sk.length;sk.push(i)}keep.push(skin[i])}}
  const N0=H.n,N1=sk.length,at=N0+N1,n=at+h.n,pos=new Float32Array(n*3),uv=new Float32Array(n*2),col=new Float32Array(n*3).fill(1),si=new Uint16Array(n*4),sw=new Float32Array(n*4),dir=new Int8Array(n*4),key=new Uint8Array(n*4),pa=new Uint16Array(n*4),pb=new Uint16Array(n*4);
  pos.set(H.pos);col.set(H.col);si.set(H.si);sw.set(H.sw);dir.set(H.c2);key.set(H.key);pa.set(H.rest);pb.set(H.plan);
@@ -6958,7 +6981,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=102;
+const UI_VERSION=103;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
