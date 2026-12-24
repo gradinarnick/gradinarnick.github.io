@@ -60,7 +60,7 @@ W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height
   if(p.P[o+1]>tuck){const q=1-.07*ss(tuck,tuck+.03,p.P[o+1]);x*=q;z=-.004+(z+.004)*q}
   P[o]=x;P[o+1]=y;P[o+2]=z}
  if(S0)chest(P,n,i=>p.main[i]&&p.cls[i]===0,9);
- if(S.thin&&k==='hoodie')for(let i=0;i<n;i++){const o=i*3,y=P[o+1],f=ss(-.03,.04,P[o+2])*(1-ss(.085,.135,Math.abs(P[o])));if(y>1.505&&f>0){const v=1-ss(.0,.085,Math.abs(P[o])),k2=ss(1.505,1.53,y)*f;P[o+1]=y-(y-1.505)*(.42+.42*v)*f;P[o]*=1+.10*k2;P[o+2]+=.016*k2}}   // an open neck
+ if(S.thin&&k==='hoodie')for(let i=0;i<n;i++){const o=i*3,y=P[o+1],f=ss(-.03,.04,P[o+2])*(1-ss(.085,.135,Math.abs(P[o])));if(y>1.505&&f>0){const v=1-ss(.0,.085,Math.abs(P[o])),k2=ss(1.505,1.53,y)*f;P[o+1]=y-(y-1.505)*(.42+.42*v)*f;P[o]*=1+.20*k2;P[o+2]+=.022*k2}}   // an open neck
  if(p.near)for(let i=0;i<n;i++){if(p.main[i])continue;for(let a=0;a<3;a++){let s=0;for(let q=0;q<3;q++){const j=p.near[i*3+q]*3+a;s+=(P[j]-p.P[j])*p.nw[i*3+q]}P[i*3+a]=p.P[i*3+a]+s}}   // pockets, buttons and collars ride on the cloth
  return P};
 /* ---- one heap of cloth: vertices of all pieces with colour, kind of cloth and pattern ---- */
@@ -138,7 +138,7 @@ diffuseColor.rgb=mix(vec3(dot(A,vec3(.3,.59,.11))),A,.9)*.74;`)
  else if(gFab>8.5&&gFab<9.5){float a=vR.y*330.+atan(vR.x,vR.z-.05)*3.,b=atan(vR.x,vR.z-.05)*46.;tone=.72+.4*(.5+.5*sin(a*3.1)*cos(b));fine=sin(a*3.1)*cos(b)*.8*far;}
  else if(gFab>9.5&&gFab<10.5){float a=n2(w*260.)+.6*n2(w*130.+7.);fine=a*1.5;tone=.62+.42*a;}
  else if(gFab>11.5&&gFab<12.5){tone=.93+.1*step(.5,fract(w.x*160.))*step(.5,fract(vR.y*160.));}
- if(rib>.001&&hem<rib&&reg<2.5){float a=.5+.5*sin(w.x*1150.);fine=a*1.3*far;tone*=mix(1.,.82+.22*a,far);hF*=.25;hS-=(1.-smoothstep(.001,.005,abs(hem-rib)))*1.2;}
+ if(rib>.001&&hem<rib&&reg<2.5){float rf=far*(1.-smoothstep(.7,1.9,fwidth(w.x*1150.))),a=.5+.5*sin(w.x*1150.);fine=a*.35*rf;tone*=mix(1.,.95+.06*a,rf);hF*=.25;hS-=(1.-smoothstep(.001,.005,abs(hem-rib)))*1.2;}
  float H=hF*.0052+hS*.0011*far+fine*.0011;
  vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(H)*r1+dFdy(H)*r2);float lim=abs(det)*.9/max(length(g),1e-9);
  normal=normalize(abs(det)*normal-g*min(1.,lim));

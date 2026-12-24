@@ -52,6 +52,7 @@ else if(vKind.x>5.5&&vKind.x<6.5){
  paint=mix(paint,arm*vec3(1.10,1.02,1.02)+.035,smoothstep(.35,.65,vKey.z)*.7);
  paint*=1.-vKey.w;
  float fuzz=grain(vRest*vec3(900.,150.,900.));paint*=1.-.10*smoothstep(.72,.9,fuzz)*smoothstep(.98,1.06,vRest.y);
+ paint=mix(paint,arm*vec3(1.03),smoothstep(1.42,1.50,vRest.y)*(1.-smoothstep(.10,.15,abs(vRest.x))));
  // long sleeve: sleeve.w is the height of the cuff edge
  if(sleeve.w>0.&&vRest.y>sleeve.w){float fold=grain(vec3(vRest.x*14.,vRest.y*34.+vRest.x*30.,vRest.z*14.)),bend=smoothstep(.10,.0,abs(vRest.y-1.235));
   paint=sleeve.rgb*(.9+.3*fold+.3*bend*(grain(vec3(vRest.xz*30.,vRest.y*90.))-.4));if(vRest.y<sleeve.w+.055)paint*=1.18;if(abs(vRest.y-sleeve.w-.055)<.0025)paint*=.45;}
@@ -78,7 +79,7 @@ float lum=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.
 float lit=mix(.10,.75,vLit*vKey.y);if(vKind.x>7.5)lit=.55;
 if(gloss>.5){vec3 hv=normalize(normalize(vViewPosition)+normalize(vec3(.3,.8,.6)));paint+=vec3(.07)*pow(max(dot(normalize(vNormal),hv),0.),18.);lit=.35;}
 if(gloss>.1&&gloss<.5){vec3 hv=normalize(normalize(vViewPosition)+normalize(vec3(-.25,.55,.8)));paint+=vec3(.55)*gloss*pow(max(dot(normalize(vNormal),hv),0.),260.);}
-float limb=step(5.5,vKind.x)*step(vKind.x,6.5);
+float limb=step(5.5,vKind.x)*step(vKind.x,6.5),throat=limb*smoothstep(1.46,1.53,vRest.y)*(1.-smoothstep(.10,.15,abs(vRest.x)));lit=mix(lit,.72,throat);limb*=1.-throat;
 gl_FragColor=vec4(paint*mix(1.,clamp(lum*1.15,.3,1.25),mix(lit,1.,limb))*mix(1.,.86,limb),cover);`)
   .replace('varying float vLit;','varying float vLit;');
  };
