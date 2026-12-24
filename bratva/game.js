@@ -2958,6 +2958,116 @@ function petStrike(id,man){const a=Math.atan2(PET.x-(man||player).x,PET.z-(man||
 window.petCall=petCall;window.petMay=()=>jackieMay();
 {const b=document.createElement('button');b.id='petBtn';b.title='Джеки, взять! · Z';b.setAttribute('aria-label','Позвать Джеки');b.dataset.key='Z';b.onclick=()=>{petCall();PHONE||renderer.domElement.focus()};PET.btn=b;
  addEventListener('keydown',e=>{if(e.repeat||e.code!=='KeyZ'||/INPUT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||!lifeRoam())return;e.preventDefault();petCall()})}
+/* ---------- Марк: зубробройлер. A muscled broiler with the hump, wool and horns of a bison (broiler/make.py). He flies, lashes and presses the rival flat ---------- */
+let broilerAsked=false;function broilerLoad(){if(broilerAsked||typeof BROILER!=='undefined')return;broilerAsked=true;const s=document.createElement('script');s.src='broilerdata.js?d714ffea';s.onerror=()=>{broilerAsked=false};document.head.append(s)}
+const broilerKit=(()=>{let k=null;return()=>{
+ if(k)return k;const D=BROILER,raw=(s,A)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new A(u.buffer)};
+ const g=new T.BufferGeometry(),p=raw(D.pos,Int16Array),pos=new Float32Array(p.length),c=raw(D.col,Uint8Array),col=new Float32Array(c.length);for(let i=0;i<p.length;i++)pos[i]=p[i]/12000;for(let i=0;i<c.length;i++)col[i]=(c[i]/255)**2;
+ g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(raw(D.nor,Int8Array),3,true));g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('skinIndex',new T.BufferAttribute(raw(D.si,Uint8Array),4));g.setAttribute('skinWeight',new T.BufferAttribute(raw(D.sw,Uint8Array),4,true));g.setAttribute('fur',new T.BufferAttribute(raw(D.fur,Uint8Array),1,true));
+ g.setIndex(new T.BufferAttribute(raw(D.ix,Uint16Array),1));g.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),2.5);
+ const noise=`float jh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float jn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(jh(i),jh(i+vec3(1,0,0)),f.x),mix(jh(i+vec3(0,1,0)),jh(i+vec3(1,1,0)),f.x),f.y),mix(mix(jh(i+vec3(0,0,1)),jh(i+vec3(1,0,1)),f.x),mix(jh(i+vec3(0,1,1)),jh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+ const coat=h=>{const m=new T.MeshStandardMaterial({vertexColors:true,roughness:h?.95:.55,metalness:0});m.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float fur;varying vec3 vRest;varying float vFur;').replace('#include <begin_vertex>',`#include <begin_vertex>\nvRest=position;vFur=fur;${h?`transformed+=(normal+vec3(0.,${(-h*.9).toFixed(3)},0.))*fur*${(h*.055).toFixed(5)};`:''}`);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;varying float vFur;\n'+noise).replace('#include <color_fragment>',`#include <color_fragment>
+ float js=jn(vRest*vec3(170.,26.,170.)+vec3(0.,${(h*1.1).toFixed(3)},0.));
+ ${h?`if(vFur<.4||js<${(.32+h*.42).toFixed(3)})discard;diffuseColor.rgb*=${(.75+h*.5).toFixed(3)};`:`diffuseColor.rgb*=mix(.95+.07*jn(vRest*90.),.55+.7*js,vFur);`}`)};m.customProgramCacheKey=()=>'broiler'+h;return m};
+ // one feather: a bent leaf with a quill; many make a wing
+ const plume=new T.Shape();plume.moveTo(0,0);plume.bezierCurveTo(.055,.10,.075,.55,.035,.93);plume.quadraticCurveTo(0,1.03,-.03,.93);plume.bezierCurveTo(-.05,.55,-.04,.10,0,0);
+ const fg=new T.ShapeGeometry(plume,6);{const q=fg.attributes.position,cl=[];for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i);q.setZ(i,-.10*y*y-.9*x*x);const a=.80+.20*Math.min(1,Math.abs(x)*30)-.10*(1-y);cl.push(a,a*.985,a*.94)}fg.setAttribute('color',new T.Float32BufferAttribute(cl,3));fg.computeVertexNormals()}
+ const eye=tex(64,64,(x,w,h)=>{x.fillStyle='#fff6df';x.fillRect(0,0,w,h);x.fillStyle='#c9471b';x.beginPath();x.arc(32,32,17,0,7);x.fill();x.fillStyle='#0b0705';x.beginPath();x.arc(32,32,9,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(26,26,3.6,0,7);x.fill()});
+ const eg=new T.SphereGeometry(.027,16,12);{const u=eg.attributes.uv,q=eg.attributes.position;for(let i=0;i<u.count;i++)u.setXY(i,.5+q.getX(i)/.027*.5,q.getZ(i)>0?.5+q.getY(i)/.027*.5:0)}
+ k={g,D,coat,skin:coat(0),fg,white:new T.MeshStandardMaterial({vertexColors:true,color:'#f3efe4',roughness:.8,side:T.DoubleSide}),bone:new T.MeshStandardMaterial({color:'#e6b692',roughness:.6}),eg,eye:new T.MeshStandardMaterial({map:eye,roughness:.15}),brow:new T.MeshStandardMaterial({color:'#2c1a11',roughness:1})};return k}})();
+function broilerMake(){
+ const K=broilerKit(),L=K.D.bones,B=L.map(([n])=>{const b=new T.Bone();b.name=n;return b}),root=new T.Group();root.rotation.order='YXZ';
+ L.forEach(([n,p,c],i)=>{const q=p<0?[0,0,0]:L[p][2];B[i].position.set(c[0]-q[0],c[1]-q[1],c[2]-q[2]);B[i].userData.rest=B[i].position.clone();if(p>=0)B[p].add(B[i])});
+ const sk=new T.Skeleton(B);sk.boneInverses=L.map(([,,c])=>new T.Matrix4().makeTranslation(-c[0],-c[1],-c[2]));const m=new T.SkinnedMesh(K.g,K.skin);m.add(B[0]);m.bind(sk,new T.Matrix4());m.frustumCulled=false;m.castShadow=true;root.add(m);
+ if(!CHEAP){K.shells??=[.33,.66,1].map(h=>K.coat(h));for(const q of K.shells){const s=new T.SkinnedMesh(K.g,q);s.bind(sk,new T.Matrix4());s.frustumCulled=false;root.add(s)}}
+ const b=Object.fromEntries(L.map(([n],i)=>[n,B[i]])),at=(bone,o,x,y,z)=>{const c=L.find(q=>q[0]===bone)[2];o.position.set(x-c[0],y-c[1],z-c[2]);b[bone].add(o);return o};
+ for(const s of [-1,1]){const e=at('head',new T.Mesh(K.eg,K.eye),s*.070,1.935,.228);e.rotation.set(0,s*.42,0);const w=at('head',new T.Mesh(new T.BoxGeometry(.085,.02,.03),K.brow),s*.066,1.968,.245);w.rotation.set(.1,s*.35,s*.42)}
+ // wings: shoulder, elbow, tip; each part carries its feathers
+ const wings=[-1,1].map(s=>{const seg=[];let par=null;[[.42,8,.62],[.46,9,.80],[.34,8,1.0]].forEach(([len,n,fl],i)=>{const g=new T.Group();if(par){g.position.set(s*seg[i-1].len,0,0);par.add(g)}else at('chest',g,s*.13,1.66,-.33);
+   const a=new T.Mesh(new T.CapsuleGeometry(.055-.013*i,len,5,10),K.bone);a.rotation.z=Math.PI/2;a.position.x=s*len/2;g.add(a);
+   for(let j=0;j<n;j++){const u=(j+.5)/n,f=new T.Mesh(K.fg,K.white);f.position.set(s*len*u,-.01,-.006*j);f.rotation.set(.06*(j%2),0,Math.PI-s*-1*(i<2?.12+.1*u*i:.25+u*1.05));f.scale.set(1.25,fl*(i===2?1-.12*u:.92+.16*u),1);g.add(f)}
+   for(let j=0;j<n-1;j++){const u=(j+.8)/n,f=new T.Mesh(K.fg,K.white);f.position.set(s*len*u,.02,.03);f.rotation.z=Math.PI-s*-1*(i<2?.1:.2+u*.8);f.scale.set(1.1,fl*.46,1);g.add(f)}
+   g.len=len;seg.push(g);par=g});return{s,seg}});
+ for(let i=0;i<7;i++){const f=at('hips',new T.Mesh(K.fg,K.white),0,1.05,-.20);f.rotation.set(-.75,0,(i-3)*.27,'YXZ');f.scale.set(1.2,.42,1)}
+ return{root,b,sk,wings}}
+/* pose: names as in the skeleton, angles about x, y, z; spread 0..1 and flap for the wings */
+function broilerPose(d,q){const b=d.b,set=(n,a)=>b[n].rotation.set(a?.[0]||0,a?.[1]||0,a?.[2]||0);b.hips.position.copy(b.hips.userData.rest);b.hips.position.y+=q.drop||0;
+ for(const n of ['hips','spine','chest','neck','head'])set(n,q[n]);b.jaw.rotation.x=.55*(q.mouth||0);
+ for(const s of ['R','L'])for(const n of ['arm','fore','hand','thigh','shin','foot'])set(n+s,q[n+s]);
+ const e=q.spread??0,f=q.flap||0;for(const w of d.wings){const s=w.s;w.seg[0].rotation.set(0,s*mix(1.15,.15,e),s*(mix(-.15,.30,e)+f));w.seg[1].rotation.set(0,s*mix(-.15,.05,e),s*(mix(-2.35,-.12,e)+f*.45));w.seg[2].rotation.set(0,0,s*(mix(2.2,-.18,e)+f*.35))}}
+const broilerMix=(a,b,k)=>{const o={};for(const n of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[n],y=b[n];o[n]=Array.isArray(x)||Array.isArray(y)?[0,1,2].map(i=>mix(x?.[i]||0,y?.[i]||0,k)):mix(x||0,y||0,k)}return o};
+/* arms hang out at about 45 degrees in the rest pose; +z of the right arm lifts it */
+const BRO={
+ stand:{armR:[-.25,0,-.30],armL:[-.25,0,.30],foreR:[-.75,0,.1],foreL:[-.75,0,-.1],thighR:[-.1,0,.10],thighL:[-.1,0,-.10],shinR:[.15],shinL:[.15],spread:.1},
+ flex:{chest:[-.14,0,0],head:[-.05,0,0],armR:[0,0,1.02],armL:[0,0,-1.02],foreR:[0,0,1.95],foreL:[0,0,-1.95],thighR:[-.1,0,.14],thighL:[-.1,0,-.14],shinR:[.12],shinL:[.12],spread:.85},
+ roar:{chest:[-.30,0,0],neck:[-.18,0,0],head:[-.38,0,0],armR:[.35,0,.35],armL:[.35,0,-.35],foreR:[-.5,0,.5],foreL:[-.5,0,-.5],thighR:[-.15,0,.18],thighL:[-.15,0,-.18],shinR:[.25],shinL:[.25],mouth:1,spread:1},
+ fly:{hips:[.55,0,0],chest:[-.15,0,0],neck:[-.3,0,0],head:[-.25,0,0],armR:[-.6,0,-.2],armL:[-.6,0,.2],foreR:[-1.2,0,.2],foreL:[-1.2,0,-.2],thighR:[-.75,0,.05],thighL:[-.55,0,-.05],shinR:[1.35],shinL:[1.15],footR:[.6],footL:[.6],spread:1},
+ dive:{hips:[1.15,0,0],chest:[-.1,0,0],neck:[-.55,0,0],head:[-.35,0,0],armR:[-2.2,0,.1],armL:[-2.2,0,-.1],foreR:[-.2,0,0],foreL:[-.2,0,0],thighR:[.15],thighL:[.25],shinR:[.35],shinL:[.5],footR:[.7],footL:[.7],mouth:.7,spread:.45},
+ hitR:{hips:[.12,.25,0],chest:[.08,.75,0],head:[0,-.6,0],armR:[-1.25,0,.35],foreR:[-.25,0,0],armL:[.2,0,.1],foreL:[-1.5,0,0],thighR:[.25,0,.12],shinR:[.2],thighL:[-.5,0,-.12],shinL:[.55],mouth:.5,spread:.7},
+ hitL:{hips:[.12,-.25,0],chest:[.08,-.75,0],head:[0,.6,0],armL:[-1.25,0,-.35],foreL:[-.25,0,0],armR:[.2,0,-.1],foreR:[-1.5,0,0],thighL:[.25,0,-.12],shinL:[.2],thighR:[-.5,0,.12],shinR:[.55],mouth:.5,spread:.7},
+ stomp:{hips:[-.05,0,0],chest:[.25,0,0],neck:[.3,0,0],head:[.25,0,0],armR:[.3,0,.7],armL:[.3,0,-.7],foreR:[-.7,0,.9],foreL:[-.7,0,-.9],thighR:[-1.35,0,.16],thighL:[-1.35,0,-.16],shinR:[1.75],shinL:[1.75],footR:[-.35],footL:[-.35],mouth:.6,spread:1},
+ squat:{hips:[.35,0,0],chest:[.15,0,0],head:[-.25,0,0],armR:[.2,0,.5],armL:[.2,0,-.5],foreR:[-.7,0,.7],foreL:[-.7,0,-.7],thighR:[-1.25,0,.3],thighL:[-1.25,0,-.3],shinR:[1.5],shinL:[1.5],footR:[-.45],footL:[-.45],drop:-.40,spread:.8}};
+function broilerCry(v=1){   // a bellow with a crow over it
+ movesNote(92,0,.95,.30*v,'sawtooth',62);movesNote(138,.02,.9,.16*v,'sawtooth',88);movesNoise(0,.95,.30*v,240,1.1,'lowpass',120);
+ movesNote(620,.12,.14,.10*v,'square',880);movesNote(900,.27,.12,.10*v,'square',760);movesNote(960,.41,.50,.11*v,'sawtooth',520);movesNoise(.4,.5,.10*v,1800,2,'bandpass',900)}
+movesSuperName.broiler='ЗУБРОБРОЙЛЕР';
+movesScripts.broiler={length:8.3,impact:3.75,
+ start(c){c.bird=null;if(typeof BROILER!=='undefined'){c.bird=broilerMake();movesProp(c,c.bird.root);c.bird.root.visible=false;c.bird.root.traverse(o=>{if(o.isMesh)o.userData.shared=true})}else broilerLoad();
+  c.under=movesProp(c,new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.34,depthWrite:false})));c.under.rotation.x=-Math.PI/2;c.under.visible=false;
+  c.glow=movesProp(c,new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshBasicMaterial({color:0xfff2cf,transparent:true,opacity:0,depthWrite:false})));
+  c.crack=movesProp(c,klausCracks());c.lash=[3.75,4.0,4.22,4.41,4.58,4.73];c.lying=true;c.endVictim=c.vx+c.dir*.2;c.endHero=c.ax},
+ end(c){c.bird?.sk.dispose?.()},
+ update(c){
+  const t=c.t,{p,o,dir,bird}=c,z=movesZ,G=1.22,A=1.15,S=6.05,OUT=7.65,lash=c.lash,near=c.vx-dir*1.02,ease=movesEase,ex=c.endVictim;
+  // ---- where he is: stands, takes off, circles over, dives, lashes, rises, comes down with both feet, steps off ----
+  const up=ease(2.35,3.0,t),down=ease(3.2,3.66,t),rise=ease(4.85,5.4,t),fall=t>5.72?Math.min(1,((t-5.72)/(S-5.72))**2):0,off=ease(6.55,6.95,t);
+  let x=c.ax,y=0,yaw=dir*Math.PI/2,q=BRO.stand;const hover=Math.sin(t*9)*.05;
+  if(t<2.35){const crouch=ease(2.05,2.25,t);q=broilerMix(broilerMix(BRO.stand,BRO.flex,ease(A+.1,A+.35,t)),BRO.roar,ease(1.62,1.8,t)*(1-ease(2.0,2.12,t)));q=broilerMix(q,BRO.squat,crouch);yaw=dir*mix(.35,1.57,ease(1.95,2.2,t))}
+  else if(t<3.2){q=broilerMix(broilerMix(BRO.squat,BRO.fly,ease(2.35,2.6,t)),BRO.dive,ease(3.0,3.2,t));x=mix(c.ax,c.ax-dir*.9,up);y=up*1.55+hover*up}
+  else if(t<3.66){q=broilerMix(BRO.dive,BRO.hitL,ease(3.45,3.66,t));x=mix(c.ax-dir*.9,near,down);y=mix(1.55,.12,down)}
+  else if(t<4.85){x=near;y=.10+Math.abs(hover);let k=lash.findIndex(a=>t<a);if(k<0)k=lash.length;const a=k?lash[k-1]:3.55,b=lash[k]??4.85,u=ease(0,1,(t-a)/(b-a)),P=k%2?BRO.hitR:BRO.hitL,Q=k%2?BRO.hitL:BRO.hitR;q=broilerMix(P,Q,k<lash.length?u*u:0)}
+  else if(t<5.72){q=broilerMix(broilerMix(BRO.hitR,BRO.fly,ease(4.85,5.1,t)),BRO.stomp,ease(5.35,5.65,t));x=mix(near,ex-dir*.85,rise);y=.1+rise*1.9+hover*rise}
+  else if(t<S){q=BRO.stomp;x=ex-dir*.85;y=2.0*(1-fall)+.1*fall}
+  else{const get=ease(6.25,6.6,t);q=broilerMix(broilerMix(BRO.squat,BRO.flex,get),BRO.roar,ease(6.85,7.0,t)*(1-ease(7.35,7.5,t)));x=mix(ex-dir*.85,c.ax+dir*.1,off);y=.1*(1-off)+Math.sin(Math.PI*off)*.45;yaw=dir*mix(1.57,.45,ease(6.5,6.9,t))}
+  const air=t>2.35&&t<3.2||t>4.85&&t<S,flap=air?.62*Math.sin(t*21):t>=3.2&&t<4.85?.25*Math.sin(t*26):.06*Math.sin(t*5);
+  const shown=t>A&&t<OUT;c.under.visible=shown;
+  if(bird){const r=bird.root,pop=1+.16*Math.sin(Math.PI*ease(A,A+.4,t))-.0;r.visible=shown;r.scale.setScalar(G*pop);r.position.set(x,movesGround+y,z);r.rotation.y=yaw;broilerPose(bird,{...q,flap})}
+  c.under.position.set(x,.115,z);c.under.scale.set(mix(1.05,.6,Math.min(1,y/2.5)),mix(.7,.42,Math.min(1,y/2.5)),1);
+  const flash=Math.max(1-Math.abs(t-A)/.28,1-Math.abs(t-OUT)/.26,0);c.glow.visible=flash>0;c.glow.position.set(t<3?c.ax:x,1.3,z);c.glow.scale.set(.5+flash*.8,.8+flash*1.0,.5+flash*.8);c.glow.material.opacity=flash*.55;
+  c.crack.visible=t>S;c.crack.position.set(ex-dir*.85,.119,z);c.crack.scale.setScalar(1.25);
+  // ---- sounds and feathers ----
+  movesAt(c,.5,'charge',()=>{movesNote(110,0,.6,.16,'sawtooth',520);movesNoise(0,.6,.14,500,1,'bandpass',2200)});
+  movesAt(c,A,'swap',()=>{movesSfx.thud();duel.shake=.25;movesPuff(c.ax,1.4,z,'feather',34,2.6,.06,2.2,1.2);movesPuff(c.ax,.2,z,'dust',18,1.8,.09,1,.7)});
+  movesAt(c,1.66,'cry',()=>{broilerCry(1.1);duel.shake=.24;haptic('hit')});
+  for(const [n,at] of [2.38,2.66,2.94,4.88,5.16,5.44].entries())movesAt(c,at,'flap'+n,()=>{movesNoise(0,.22,.24,320,1,'bandpass',900);movesPuff(x,.18,z,'dust',9,2.2,.08,1,.55);movesPuff(x,y+1.6,z,'feather',4,1.6,.05,2,.9)});
+  movesAt(c,3.22,'dive',()=>movesNoise(0,.45,.26,2600,1,'bandpass',600));
+  lash.forEach((at,n)=>movesAt(c,at,'lash'+n,()=>{movesNoise(0,.07,.42,2400,1.3);movesSfx.hit(1+.08*n);duel.shake=.13+.03*n;haptic('hit');movesPuff(c.vx-dir*.15,1.5,z+.2,'spark',9,2.6,.022,4,.3);movesPuff(c.vx-dir*.2,1.6,z,'feather',5,2.2,.05,2,.9);if(!n)movesImpact(c,1.15)}));
+  movesAt(c,S,'stomp',()=>{movesSfx.thud();movesSfx.hit(1.6);movesNote(58,0,.6,.4,'sine',28);duel.shake=.7;haptic('hit');movesPuff(ex-dir*.85,.15,z,'dust',34,3.4,.09,.9,.7);movesPuff(ex-dir*.85,.4,z,'feather',26,3,.06,2,1.3)});
+  movesAt(c,6.88,'cry2',()=>{broilerCry(1);duel.shake=.18});
+  movesAt(c,OUT,'back',()=>{movesPuff(x,1.3,z,'feather',26,2.2,.055,2.2,1.1)});
+  // ---- Mark ----
+  if(t>.45){if(t<A){const k=ease(.45,.9,t);p.view={x:c.ax+Math.sin(t*70)*.015*k,yaw:dir*mix(1.38,.35,k)};p.target=movesPose({sx:-.06,hx:-.1,aR:-.1,aRz:1.35,eR:-.2,tR:1.1,uR:0,aL:-.1,aLz:1.35,eL:-.2,tL:1.1,gR:0,gRz:.16,gLz:.16,kR:.06,gL:0,kL:.06,in:0});p.rate=12}
+   else if(t<OUT){p.view={x:c.ax,y:-6,shadow:false};p.target=movesP.win}else{p.view={x:c.ax,yaw:dir*.5};p.target=movesP.win;p.rate=20}}
+  // ---- the rival: frightened, lashed to and fro, stamped into a pancake, then puffs up again ----
+  if(t<3.75){const fear=ease(1.6,1.8,t);if(t>.45){o.view={x:c.vx+dir*.18*fear};o.target=c.guardPose?movesP.block:movesPose(fear<.1?movesStance:{sx:-.30,hx:-.55,aR:-1.6,eR:-.9,aL:-1.4,eL:-1.0,gR:.25,gL:-.35,kR:.5,kL:.45})}}
+  else if(t<4.85){let kick=0;for(const a of lash)if(t>=a)kick=Math.max(kick,Math.exp(-(t-a)*9));const n=lash.filter(a=>t>=a).length,s=n%2?1:-1;o.view={x:c.vx+dir*(.12+.12*kick),roll:s*kick*.24,yaw:dir*1.38+s*kick*1.0};o.target=c.guarded&&c.guardPose?movesP.block:movesPose(Object.assign({},n%2?movesP.hurt:movesP.hurtLow,{hz:s*.5*kick,hy:s*.7*kick,aRz:.6*kick,aLz:.6*kick}));o.rate=34}
+  else{const drop=ease(4.95,5.55,t),flat=t<S?0:Math.min(1,(t-S)/.05)*(1-ease(7.45,7.8,t)),wob=t>7.45?Math.sin((t-7.45)*22)*.12*Math.exp(-(t-7.45)*5):0;o.view={x:mix(c.vx,ex,drop),fall:drop,yaw:dir*mix(1.38,-1.38,0),deep:(c.guarded?1-.80*flat:1-.90*flat)+wob,wide:1+.55*flat,tall:1+.13*flat,stars:t>S+.3};o.target=t<S?movesP.down:movesPose(Object.assign({},movesP.down,{aRz:1.35*flat,aLz:1.35*flat,gRz:.35*flat,gLz:.35*flat}));o.rate=t<S?10:30}
+  // ---- camera ----
+  if(t<A)movesShot([c.ax+dir*.9,1.5,z+movesFit(3.0,1.8)],[c.ax,1.25,z],42,!c.done.has('cam'));
+  else if(t<2.3)movesShot([c.ax+dir*1.6,1.35,z+movesFit(6.4,4.4)],[c.ax+dir*.25,1.98,z],46);
+  else if(t<3.42)movesShot([c.mid+dir*.9,1.7,z+movesFit(9.6,7.0)],[c.mid-dir*.35,2.75,z],50);
+  else if(t<4.85)movesShot([c.mid+dir*1.7,1.75,z+movesFit(6.1,4.4)],[c.mid+dir*.15,1.98,z],46);
+  else if(t<5.95)movesShot([c.mid+dir*.8,1.5,z+movesFit(9.6,6.6)],[c.mid+dir*.2,2.75,z],50);
+  else if(t<6.8)movesShot([ex+dir*.7,2.3,z+movesFit(6.0,4.6)],[ex-dir*.75,1.55,z],47);
+  else if(t<OUT)movesShot([c.mid+dir*.6,1.7,z+movesFit(6.8,5.2)],[c.mid-dir*.1,1.9,z],46);
+  else movesFront(c);
+  c.done.add('cam');
+ }
+};
+if(renderer.isWebGLRenderer){movesByHero[0]='broiler';setTimeout(broilerLoad,14000)}
 /* ---------- own hero, part two: wardrobe catalogue, assembly of the dressed hero (wardrobe.js holds the body and the cloth) ---------- */
 // cfg.wear: slot -> [item, colour, second colour, pattern]; slots without an entry are empty.
 const CR_ITEMS={
@@ -6848,7 +6958,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=101;
+const UI_VERSION=102;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

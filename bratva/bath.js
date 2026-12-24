@@ -13,7 +13,7 @@ BATH.showers=[[6.55,-40.35,1],[6.55,-38.0,1],[11.3,-36.45,0],[14.45,-36.45,0],[1
 BATH.rows=[[8.35,-29.2,3.4,0,[1]],[8.35,-25.1,3.4,0,[-1,1]],[15.4,-29.2,6.8,0,[1]],[15.4,-25.2,6.8,0,[-1]],[15.4,-21.5,6.8,0,[1]],[15.4,-16.4,6.8,0,[-1]],[27.6,-29.2,6.8,0,[1]],[27.6,-25.2,6.8,0,[-1]],[27.6,-21.5,6.8,0,[1]],[27.6,-16.4,6.8,0,[-1]],
  [12.3,-34.0,3.4,1,[1]],[15.9,-34.0,3.4,1,[-1]],[19.2,-34.0,3.4,1,[1]],[22.8,-34.0,3.4,1,[-1]]];   // sofas: middle, length, across the room, sides
 BATH.tables=[[8.35,-27.2],[8.35,-22.9],[15.4,-27.2],[15.4,-19],[27.6,-27.2],[27.6,-19],[14.1,-34,1],[21,-34,1]];
-BATH.shelf=[[2.2,-37.55,7.2,0,1.25],[-1.25,-39.6,3.4,1,1.25],[5.65,-39.4,2.6,3,1.25],[4.6,-46.7,2.4,2,0]];   // wooden seats of the steam room: middle, length, which way they look (0 north, 1 east, 2 south, 3 west), height of the floor
+BATH.shelf=[[2.2,-37.55,7.2,0,1.25],[-1.25,-39.6,3.4,1,1.25],[5.65,-39.4,2.6,3,1.25],[4.6,-46.7,2.4,2,0],[1.1,-41.1,3.7,2,1.25]];   // wooden seats of the steam room: middle, length, which way they look (0 north, 1 east, 2 south, 3 west), height of the floor
 BATH.bench=[[10.8,-41.0,2.2],[10.8,-39.2,2.2],[14.0,-41.0,2.2],[14.0,-39.2,2.2],[20,-41.4,3.2],[20,-39.6,3.2]];
 BATH.food=[-20.8,-15.2,-9.4].flatMap(u=>[[u,-30.2],[u,-20.4]]);
 BATH.seats=(()=>{const L=[],P=Math.PI;for(const [u,v,l,x,q] of BATH.rows)for(const s of q){const n=Math.round(l/1.7);for(let i=0;i<n;i++){const t=-l/2+(i+.5)*l/n;x?L.push([u+s*.42,v+t,s*P/2]):L.push([u+t,v+s*.42,s>0?0:P])}}
@@ -89,8 +89,8 @@ const R=BATH.rooms,HI=H-F,flr=(m,a,b,q,d,y=F+.006)=>{if(b-a>.01&&d-q>.01)put(pla
 // walls: two skins, wide doors framed in burnt wood
 const wall=(u0,v0,u1,v1,mA,mB,doors=[],hgt=2.75)=>{const along=v0===v1,a=along?u0:v0,b=along?u1:v1,cuts=doors.map(([c,w])=>[c-w/2,c+w/2]).sort((p,q)=>p[0]-q[0]);let s=a;const piece=(p,q,y0,y1)=>{if(q-p<.02)return;const m=(p+q)/2,L=q-p,y=(y0+y1)/2,h=y1-y0;for(const [mm,k] of [[mA,-1],[mB,1]])if(along)B(mm,m,y,v0+k*.05,L,h,.1);else B(mm,u0+k*.05,y,m,.1,h,L)};
  for(const [p,q] of [...cuts,[b,b]]){piece(s,p,F,H);if(p-s>.02){if(along)S((s+p)/2,v0,p-s,.2,H);else S(u0,(s+p)/2,.2,p-s,H)}if(q>p){piece(p,q,F+hgt,H);const m=(p+q)/2;for(const k of [p,q])along?W(burnt,k,hgt/2,v0,.2,hgt,.32):W(burnt,u0,hgt/2,k,.32,hgt,.2);along?W(burnt,m,hgt+.08,v0,q-p+.42,.24,.34):W(burnt,u0,hgt+.08,m,.34,.24,q-p+.42)}s=q}};
-wall(-5.4,-32.1,-5.4,-15.7,inBrick,inBrick,[[-29.6,2],[-22.2,2]],2.6);wall(-5.4,-32.1,6.1,-32.1,inBrick,inBrick,[[-4.1,1.9]],2.5);wall(6.1,-36,6.1,-15.7,inBrick,white,[[-17.9,3]]);
-wall(.2,-37.1,.2,-32.1,inBrick,white,[[-33.9,1.3]],2.3);wall(6.1,-37.1,6.1,-36,white,white);wall(-1.7,-37.1,.2,-37.1,darkp,inBrick);wall(.2,-37.1,6.1,-37.1,darkp,white);wall(-1.7,-47.1,-1.7,-37.1,inBrick,darkp);wall(6.1,-47.1,6.1,-37.1,darkp,white,[[-44.7,1.7]],2.5);
+wall(-5.4,-32.1,-5.4,-15.7,inBrick,inBrick,[[-29.6,2],[-22.2,2]],2.6);wall(-5.4,-32.1,.2,-32.1,inBrick,inBrick,[[-4.1,1.9]],2.5);wall(.2,-32.1,6.1,-32.1,white,inBrick);wall(6.1,-32.1,6.1,-15.7,inBrick,white,[[-17.9,3]]);wall(6.1,-36,6.1,-32.1,white,white,[[-33.1,1.4]],2.4);
+wall(.2,-37.1,.2,-32.1,inBrick,white);wall(6.1,-37.1,6.1,-36,white,white);wall(-1.7,-37.1,.2,-37.1,darkp,inBrick);wall(.2,-37.1,6.1,-37.1,darkp,white);wall(-1.7,-47.1,-1.7,-37.1,inBrick,darkp);wall(6.1,-47.1,6.1,-37.1,darkp,white,[[-44.7,1.7]],2.5);
 wall(6.1,-36,32.5,-36,white,white,[[29.2,1.9]],2.5);
 for(const [u,v,w,d,m] of [[-15.7,-15.75,20.5,.1,inBrick],[-25.95,-31.4,.1,31.4,inBrick],[19.3,-15.75,26.4,.1,white],[32.45,-26,.1,20.6,white],[32.45,-41.6,.1,11.1,white],[19.3,-47.05,26.4,.1,white],[2.2,-47.05,7.7,.1,darkp],[-3.3,-15.75,4.2,.1,inBrick],[3.6,-15.75,4.9,.1,inBrick],[(-26+YD-1.55)/2,-47.05,YD+24.45,.1,inBrick],[(YD+1.55-1.7)/2,-47.05,-3.25-YD,.1,inBrick]])B(m,u,(F+H)/2,v,w,H-F,d);
 B(inBrick,0,(3.3+H)/2,-15.75,2.4,H-3.3,.1);B(inBrick,YD,(4.05+H)/2,-47.05,3.1,H-4.05,.1);for(const s of [-1.55,1.55])W(burnt,YD+s,1.6,-47.05,.24,3.2,.34);W(burnt,YD,3.26,-47.05,3.5,.26,.36);
@@ -113,7 +113,7 @@ const small=(u,v,w=1.7,d=.75,ry=0)=>{const f=frame(X+u,Z+v,ry);f(unit,burnt,0,F+
  for(let k=0;k<3;k++){W(burnt,2.4,1.1+k*.7,-31.8,5.4,.07,.45);for(let i=0;i<9;i++)if(k===0)put(blob,glowy,X+i*.6,F+1.42,Z-31.78,.42,.56,.32,0,0,0,C(i%2?'#5f7a35':'#6d8840'));else if(k===1)for(let q=0;q<3;q++)I(i*.6,1.87+q*.1,-31.78,.44,.09,.36,['#f4f2ec','#c9d9e2','#b7685a'][(i+q)%3]);else Y(i*.6,2.68,-31.78,.12,.3,['#c9a24a','#e9e2d0','#7c4a2a'][i%3])}for(const u of [-.35,5.15])W(burnt,u,1.35,-31.8,.12,2.7,.48);
  board('БАНЯ №1',X+2.4,F+3.9,Z-31.94,0,3.6,.7,null,'#4a250c')}
 I(-5.24,1.4,-26,.16,.7,.55,'#b3261e');W(burnt,-4.9,.47,-18.2,.45,.08,2);for(const v of [-19,-17.4])W(burnt,-4.9,.22,v,.4,.44,.09);S(-4.9,-18.2,.5,2,F+.5);
-board('КАФЕ  ←',X-5.26,F+3.2,Z-22.2,Math.PI/2,2,.45,'#e9dfc6','#3b2616');board('КАФЕ  ←',X-5.26,F+3.2,Z-29.6,Math.PI/2,2,.45,'#e9dfc6','#3b2616');board('РАЗДЕВАЛКА  →',X+5.96,F+3.35,Z-17.9,-Math.PI/2,2.9,.48,'#e9dfc6','#3b2616');board('ТУАЛЕТ  ↑',X-4.1,F+3.05,Z-31.94,0,1.8,.4,'#e9dfc6','#3b2616');lantern(-5.3,2.3,-24.3,1,0);lantern(6,2.3,-20.6,-1,0);
+board('КАФЕ  ←',X-5.26,F+3.2,Z-22.2,Math.PI/2,2,.45,'#e9dfc6','#3b2616');board('КАФЕ  ←',X-5.26,F+3.2,Z-29.6,Math.PI/2,2,.45,'#e9dfc6','#3b2616');board('РАЗДЕВАЛКА  →',X+5.96,F+3.35,Z-17.9,-Math.PI/2,2.9,.48,'#e9dfc6','#3b2616');board('ТУАЛЕТ',X+6.27,F+2.95,Z-33.1,Math.PI/2,1.7,.42,'#e9dfc6','#3b2616');lantern(-5.3,2.3,-24.3,1,0);lantern(6,2.3,-20.6,-1,0);
 /* the cafe */
 const pillar=(u,v)=>{I(u,HI/2,v,.8,HI,.8,'#e8e4d8');W(burnt,u,.95,v,1,1.9,1);W(burnt,u,HI-.3,v,1,.3,1);for(const [a,b] of [[0,1],[0,-1],[1,0],[-1,0]])lantern(u+a*.38,2.75,v+b*.38,a,b);S(u,v,1,1,H)};
 for(const u of [-18,-12.3])pillar(u,-36.6);
