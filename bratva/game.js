@@ -3006,7 +3006,7 @@ function crDress(cfg,S){   // everything worn over the body, as one heap; also w
  if(outer)cloth('outer',{gap:.009});
  const sh=w.shoe[0],into=sh==='highboots'?.40:sh==='winterboots'?.27:sh==='boots'&&/^(slim|leggings|joggers|cycleshorts|capri)$/.test(w.bot[0])?.17:sh==='hightops'&&/^(slim|leggings)$/.test(w.bot[0])?.12:-1;   // trousers go into high boots
  const bottom=(k,a,b,pat,tuck)=>{keys.push(k);const i0=H.idx.length;WARD.add(H,k,WARD.dress(k,S,1,.0035,tuck,/^under/.test(k)?-1:into),{a,b,pat});if(into>.15&&!/^under/.test(k))crCut(H,i0,y=>y<into-.045)};
- const low=/^(minidress|knitmini|bodycon|miniskirt|tennis|knitdress)$/.test(dress?w.top[0]:w.bot[0])?'undershort':'under';if(dress)bottom(low,'#17181b','#17181b',0,.8);else{bottom(w.bot[0],w.bot[1],w.bot[2],w.bot[3],outer?Math.min(long,WARD.piece(outer[0]).hy+.004):long);if(CR_SKIRT.has(w.bot[0]))bottom(low,'#17181b','#17181b',0,.8)}
+ const low=/dress|knitmini|bodycon|miniskirt|tennis/.test(dress?w.top[0]:w.bot[0])?'undershort':'under';if(dress)bottom(low,'#17181b','#17181b',0,.8);else{bottom(w.bot[0],w.bot[1],w.bot[2],w.bot[3],outer?Math.min(long,WARD.piece(outer[0]).hy+.004):long);if(CR_SKIRT.has(w.bot[0]))bottom(low,'#17181b','#17181b',0,.8)}
  {const i0=H.idx.length;cloth('shoe',{add:{pat:0}});if(into<0&&!dress&&(sh==='boots'||sh==='hightops')&&!CR_SKIRT.has(w.bot[0])&&!/shorts/.test(w.bot[0]))crCut(H,i0,y=>y>.125)}
  let cov=crPatch(keys);if(S.sex&&!outer&&!/turtleneck|sleeveless/.test(w.top[0])){cov=cov.slice();const B=WARD.body;for(let i=0;i<B.n;i++)if(B.part[i]===0&&B.P[i*3+1]>1.49&&Math.abs(B.P[i*3])<(/^(dress|minidress|sundress|tank|topsport)$/.test(w.top[0])?.155:.112)&&B.P[i*3+2]>-.03)cov[i]=0}return{H,keys,cov}}
 // The neck follows the shape of the body, the jaw does not; what the body gives is smoothed over the mesh.
@@ -5889,7 +5889,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=84;
+const UI_VERSION=85;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
