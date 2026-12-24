@@ -361,9 +361,9 @@ roads.push(...north.roads);
 /* ---------- МФК across Rudneva street, after the photograph: red brick, a stepped peak over the big arched window, narrow arched windows,
    buttresses with sloping white caps, a tin canopy; outline and white roof from the map and the satellite picture ---------- */
 {const hallBrick=masonry('#bb5c3c','#d8c4b060',.45),{x,z,ry,w,d,h}=north.mfk,f=face(x+Math.sin(ry)*d/2,z+Math.cos(ry)*d/2,ry),whiteRoof=mat('#e9ecec',{roughness:.6}),tin=mat('#aeb6bb',{metalness:.35,roughness:.45}),shade=mat('#c9cfd3');
- f.box(hallBrick,0,h/2,-d/2,w,h,d);f.box(edge,0,.3,-d/2,w+.16,.6,d+.16);f.put(prism,whiteRoof,0,h-.6,-d/2-.5,d-.8,3.1,w+1.2,Math.PI/2);
+ for(const [m,y0,y1,e] of [[hallBrick,0,h,0],[edge,0,.6,.08]]){const y=(y0+y1)/2,H=y1-y0;for(const k of [-1,1]){f.box(m,k*(w/2-.15+e/2),y,-d/2,.3+e,H,d+e*2);f.box(m,k*(w/4+.675),y,-.15+e/2,w/2-1.35,H,.3+e)}f.box(m,0,y,-d+.15-e/2,w,H,.3+e)}f.box(hallBrick,0,(2.7+h)/2,-.15,2.7,h-2.7,.3);f.box(hallBrick,0,h-.35,-d/2,w-.3,.1,d-.3);f.put(prism,whiteRoof,0,h-.6,-d/2-.5,d-.8,3.1,w+1.2,Math.PI/2);
  for(const k of [-1,1])f.box(tin,k*(w/2+.35),h-.65,-d/2,.8,.12,d);
- f.box(hallBrick,0,h/2,.1,6.2,h,.3);f.box(hallBrick,0,h+.55,-.1,6.2,1.3,.7);f.put(prism,hallBrick,0,h+1.2,-.1,.7,1.75,5,Math.PI/2);
+ f.box(hallBrick,0,(2.7+h)/2,.1,6.2,h-2.7,.3);for(const k of [-1,1])f.box(hallBrick,k*2.225,1.35,.1,1.75,2.7,.3);f.box(hallBrick,0,h+.55,-.1,6.2,1.3,.7);f.put(prism,hallBrick,0,h+1.2,-.1,.7,1.75,5,Math.PI/2);
  for(const k of [-1,1]){f.box(hallBrick,k*3.5,h/2+.1,.2,.8,h+.2,.6);f.box(shade,k*3.5,h+.4,.2,.9,.5,.7);
   f.box(whiteRoof,k*1.25,h+2.1,-.1,3.05,.1,.85,-k*.61);f.box(whiteRoof,k*2.85,h+1.2,-.1,.6,.1,.85);
   f.box(whiteRoof,k*5.2,h+.32,-.1,2.7,.1,.75);f.box(hallBrick,k*5.2,h+.1,-.1,2.7,.4,.6);f.box(whiteRoof,k*8.9,h+.05,-.1,4.8,.1,.75);
@@ -373,7 +373,7 @@ roads.push(...north.roads);
   for(let i=0;i<9;i++){const g=face(...((a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)])(k*w/2,d/2-3-i*4.7),ry+k*Math.PI/2);g.archWin(0,3.4,1.1,3.4);g.box(hallBrick,2.35,2.8,.25,.5,5.6,.5);g.box(whiteRoof,2.35,5.8,.22,.56,.9,.12);}}
  f.archWin(0,4.85,2.05,3.45,.25);f.box(mat('#a98b45'),0,4.2,.3,.7,.35,.05);
  f.box(tin,0,3.25,1.1,6.4,.1,2.3);for(const u of [-2.6,2.6])f.box(tin,u,1.6,2,.1,3.2,.1);f.box(tin,0,3.4,.6,6.2,.3,.9);
- f.box(concrete,0,.08,1.3,6.6,.16,2.7);for(const u of [-2,-.75,.75,2])f.box(whiteRoof,u,1.4,.3,1.15,2.5,.1);for(const u of [-.75,.75])f.box(glass,u,1.7,.37,.8,1.5,.04);
+ f.box(concrete,0,.08,1.3,6.6,.16,2.7);for(const u of [-2,2])f.box(whiteRoof,u,1.4,.3,1.15,2.5,.1);
  // the red paved forecourt up to the street, a grey walk in the middle, the red fence with its wicket (panorama of 2026)
  {const p=paving(36,11);p.color.set('#d3877a');strip(p,-24,12,59.9,70.6,.044);strip(p,-6,12,70.6,75,.0425);strip(p,3,12,75,77.5,.0425);f.box(p,-1.5,.012,8.6,34,.05,7);const g=paving(5,14);g.color.set('#c3bdb2');f.box(g,0,.03,6.6,4.6,.05,13);for(const x of [-24,12])strip(curb,x-.12,x+.12,60,70.6,.09);
   for(const [a,b,c,e] of north.mfk.fence){const L=Math.hypot(c-a,e-b),n=Math.round(L/3.4),al=b===e?0:Math.PI/2,step=PHONE?.5:.3;for(let i=0;i<=n;i++){const u=a+(c-a)*i/n,v=b+(e-b)*i/n;f.box(postRed,u,.85,v,.14,1.7,.14);f.put(cone4,ball,u,1.8,v,.24,.24,.24,Math.PI/4);}
@@ -414,7 +414,7 @@ sign('ГЛАВНЫЙ КОРПУС',0,7.14,9.3,4.6,.5);
  sign('ЗАОКСКИЙ УНИВЕРСИТЕТ',0,2.25,-5.4,5.7,1.16);
 }
 
-const metas=[{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
+const metas=[{id:'skydom',title:'МФК и Скайдом',hint:'Спортзал и молодёжная церковь. Вход посередине.',x:MFK.at(0,-6)[0],z:MFK.at(0,-6)[1]},{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
 const pins=metas.map(o=>{const r=mesh(new T.TorusGeometry(.46,.036,8,34),new T.MeshBasicMaterial({color:'#e7b76a'}),o.x,.105,o.z);r.rotation.x=-Math.PI/2;const pin=mesh(new T.OctahedronGeometry(.21),new T.MeshBasicMaterial({color:'#efc16e'}),o.x,.83,o.z);return {ring:r,pin};});
 
 const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(north.colored.has(m)){const w=new T.Color('white');for(let i=0;i<a.length;i++)o.setColorAt(i,w);}if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}

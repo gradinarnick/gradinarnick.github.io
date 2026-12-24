@@ -219,7 +219,7 @@ WORLD.ripple=(x,z,size=1)=>{const o=rings[ringAt=(ringAt+1)%Math.max(1,rings.len
 WORLD.frame=(dt,t)=>{
  const h=worldHour(),k=phoneCfg.season||'summer';if(k!==wasSeason){wasSeason=k;season(k)}
  if(Math.abs(h-shown)>.12||h<shown){shown=h;lights(h)}
- if(fall?.visible){const u=fall.material.uniforms;u.t.value=t%4000;u.eye.value.copy(camera.position);u.px.value=renderer.domElement.height*.9}
+ if(fall)fall.layers.mask=WORLD.roof?0:1;if(fall?.visible){const u=fall.material.uniforms;u.t.value=t%4000;u.eye.value.copy(camera.position);u.px.value=renderer.domElement.height*.9}
  if(stars?.visible)stars.position.copy(camera.position);
  for(const o of rings)if(o.visible){o.life-=dt*.55;if(o.life<=0){o.visible=false;continue}const q=1-o.life;o.scale.setScalar((.5+q*2.6)*o.size);o.material.opacity=.5*o.life*WORLD.day.value}
  // headlights of the cars that are being driven, nearest first
