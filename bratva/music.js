@@ -1,7 +1,7 @@
 // Background music: a small original tune, played by the browser itself, no recordings.
 // Calm in the campus, with a beat in the car, faster and darker in a fight.
 const musicBox=(()=>{
- let ctx=null,out=null,noise=null,next=0,step=0,mood='walk',timer=0,lastMood='';
+ let ctx=null,out=null,noise=null,next=0,step=0,mood='walk',timer=0,lastMood='',hush=false;
  const f=m=>440*2**((m-69)/12);
  const SONG={
   walk:{bpm:78,chords:[[57,60,64,67],[53,57,60,64],[48,55,60,64],[55,59,62,67]],lead:[76,0,0,79,0,76,0,0,72,0,0,74,0,0,0,0, 72,0,0,76,0,72,0,0,69,0,0,0,0,0,0,0, 67,0,72,0,76,0,0,74,0,0,72,0,0,0,0,0, 74,0,0,71,0,0,67,0,0,0,69,0,71,0,0,0]},
@@ -32,7 +32,7 @@ const musicBox=(()=>{
   }
  }
  function run(){
-  if(!ctx||ctx.state!=='running'||document.hidden)return;
+  if(hush||!ctx||ctx.state!=='running'||document.hidden)return;
   if(next<ctx.currentTime)next=ctx.currentTime+.06;
   while(next<ctx.currentTime+.32){if(mood!==lastMood&&step%4===0){lastMood=mood;step=0}play(next);next+=60/SONG[mood].bpm/4;step++}
  }
@@ -41,8 +41,9 @@ const musicBox=(()=>{
   start(){try{if(!ctx){ctx=new AudioContext();out=ctx.createGain();out.gain.value=0;const soft=ctx.createDynamicsCompressor();out.connect(soft);soft.connect(ctx.destination);
     noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;timer=setInterval(run,90)}
    if(level()>0)ctx.resume();this.volume()}catch{}},
-  volume(){if(!ctx)return;const v=level();if(v>0&&!document.hidden)ctx.resume();out.gain.setTargetAtTime(v*v*2.3*(window.VOICE?.call?.3:1),ctx.currentTime,.25);if(!v)setTimeout(()=>{if(!level())ctx.suspend()},900)},
+  volume(){if(!ctx)return;const v=level();if(v>0&&!document.hidden)ctx.resume();out.gain.setTargetAtTime((hush?0:1)*v*v*2.3*(window.VOICE?.call?.3:1),ctx.currentTime,.25);if(!v)setTimeout(()=>{if(!level())ctx.suspend()},900)},
   mood(m){if(m!==mood){mood=m;if(ctx)next=Math.max(next,ctx.currentTime+.05)}},sleep(on){if(!ctx)return;if(on)ctx.suspend();else if(level()>0)ctx.resume()},
+  get ctx(){return ctx},get noise(){return noise},mute(on){if(on!==hush){hush=on;this.volume()}},
   get state(){return {mood,step,run:ctx?.state}},render:undefined,SONG};
 })();
 for(const n of ['pointerdown','keydown'])addEventListener(n,()=>musicBox.start(),{passive:true});
