@@ -4182,7 +4182,7 @@ function netStop(){
 }
 function netJoin(id,info){
  const p={id,name:nickShow(info.n)||'Игрок',hero:netHero(null,netNum(info.h|0,0,DOG_ID)),buf:[],off:null,root:null,cars:{},gait:0,run:0,stride:0,seen:performance.now()};
- NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);NET.bus?.send(id,{k:'cars',v:mech.moved()});for(const v of mech.hurts.slice(0,4))NET.bus?.send(id,{k:'hurt',v});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone&&!p.off?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,c:phoneCfg.clock,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
+ NET.players.set(id,p);notify(p.name+' в игре');NET.bus?.state(netMine(),true);for(const o of OWNC.list)if(mech.cars.some(q=>q.name.startsWith(o.id+':')))ownSend(o.id,id);NET.bus?.send(id,{k:'cars',v:mech.moved()});for(const v of mech.hurts.slice(0,4))NET.bus?.send(id,{k:'hurt',v});NET.bus?.send(id,lifeSelf());{const g=JOB.piles.flatMap((p,i)=>p.gone&&!p.off?[i]:[]);if(g.length)NET.bus?.send(id,{k:'cleaned',v:g,s:JOB.slot})}NET.bus?.send(id,{k:'sea',v:phoneCfg.season,c:phoneCfg.clock,r:NET.seaRank??=-Date.now()});netMe(id);regSend(id);netPanel();
 }
 function netInfo(id,info){const p=NET.players.get(id);if(!p)return;p.name=nickShow(info.n)||p.name;if(p.own)names[p.own]=p.who?.h||p.name;const h=netHero(p,netNum(info.h|0,0,DOG_ID));if(h!==p.hero){p.hero=h;netUndress(p)}netTag(p);netPanel()}
 function netGone(id){
@@ -4333,7 +4333,7 @@ function netMessage(id,m){
  else if(m.k==='clean')lifeGone(m.i|0,m.s);
  else if(m.k==='cleaned'&&Array.isArray(m.v))for(const i of m.v.slice(0,90))lifeGone(i|0,m.s);
  else if(m.k==='id')regGot(p,m.v);
- else if(m.k==='me'||m.k==='mf')netMeGot(p,m);
+ else if(m.k==='me'||m.k==='mf')netMeGot(p,m);else if(m.k==='oc')ownGot(p,m);
  else if(m.k==='rmcar')mech.dropNamed(m.v,id);
  else if(m.k==='park')mech.parked(m.v,id);
  else if(m.k==='hurt')mech.hurt(m.v,id);
@@ -4517,9 +4517,9 @@ addEventListener('keydown',e=>{if(e.repeat||!NET.on||choosing||!started||/INPUT|
 /* ---- garage: any car, any colour, beside you ---- */
 {let studio=null;const shots=new Map();
  // a real picture of the car in the chosen colour, taken with the game's own renderer
- const photo=k=>{const key=k+paint;if(shots.has(key))return shots.get(key);const W=288,H=162;
+ const photo=(k,tint,fresh)=>{const paint_=tint||paint,key=k+paint_;if(!fresh&&shots.has(key))return shots.get(key);const W=288,H=162;
   if(!studio){const s=new T.Scene();s.add(new T.HemisphereLight('#dcebff','#8a8078',1.5));const d=new T.DirectionalLight('#fff3df',3);d.position.set(5,8,7);s.add(d);const cam=new T.PerspectiveCamera(24,W/H,.1,60);studio={s,cam,rt:new T.WebGLRenderTarget(W,H,{samples:PHONE?0:4}),buf:new Uint8Array(W*H*4)}}
-  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=mech.model(k+':'+paint.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
+  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=mech.model(k+':'+paint_.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
   const was=renderer.getRenderTarget(),al=renderer.getClearAlpha(),dim=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;renderer.setClearAlpha(0);renderer.setRenderTarget(rt);renderer.clear();renderer.render(s,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);renderer.setRenderTarget(was);renderer.setClearAlpha(al);renderer.shadowMap.needsUpdate=dim;s.remove(g);
   const c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d'),im=q.createImageData(W,H),lin=v=>Math.round(255*Math.pow(Math.min(1,v/255*.95),1/2.2));for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,j=((H-1-y)*W+x)*4;im.data[i]=lin(buf[j]);im.data[i+1]=lin(buf[j+1]);im.data[i+2]=lin(buf[j+2]);im.data[i+3]=buf[j+3]}q.putImageData(im,0,0);if(shots.size>40)shots.clear();const url=c.toDataURL();shots.set(key,url);return url};
  const paints=['#123a86','#c48a16','#8f1622','#e6e8ea','#17191e','#7d868d','#1f5c3c','#d9641e','#6b3f9a','#1d8f9a','#d88aa6','#6b4a2c'],box=document.createElement('div');box.id='garage';box.hidden=true;document.body.append(box);let paint=phoneCfg.paint||paints[2];
@@ -4528,6 +4528,9 @@ addEventListener('keydown',e=>{if(e.repeat||!NET.on||choosing||!started||/INPUT|
   const row=box.querySelector('.paints');for(const p of paints){const b=document.createElement('button');b.style.background=p;b.className=p===paint?'on':'';b.setAttribute('aria-label','Цвет '+p);b.onclick=()=>{paint=phoneCfg.paint=p;phoneSave();haptic('tap');show()};row.append(b)}
   const own=document.createElement('input');own.type='color';own.value=paint;own.onchange=()=>{paint=phoneCfg.paint=own.value;phoneSave();show()};row.append(own);
   mech.KINDS.forEach(k=>{const b=document.createElement('button');b.innerHTML=art(k);const n=document.createElement('b');n.textContent=k==='blue'?'Альфа':k==='yellow'?'Шмель':mech.specOf(k).title;b.append(n);b.onclick=()=>{if(mech.call(k,paint)){close();notify('«'+n.textContent+'» подана')}};box.querySelector('.list').append(b)});
+  // cars made by the player himself
+  if(ownMay()){const list=box.querySelector('.list');for(const o of OWNC.list)if(o.ok){const b=document.createElement('button'),n=document.createElement('b'),x=document.createElement('i');b.innerHTML=`<img alt="" width="144" height="81" src="${photo(o.id,o.raw?paint:'#7d868d')}">`;n.textContent=o.name;x.className='gone';x.textContent='Убрать';b.append(n,x);b.onclick=e=>{if(e.target===x){if(x.dataset.sure){OWNC.drop(o.id);show()}else{x.dataset.sure=1;x.textContent='Точно убрать?'}return}ownSend(o.id);if(mech.call(o.id,paint)){close();notify('«'+o.name+'» подана')}};list.append(b)}
+   const b=document.createElement('button');b.className='add';b.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M24 10v28M10 24h28"/></svg><b>Добавить свою машину</b>';b.onclick=()=>{box.hidden=true;OWNC.open(()=>{show();box.hidden=false})};list.append(b)}
   box.querySelector('[data-x]').onclick=close};
  const close=()=>{box.hidden=true;renderer.domElement.focus()},open=()=>{if(!started||duel||choosing||mechRace||!$('choose').hidden||!$('intro').hidden)return;if(!box.hidden){close();return}keys.clear();show();box.hidden=false};
  box.onclick=e=>{if(e.target===box)close()};$('garageOpen').onclick=open;NET.garage=open;NET.carPhoto=photo;
@@ -5755,8 +5758,7 @@ function mfkBuild(){
   m(4.02,4.06,.1,.26,2.6,6.6,'#8b8478');
   // eighteen steps up to Skydom, a rail on both sides
   raw=true;const d=(MFK.S1-MFK.S0)/18;for(let i=0;i<18;i++){const q=MFK.S0+i*d,y=F+MFK.RISE*(i+1)/18;m(4.25,6.3,y-MFK.RISE/18,y,q,q+d+.01,'#f2f0ea','plain');m(4.25,6.3,y-.03,y+.004,q-.015,q+.05,'#8f8c84')}
-  // the end of the stairs: a wall with a door into the hall
-  raw=false;m(4.25,4.6,L-.2,SHAFT,6.56,6.66);m(5.95,6.3,L-.2,SHAFT,6.56,6.66);m(4.6,5.95,L+2.2,SHAFT,6.56,6.66);for(const u of [4.57,5.98])m(u-.05,u+.05,L,L+2.28,6.5,6.7,'#5a3422');m(4.52,6.03,L+2.18,L+2.28,6.5,6.7,'#5a3422');
+  // the stairs come out right in the hall, there is no door
   raw=true;m(4.25,6.3,F+MFK.RISE-.1,F+MFK.RISE,MFK.S1,13.75,'#f2f0ea');raw=false;
   for(const u of [4.36,6.2]){const a=MFK.S0+.05,b=MFK.S1;bar([k*u,F+.95,a],[k*u,L+.95,b],.05,.06,'#6d4529');bar([k*u,L+.95,b],[k*u,L+.95,13.3],.05,.06,'#6d4529');for(let i=0;i<12;i++){const q=a+.1+i*.7,t=Math.min(1,(q-a)/(b-a));bar([k*u,MFK.stair(q),q],[k*u,F+.95+t*(L-F),q],.03,.03,'#e9e7e1')}}
   box('arm',k>0?4.25:-6.3,k>0?6.3:-4.25,SHAFT,SHAFT+.05,2.4,6.8,'#ffffff','tfklr');
@@ -5768,15 +5770,12 @@ function mfkBuild(){
   for(const q of [1.2,3.6,5.6])for(const u of q<2?[3,5]:[1.2,3])at('plain',k*u,H-.012,q,.56,.02,.56,'#ffffff')};
  box('tile',-6.4,6.4,F-.05,F,.02,2.55,'#ffffff','bfklr');box('tile',-4.25,4.25,F-.05,F,2.45,6.8,'#ffffff','bfklr');box('arm',-6.4,6.4,H,H+.05,.02,2.45,'#ffffff','tfklr');box('arm',-4.2,4.2,H,H+.05,2.45,6.7,'#ffffff','tfklr');wing(-1);wing(1);
  box('plain',-1.35,1.35,2.66,H,.02,.42,WALL);box('plain',-1.55,1.55,0,.02,.02,.1,WALL);at('plain',0,1.75,6.56,1.9,1.1,.06,'#6b4a30');at('plain',0,1.75,6.52,1.76,.96,.04,'#d9c9a4');for(let i=0;i<6;i++)at('plain',-.62+(i%3)*.6,1.98-(i>2?.45:0),6.49,.42,.32,.02,['#f4f3ee','#cfe0ee','#f1dfc6','#e6efe0','#f3d9d9','#eeeae0'][i]);
- const signs=(z,k,x=0)=>{words(z,k>0?'Женский туалет':'Мужской туалет',k*6.18+x,2.36,MFK.deep(1.3),-k*PI/2,1.15,.2,'#2b3a4a');words(z,k>0?'← СКАЙДОМ':'СКАЙДОМ →',k*3.1+x,2.72,5.07,PI,1.5,.26,'#2c3f73');words(z,'СКАЙДОМ',k*5.27+x,L+2.5,13.34,0,1.1,.22,'#2c3f73')};
+ const signs=(z,k,x=0)=>{words(z,k>0?'Женский туалет':'Мужской туалет',k*6.18+x,2.36,MFK.deep(1.3),-k*PI/2,1.15,.2,'#2b3a4a');words(z,k>0?'← СКАЙДОМ':'СКАЙДОМ →',k*3.1+x,2.72,5.07,PI,1.5,.26,'#2c3f73')};
  {const o=done();low.add(o);low.lobby=o;signs(low,1);signs(low,-1);words(low,'СПОРТЗАЛ',-2.2,2.72,13.36,0,1.3,.24,'#2f6fae');words(low,'СПОРТЗАЛ',2.2,2.72,13.36,0,1.3,.24,'#2f6fae')}
  // upstairs every staircase has its own half of the lobby, so that they come out on both sides of the wide stage
- for(const k of [-1,1]){bag=new Map();const h=(mat,a,b,...r)=>k>0?box(mat,a,b,...r):box(mat,-b,-a,...r);h('tile',0,6.4,F-.05,F,.02,2.55,'#ffffff','bfklr');h('tile',0,4.25,F-.05,F,2.45,6.8,'#ffffff','bfklr');h('arm',0,6.4,H,H+.05,.02,2.45,'#ffffff','tfklr');h('arm',0,4.2,H,H+.05,2.45,6.7,'#ffffff','tfklr');h('plain',-.05,.01,0,H,0,6.8,WALL);h('plain',0,1.4,0,H,0,.1,WALL);wing(k);const o=done();o.position.x=k*MFK.SIDE;shell.add(o);signs(shell,k,k*MFK.SIDE)}
- // up there, behind the turn of the stairs, only a warm light is seen from below
- for(const k of [-1,1]){const m=new T.Mesh(new T.PlaneGeometry(2.1,3.7),new T.MeshBasicMaterial({color:'#8c7a62'}));m.position.set(k*5.28,L+1.8,-13.75);low.add(m)}
-
+ for(const k of [-1,1]){bag=new Map();const h=(mat,a,b,...r)=>k>0?box(mat,a,b,...r):box(mat,-b,-a,...r);h('tile',0,6.4,F-.05,F,.02,2.55,'#ffffff','bfklr');h('tile',0,4.25,F-.05,F,2.45,6.8,'#ffffff','bfklr');h('arm',0,6.4,H,H+.05,.02,2.45,'#ffffff','tfklr');h('arm',0,4.2,H,H+.05,2.45,6.7,'#ffffff','tfklr');h('plain',-.05,.01,0,H,0,6.8,WALL);h('plain',0,1.4,0,H,0,.1,WALL);wing(k);const o=done();o.position.x=k*MFK.SIDE;shell.add(o);(mfkOwn.wings??=[]).push(o);signs(shell,k,k*MFK.SIDE)}
  /* ---- the sports hall ---- */
- const GG=new T.Group(),HO=MFK.hoops.map(([u,q,k])=>[u,q-MFK.E,k]),GO=MFK.goals.map(([u,q,k])=>[u,q-MFK.E,k]);GG.position.z=-MFK.E;low.add(GG);   // the hall keeps its own measure from the old wall
+ const GG=new T.Group(),HO=MFK.hoops.map(([u,q,k])=>[u,q-MFK.E,k]),GO=MFK.goals.map(([u,q,k])=>[u,q-MFK.E,k]);GG.position.z=-MFK.E;low.add(GG);mfkOwn.sport=GG;   // the hall keeps its own measure from the old wall
  zone='gym';bag=new Map();pic('court',V(-13.25,F,-37.2),V(26.5,0,0),V(0,0,30.4),V(0,1,0));
  {const UP='#e6e3da',g0=6.74,g1=43.4;for(const k of [-1,1]){const m=(mat,a,b,y0,y1,q0,q1,c='#ffffff',skip)=>k>0?box(mat,a,b,y0,y1,q0,q1,c,skip):box(mat,-b,-a,y0,y1,q0,q1,c,skip);
    m('board',13.05,13.35,F,F+2.5,g0,38.5);m('plain',13.0,13.36,F+2.5,F+2.58,g0,38.5,'#5f656a');m('plain',13.28,13.36,F+2.58,GT+.4,g0,43.5,UP);
@@ -5827,7 +5826,7 @@ function mfkBuild(){
   m('plain',13.2,13.3,L,TOP,6.7,22.2,WH);m('plain',6.3,13.3,L,TOP,6.6,6.76,WH);m('plain',4.2,6.35,TT+2.35,TOP,6.6,6.78,WH);
   // pillars and arched windows behind the last row
   for(const u of [7.0,10.2,12.9])m('brick',u-.35,u+.35,TT,TOP,6.7,7.12);for(const u of [2.6])m('brick',u-.3,u+.3,TT,TOP,6.7,7.05)}
- box('plain',-4.25,4.25,L,TOP,6.6,6.76,WH);box('plain',-10.55,10.55,L,TOP,22.02,22.14,'#20263f');for(const k of [-1,1]){const g=(a,b,...r)=>k>0?box('plain',a,b,...r):box('plain',-b,-a,...r);g(11.9,13.3,L,TOP,21.96,22.14,WH);g(10.2,11.95,L+2.2,TOP,21.96,22.14,WH);g(10.2,10.55,L,L+2.2,21.96,22.14,WH);for(const u of [10.52,11.93])g(u-.06,u+.06,L,L+2.3,21.9,22.2,'#5a3422');g(10.46,11.99,L+2.2,L+2.32,21.9,22.2,'#5a3422')}
+ box('plain',-4.25,4.25,L,TOP,6.6,6.76,WH);box('plain',-10.18,10.18,L,TOP,22.02,22.14,'#20263f');for(const k of [-1,1]){const g=(a,b,...r)=>k>0?box('plain',a,b,...r):box('plain',-b,-a,...r);g(12.25,13.3,L,TOP,21.96,22.14,WH);g(10.2,12.25,SHAFT-.1,TOP,21.96,22.14,WH);for(const u of [10.17,12.28])g(u-.09,u+.09,L,SHAFT-.05,21.86,22.2,'#efeeea')}
  // rails: white iron with a pattern of joined rectangles under a wooden hand-rail
  const rail=(a,b,n)=>{const W='#efece4',p=(t,h)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+h,a[2]+(b[2]-a[2])*t];bar(p(0,1),p(1,1),.085,.055,'#5a3422');bar(p(0,.9),p(1,.9),.03,.03,W);bar(p(0,.1),p(1,.1),.03,.03,W);for(let i=0;i<=n;i++)bar(p(i/n,0),p(i/n,.98),.045,.045,W);for(let i=0;i<n;i++){const t=q=>(i+q)/n,lo=i%2?.22:.38,hi=i%2?.62:.78;bar(p(t(.2),lo),p(t(.8),lo),.03,.03,W);bar(p(t(.2),hi),p(t(.8),hi),.03,.03,W);bar(p(t(.2),lo),p(t(.2),hi),.03,.03,W);bar(p(t(.8),lo),p(t(.8),hi),.03,.03,W);bar(p(t(0),.5),p(t(.2),.5),.03,.03,W);bar(p(t(.8),.5),p(t(1),.5),.03,.03,W)}};
  rail([-8.15,TT,10.32],[8.15,TT,10.32],12);for(const k of [-1,1]){rail([k*8.2,TT+.03,10.3],[k*8.2,L+.2,15.5],4);rail([k*10.38,TT+.05,10.3],[k*10.38,TT+.05,15.5],4);rail([k*10.38,TT+.05,15.52],[k*13.2,TT+.05,15.52],2);bar([k*10.28,TT+.9,10.4],[k*10.28,L+.9,15.4],.05,.05,'#5a3422')}
@@ -5837,7 +5836,7 @@ function mfkBuild(){
  // the stage: a blue carpet, the painted sky, curtains with stars
  box('carpet',-9.2,9.2,L,L+.2,17.9,22.1);box('plain',-9.2,9.2,L+.17,L+.203,17.88,17.93,'#1b2f52');
  pic('sky',V(-5.4,L+.35,-21.86),V(10.8,0,0),V(0,TOP-L-.5,0),V(0,0,1));
- for(const k of [-1,1]){pic('star',V(k>0?5.3:-6.9,L+.2,-21.72),V(1.6,0,0),V(0,TOP-L-.3,0),V(0,0,1));pic('star',V(k>0?8.6:-10.2,L+.2,-21.72),V(1.6,0,0),V(0,TOP-L-.3,0),V(0,0,1));for(const [a,b,y] of [[6.85,8.65,L+1.1],[12.1,13.2,L+.05]]){const A=k>0?a:-b,B=k>0?b:-a;box('plain',A,B,y,TOP-.2,21.7,21.78,'#dcd8d8');for(let i=0;i<(b-a)/.3-.5;i++)box('plain',A+i*.3,A+i*.3+.12,y,TOP-.2,21.66,21.72,'#cfcbce')}}
+ for(const k of [-1,1]){pic('star',V(k>0?5.3:-6.9,L+.2,-21.72),V(1.6,0,0),V(0,TOP-L-.3,0),V(0,0,1));pic('star',V(k>0?8.6:-10.2,L+.2,-21.72),V(1.6,0,0),V(0,TOP-L-.3,0),V(0,0,1));for(const [a,b,y] of [[6.85,8.65,L+1.1],[12.35,13.2,L+.05]]){const A=k>0?a:-b,B=k>0?b:-a;box('plain',A,B,y,TOP-.2,21.7,21.78,'#dcd8d8');for(let i=0;i<(b-a)/.3-.5;i++)box('plain',A+i*.3,A+i*.3+.12,y,TOP-.2,21.66,21.72,'#cfcbce')}}
  box('plain',-10.2,10.2,L+.2,L+1.15,21.76,21.86,'#141b38');box('plain',-10.3,10.3,TOP-.35,TOP,21.4,21.5,'#f0eee8');
  // the black cloth with the shining cross
  box('plain',-2.1,2.1,L+.55,L+3.0,21.48,21.56,'#0f1220');bar([.0,L+.62,21.42],[.0,L+2.86,21.42],.17,.05,'#8a6a44');bar([-.78,L+2.12,21.42],[.78,L+2.12,21.42],.05,.17,'#8a6a44');
@@ -5880,7 +5879,7 @@ function mfkBuild(){
  /* ---- doors which open by themselves ---- */
  const leaf=(g,u,q,w,h,c,glassy,list,y0=F,top=0)=>{const d={u,q,k:0,leaf:[],top};if(top){d.u=-u;d.q=MFK.TURN-q}for(const s of [-1,1]){const p=new T.Group(),W=w/2-.01;p.position.set(u+s*w/2,y0,-q);const put=(x,y,a,b,e,cc,op)=>{const o=new T.Mesh(new T.BoxGeometry(a,b,e),op?new T.MeshBasicMaterial({color:cc,transparent:true,opacity:.45,depthWrite:false}):new T.MeshLambertMaterial({color:cc,emissive:cc,emissiveIntensity:.32}));o.position.set(-s*x,y,0);p.add(o)};
    if(glassy){put(.06,h/2,.12,h,.06,c);put(W-.06,h/2,.12,h,.06,c);for(const y of [.12,1,h-.07])put(W/2,y,W,y<.5?.24:.13,.06,c);put(W/2,h/2,W-.2,h-.2,.02,'#9fc0d2',1)}else{put(W/2,h/2,W,h,.05,c);put(W/2,1.5,W*.5,.5,.07,'#d5e3ea')}put(W-.14,1.05,.03,.34,.13,'#c9ced2');g.add(p);d.leaf.push([p,s])}list.push(d)};
- leaf(low,0,.06,2.66,2.5,'#eceff0',true,mfkOwn.doors);leaf(low,-2.2,13.46,1.56,2.27,'#7b8c99',false,mfkOwn.doors);leaf(low,2.2,13.46,1.56,2.27,'#7b8c99',false,mfkOwn.doors);for(const k of [-1,1]){leaf(low,k*5.275,13.42,1.32,2.18,'#6b4328',false,mfkOwn.doors,L);leaf(shell,k*(5.275+MFK.SIDE),13.42,1.32,2.18,'#6b4328',false,mfkOwn.doors,L,1)}
+ leaf(low,0,.06,2.66,2.5,'#eceff0',true,mfkOwn.doors);leaf(low,-2.2,13.46,1.56,2.27,'#7b8c99',false,mfkOwn.doors);leaf(low,2.2,13.46,1.56,2.27,'#7b8c99',false,mfkOwn.doors);
  for(const g of [low,shell])g.traverse(o=>{o.castShadow=false;o.receiveShadow=false;o.userData.noCast=true});
 }
 /* what the big screen shows */
@@ -5904,9 +5903,11 @@ function mfkStep(dt){
  if(!mfkOwn.low&&(close||top))mfkBuild();MFK.now=where;WORLD.roof=!!where;
  if(!mfkOwn.low)return;
  // half way up the stairs one hall takes the place of the other; the steps are the same in both
- if(where==='stairs'&&!duel&&!SIT.at){const Q=top?MFK.TURN-q:q,k=(top?-1:1)*Math.sign(u),n=!top&&Q>7.8?1:top&&Q<7.2?-1:0;if(n){const d=n*(MFK.OFF+k*MFK.SIDE*MFK.c),e=-n*k*MFK.SIDE*MFK.s;mech.shift(d,e);camPos.x+=d;aim.x+=d;mark.position.x+=d;camPos.z+=e;aim.z+=e;mark.position.z+=e;const o=mfkOwn.doors;for(let i=3;i+1<o.length;i+=2){const [a,b]=n>0?[o[i],o[i+1]]:[o[i+1],o[i]];b.k=a.k;b.open=a.open}}}
- const up=player.x>2400;mfkOwn.low.visible=!up&&(close||!!where);mfkOwn.high.visible=up;if(mfkOwn.low.gym)mfkOwn.low.gym.visible=true;
- const L=MFK.lamp;mfkU.hall.value=1.42;if(up){mfkU.hall.value=q>22.2?1.42+(.2+1.45*L.hall-1.42)*Math.min(1,Math.max(0,(24.9-q)/2.7)):.2+1.45*L.hall;mfkU.bulb.value=L.bulb;mfkOwn.glow.color.setRGB(.5+.9*L.bulb,.36+.62*L.bulb,.16+.30*L.bulb);mfkOwn.halo.material.uniforms.px.value=renderer.domElement.height;mfkOwn.fan.rotation.y+=dt*3}
+ if(where==='stairs'&&!duel&&!SIT.at){const Q=top?MFK.TURN-q:q,k=(top?-1:1)*Math.sign(u),n=!top&&Q>7.8?1:top&&Q<7.2?-1:0;if(n){const d=n*(MFK.OFF+k*MFK.SIDE*MFK.c),e=-n*k*MFK.SIDE*MFK.s;mech.shift(d,e);camPos.x+=d;aim.x+=d;mark.position.x+=d;camPos.z+=e;aim.z+=e;mark.position.z+=e;}}
+ const up=player.x>2400,Q=up?MFK.TURN-MFK.to(player.x,z)[1]:q;
+ // from the foot of the stairs the hall is already seen above: its picture is put over the lobby, the sports hall cannot be seen from there
+ const peek=!up&&!duel&&(where==='stairs'||where==='lobby'&&Math.abs(u)>3.4&&q<5.3)?Math.sign(u):0,H=mfkOwn.high;mfkOwn.low.visible=!up&&(close||!!where);H.visible=up||!!peek;mfkOwn.sport.visible=!peek;for(const w of mfkOwn.wings)w.visible=up;H.position.x=MFK.DX+(up?MFK.OFF:-peek*MFK.SIDE*MFK.c);H.position.z=MFK.DZ+(up?0:peek*MFK.SIDE*MFK.s);
+ const L=MFK.lamp;mfkU.hall.value=1.42;if(up||peek){mfkU.hall.value=1.42+(.2+1.45*L.hall-1.42)*Math.min(1,Math.max(0,(Q-6)/7));mfkU.bulb.value=L.bulb;mfkOwn.glow.color.setRGB(.5+.9*L.bulb,.36+.62*L.bulb,.16+.30*L.bulb);mfkOwn.halo.material.uniforms.px.value=renderer.domElement.height;mfkOwn.fan.rotation.y+=dt*3}
  const show=where==='sky'&&!duel;if(skyLamp.hidden===show)skyLamp.hidden=!show;
  mfkT+=dt;if(!up)mfkScreen(mfkT);{const d=WORLD.day?.value??1;mfkOwn.glass.color.setRGB(.10+.86*d,.14+.84*d,.26+.76*d)}
  const men=[[x,z]];if(NET.on)for(const p of NET.players.values())if(!p.away&&p.x!==undefined)men.push([p.x,p.z]);
@@ -5916,6 +5917,169 @@ function mfkStep(dt){
  else if(where==='sky'&&lifeRoam()&&!HIT.down){let best=1.15,at=null;const [a,b]=MFK.to(player.x,player.z);for(const c of MFK.chairs){const d=Math.hypot(c[0]-a,c[1]-b);if(d<best){const w=MFK.at(c[0],c[1]+.05,1);if(men.some((m,i)=>i&&Math.hypot(m[0]-w[0],m[1]-w[1])<.45))continue;best=d;at=c;at.w=[...w,MFK.turn(0,-1)]}}SIT.near=at?{w:at.w,2:at.w[2]}:null}else SIT.near=null;
  const on=!!(SIT.at||SIT.near)&&!duel&&!choosing;if(SIT.el.hidden===on)SIT.el.hidden=!on;const t=SIT.at?'Встать':'Сесть';if(SIT.btn.dataset.t!==t)capBtn(SIT.btn,'sit',t,'U')
 }
+/* ---------- a car made by the player: a text from any chat assistant or a .glb file, straight in the garage ---------- */
+const OWNC={list:[],glb:new Map(),got:new Map()},ownMay=()=>regMember()||ownerIs();
+const OWNC_TASK=`Спроектируй автомобиль для моей 3D-игры. Ответь ОДНИМ блоком кода JSON, без комментариев внутри и без текста до и после.
+
+КАКАЯ МАШИНА НУЖНА: [опиши здесь: тип кузова, характер, цвет, детали]
+
+КООРДИНАТЫ
+- Метры. Ось z вперёд (нос машины там, где z больше), y вверх (земля y=0), x вбок. Середина машины x=0, z=0.
+- Всё, что задано половиной ширины, игра сама отражает влево и вправо.
+
+ПОЛЯ
+"format": всегда "bratva-car"
+"name": название, до 18 букв
+"speed": максимальная скорость, 60–300 км/ч
+"accel": разгон до 100 км/ч, 2.5–14 секунд
+"engine": "v8", "v6", "four", "diesel" или "electric" (звук)
+"paint": цвет кузова "#rrggbb"
+"matte": true для матовой краски, иначе false
+"tinted": true для тёмных стёкол, иначе false
+"wheelRadius": радиус колеса, 0.28–0.55
+"wheels": диски "five", "six", "eight", "ten" или "turbine"
+"axles": [z передней оси, z задней оси], например [1.45, -1.45]
+"body": нижняя часть кузова, от 6 до 16 сечений от заднего бампера к переднему, z строго растёт. Каждое сечение: [z, половина ширины, высота низа, высота подоконной линии, выпуклость капота или багажника 0–0.08]
+"cabin": крыша, от 5 до 14 сечений от заднего стекла к лобовому, z строго растёт. Каждое сечение: [z, высота крыши, половина ширины крыши]. Первое и последнее сечение должны быть на 0.01–0.12 выше подоконной линии кузова в этом месте: там стекло встречается с кузовом
+"windows": боковые окна от заднего к переднему, от 1 до 4 штук. Каждое: [[z низа заднего края, z верха заднего края], [z низа переднего края, z верха переднего края]]. Окна не выходят за cabin
+"windshield": [высота низа, высота верха] лобового стекла
+"rearWindow": [высота низа, высота верха] заднего стекла
+"doors": z вертикальных швов дверей, от переднего к заднему, 2 или 3 числа
+"front": вид передних фар "wide", "twin", "tough", "work", "sport", "edge" или "plain" (без фар, если рисуешь их сам в parts)
+"rear": вид задних фонарей "slim", "tall", "block", "high", "bar", "edge" или "plain"
+"wing": true, если нужно антикрыло
+"rails": true, если нужны рейлинги
+"parts": до 120 своих деталей поверх кузова
+
+ДЕТАЛИ В "parts"
+Простая: {"shape":"box","pos":[x,y,z],"size":[ширина по x, высота по y, длина по z],"rot":[градусы вокруг x, y, z],"color":"#rrggbb","material":"plastic","mirror":true}
+- shape: "box", "sphere", "cylinder" (стоит вертикально, поворачивай через rot), "cone", "wedge" (клин: высокий сзади, острый спереди)
+- material: "paint", "plastic", "metal", "glass", "light" (светится). Для цвета кузова пиши "color":"paint"
+- mirror: true ставит такую же деталь с другой стороны
+Сложная форма: {"vertices":[[x,y,z],...],"faces":[[0,1,2],[0,2,3,4],...],"color":"paint","material":"paint","mirror":true}. Вершины грани перечисляй против часовой стрелки, если смотреть снаружи. Всего во всех деталях не больше 6000 вершин.
+
+ПРАВИЛА
+- Длина машины 3–6.5 м, ширина до 2.3 м (с деталями), высота до 2.6 м. Дорожный просвет не меньше 0.15.
+- Половина ширины кузова у осей на 0.02–0.06 больше, чем посередине: получаются крылья над колёсами.
+- Колёса игра ставит сама. Не рисуй колёса, салон, сиденья и руль.
+- Детали прижимай к кузову: они должны утопать в нём на 1–3 см, а не висеть в воздухе. Половину ширины кузова в нужном z бери из "body".
+- Плавные изгибы: соседние сечения не должны прыгать больше чем на 0.35 по высоте.
+- Придумай собственный дизайн, без логотипов и названий настоящих марок.
+- Перед ответом проверь: JSON без лишних запятых, все числа обычные, z в body и cabin растёт, cabin целиком внутри body по z.
+
+ПРИМЕР ПРАВИЛЬНОГО ОТВЕТА
+{"format":"bratva-car","name":"Пример","speed":200,"accel":6,"engine":"v6","paint":"#1f5c3c","matte":false,"tinted":false,"wheelRadius":0.36,"wheels":"five","axles":[1.4,-1.42],
+"body":[[-2.26,0.66,0.44,0.92,0],[-2.2,0.8,0.34,1.02,0],[-2.02,0.88,0.28,1.04,0],[-1.4,0.92,0.25,1.03,0],[0,0.89,0.24,0.975,0.02],[1,0.9,0.24,0.93,0.03],[1.5,0.91,0.24,0.875,0.05],[1.92,0.84,0.25,0.78,0.05],[2.14,0.73,0.28,0.68,0.03],[2.24,0.58,0.34,0.59,0.02]],
+"cabin":[[-2.1,1.07,0.76],[-1.95,1.38,0.68],[-1.7,1.46,0.65],[-1,1.49,0.64],[0,1.485,0.64],[0.32,1.445,0.64],[0.68,1.29,0.655],[1,1.1,0.7],[1.24,0.95,0.77]],
+"windows":[[[-1.9,-1.7],[-1.14,-1.12]],[[-1.08,-1.06],[-0.34,-0.3]],[[-0.27,-0.3],[0.98,0.34]]],
+"windshield":[1.01,1.39],"rearWindow":[1.14,1.36],"doors":[0.93,-0.3,-1.12],"front":"twin","rear":"tall","wing":false,"rails":true,
+"parts":[{"shape":"box","pos":[0,1.5,-1.9],"size":[1.1,0.03,0.3],"rot":[8,0,0],"color":"paint","material":"paint"},{"shape":"cylinder","pos":[0.5,0.42,2.18],"size":[0.16,0.05,0.16],"rot":[90,0,0],"color":"#fff4d0","material":"light","mirror":true}]}`;
+
+/* ---- the text: only known fields, only sane numbers; what is wrong is said in plain words ---- */
+const ownNum=(v,a,b,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,+v)):d;
+function ownParse(text){
+ const a=text.indexOf('{'),b=text.lastIndexOf('}');if(a<0||b<=a)throw Error('Здесь нет описания машины. Нужен текст, который начинается с { и заканчивается на }');
+ let o;try{o=JSON.parse(text.slice(a,b+1).replace(/[\u201c\u201d\u00ab\u00bb]/g,'"').replace(/\/\/[^\n"]*$/gm,'').replace(/,\s*([}\]])/g,'$1'))}catch(e){const n=+(/position (\d+)/.exec(e.message)?.[1]||0);throw Error('В тексте ошибка'+(n?', строка '+text.slice(a,a+n).split('\n').length:'')+'. Напиши Gemini: «Исправь JSON, он не читается»')}
+ return ownClean(o)}
+function ownClean(o){
+ if(!o||typeof o!=='object')throw Error('Описание машины пустое');
+ const rows=(k,n,min,max,lim)=>{const l=o[k];if(!Array.isArray(l)||l.length<min)throw Error(`Поле "${k}": нужно не меньше ${min} сечений`);const r=l.slice(0,max).map((v,i)=>{if(!Array.isArray(v)||v.length<n)throw Error(`Поле "${k}", сечение ${i+1}: нужно ${n} чисел`);return lim.map(([p,q,d],j)=>{const x=ownNum(v[j],p,q,d);if(x===undefined)throw Error(`Поле "${k}", сечение ${i+1}: число ${j+1} не читается`);return x})}).sort((p,q)=>p[0]-q[0]);return r.filter((v,i)=>!i||v[0]-r[i-1][0]>.015)};
+ const hull=rows('body',4,4,24,[[-3.3,3.3],[.3,1.2],[.12,1.2],[.35,1.9],[0,.12,0]]),cab=rows('cabin',3,4,24,[[-3.3,3.3],[.6,2.7],[.2,1.15]]);
+ for(const h of hull)if(h[3]<h[2]+.08)h[3]=h[2]+.08;
+ let half=Math.max(-hull[0][0],hull.at(-1)[0]);if(half<1.3)throw Error('Машина короче 2,6 м. Проверь z в поле "body"');
+ const mid=(hull[0][0]+hull.at(-1)[0])/2;if(Math.abs(mid)>.02){for(const h of hull)h[0]-=mid;for(const h of cab)h[0]-=mid}half=hull.at(-1)[0];
+ const at=z=>CARS.track(hull,Math.max(hull[0][0],Math.min(half,z)))[3];
+ let c=cab.filter(v=>v[0]>-half+.03&&v[0]<half-.25);if(c.length<4)throw Error('Крыша (cabin) не помещается на кузове');c.forEach((v,i)=>{const w=at(v[0]);v[1]=Math.max(v[1],w+.012);if(!i||i===c.length-1)v[1]=Math.min(v[1],w+.14)});
+ const z0=c[0][0],z1=c.at(-1)[0],top=Math.max(...c.map(v=>v[1])),pair=(v,a,b,d)=>{const p=Array.isArray(v)?v:d,x=ownNum(p[0],a,b,d[0]),y=ownNum(p[1],a,b,d[1]);return x<y?[x,y]:[y,x]};
+ const wz=(v,d)=>ownNum(v-mid,z0+.12,z1-.08,d);let win=(Array.isArray(o.windows)?o.windows:[]).slice(0,5).filter(w=>Array.isArray(w)&&w.length>1&&Array.isArray(w[0])&&Array.isArray(w[1])).map(w=>[[wz(w[0][0],z0+.3),wz(w[0][1],z0+.5)],[wz(w[1][0],0),wz(w[1][1],0)]]).filter(w=>w[1][0]-w[0][0]>.12&&w[1][1]-w[0][1]>.05).sort((p,q)=>p[0][0]-q[0][0]);
+ if(!win.length)win=[[[z0+.35,z0+.65],[-.2,-.2]],[[-.12,-.2],[z1-.25,z1-.9]]];
+ const wf=at(z1),wr=at(z0),shield=pair(o.windshield,wf+.05,top-.04,[wf+.09,top-.09]),back=pair(o.rearWindow,wr+.05,top-.04,[wr+.1,top-.12]);
+ let ax=Array.isArray(o.axles)?o.axles.map(v=>ownNum(v-mid,-half+.35,half-.35,0)):[half*.62,-half*.62];ax=[Math.max(...ax),Math.min(...ax)];if(ax[0]-ax[1]<1.4)ax=[half*.62,-half*.62];
+ const r=ownNum(o.wheelRadius,.28,.55,.36),arch=r*1.18,seams=(Array.isArray(o.doors)?o.doors:[z1-.35,-.2,-1.1]).slice(0,4).map(v=>ownNum(v-(Array.isArray(o.doors)?mid:0),-half+.4,half-.6,0)).sort((p,q)=>q-p);if(seams.length<2)seams.push(seams[0]-1.1);
+ const hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d,of=(v,l,d)=>l.includes(v)?v:d,K={title:'',look:top>2.05?'van':'cross',axles:ax,r,arch,half,hull,cab:c,win,shield,back,seams,face:of(o.front,['wide','twin','tough','work','sport','edge','plain'],'twin'),tail:of(o.rear,['slim','tall','block','high','bar','edge','plain'],'slim'),wheels:{five:'sedan',six:'jeep',eight:'van',ten:'yellow',turbine:'cross'}[o.wheels]||'sedan'};
+ if(o.wing)K.wing=1;if(o.rails)K.rails=1;if(o.matte)K.matt=1;if(o.tinted)K.dark=1;
+ let count=0;const S=['box','sphere','cylinder','cone','wedge'],M=['paint','plastic','metal','glass','light'],v3=(v,a,b,d)=>[0,1,2].map(i=>ownNum(v?.[i],a,b,d));
+ K.parts=(Array.isArray(o.parts)?o.parts:[]).slice(0,160).map(p=>{if(!p||typeof p!=='object')return null;const base={m:of(p.material,M,'plastic'),c:p.color==='paint'?'paint':hex(p.color,p.material==='paint'?'paint':'#17181b'),mirror:!!p.mirror};
+  if(Array.isArray(p.vertices)&&Array.isArray(p.faces)){const v=p.vertices.slice(0,3000).map(q=>{const w=v3(q,-4,4,0);w[2]-=mid;return w});count+=v.length;if(count>6000)return null;const f=p.faces.slice(0,6000).filter(q=>Array.isArray(q)&&q.length>2&&q.length<17&&q.every(k=>Number.isInteger(k)&&k>=0&&k<v.length));return f.length?{...base,v,f}:null}
+  const s=of(p.shape,S,null);if(!s)return null;const q=v3(p.pos,-4,4,0);q[2]-=mid;return{...base,s,p:q,z:v3(p.size,.002,5,.1),r:v3(p.rot,-360,360,0)}}).filter(Boolean);
+ const name=String(o.name||'Моя машина').replace(/[<>&"'`\\]/g,'').trim().slice(0,18)||'Моя машина',speed=ownNum(o.speed,60,300,120),accel=ownNum(o.accel,2.5,14,8);K.title=name;K.fast=speed>145;
+ const sy=Math.max(.34,Math.min(1,top-.97)),sf=Math.max(-.4,Math.min(.9,z1-1.38)),seat=[Math.min(.43,Math.max(.3,CARS.track(hull,0)[1]*.41)),sy,sf,Math.max(z0+.75,sf-1),top>1.9?.03:.13,[.10,.10,.11]];
+ const dash=CARS.track(hull,z1-.17)[3];if(seat[1]>dash-.3)seat[1]=Math.max(.3,dash-.38);
+ return{name,speed,accel,paint:hex(o.paint,'#7d868d'),engine:{v8:'cross',v6:'jeep',four:'sedan',diesel:'van',electric:'blue'}[o.engine]||'sedan',K,seat,raw:o}}
+const ownPace=c=>({vmax:c.speed/3.6*1.012,drive:Math.max(2.2,Math.min(12,31/c.accel+.2))});
+const ownHash=t=>{let a=2166136261,b=5381;for(let i=0;i<t.length;i++){a=Math.imul(a^t.charCodeAt(i),16777619);b=Math.imul(b,33)^t.charCodeAt(i)}return((a>>>0).toString(36)+(b>>>0).toString(36)).slice(0,6).padEnd(6,'0')};
+
+/* ---- the file: a small reader of glTF 2.0 (.glb, or .gltf with everything inside) ---- */
+async function ownGlb(buf){
+ const T3=THREE,bad=m=>{throw Error(m)};if(buf.byteLength>14e6)bad('Файл больше 14 МБ. Уменьши текстуры или число полигонов');
+ const dv=new DataView(buf);let G,bin=null;
+ if(buf.byteLength>20&&dv.getUint32(0,true)===0x46546c67){let at=12;while(at+8<=buf.byteLength){const n=dv.getUint32(at,true),t=dv.getUint32(at+4,true),d=new Uint8Array(buf,at+8,Math.min(n,buf.byteLength-at-8));if(t===0x4e4f534a)G=JSON.parse(new TextDecoder().decode(d));else if(t===0x004e4942)bin=d;at+=8+n}}
+ else{try{G=JSON.parse(new TextDecoder().decode(buf))}catch{bad('Это не похоже на файл .glb')}}
+ if(!G?.meshes)bad('В файле нет моделей');const need=(G.extensionsRequired||[]).filter(e=>/draco|meshopt|basisu/i.test(e));if(need.length)bad('Файл сжат ('+need.join(', ')+'). Сохрани его без сжатия Draco и Meshopt');
+ const buffers=(G.buffers||[]).map((b,i)=>{if(!b.uri)return bin;const m=/^data:[^,]*;base64,(.*)$/s.exec(b.uri);if(!m)bad('Модель состоит из нескольких файлов. Сохрани её одним файлом .glb');return Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))});
+ const view=i=>{const v=G.bufferViews[i],b=buffers[v.buffer||0];return[b,(v.byteOffset||0),v.byteLength,v.byteStride||0]},TYPE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},SIZE={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},READ={5120:'getInt8',5121:'getUint8',5122:'getInt16',5123:'getUint16',5125:'getUint32',5126:'getFloat32'},FULL={5120:127,5121:255,5122:32767,5123:65535};
+ const acc=i=>{const a=G.accessors[i],k=TYPE[a.type],out=new Float32Array(a.count*k);if(a.bufferView===undefined)return[out,k];const [b,o,,st]=view(a.bufferView),s=SIZE[a.componentType],step=st||s*k,d=new DataView(b.buffer,b.byteOffset+o+(a.byteOffset||0)),f=READ[a.componentType],n=a.normalized?FULL[a.componentType]:1;for(let q=0;q<a.count;q++)for(let j=0;j<k;j++)out[q*k+j]=d[f](q*step+j*s,true)/n;return[out,k]};
+ const texs=new Map(),tex=async i=>{if(i===undefined)return null;const s=G.textures?.[i]?.source;if(s===undefined)return null;if(texs.has(s))return texs.get(s);const im=G.images[s];let blob;if(im.bufferView!==undefined){const [b,o,n]=view(im.bufferView);blob=new Blob([b.slice(o,o+n)],{type:im.mimeType||'image/png'})}else if(/^data:/.test(im.uri||''))blob=await(await fetch(im.uri)).blob();else return null;
+  const bm=await createImageBitmap(blob),k=Math.min(1,(PHONE?512:1024)/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.max(1,bm.width*k|0);c.height=Math.max(1,bm.height*k|0);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const t=new T3.CanvasTexture(c);t.flipY=false;t.wrapS=t.wrapT=T3.RepeatWrapping;t.colorSpace=T3.SRGBColorSpace;t.anisotropy=4;texs.set(s,t);return t};
+ const env=CARS.material().envMap,mats=[];for(const m of G.materials||[]){const p=m.pbrMetallicRoughness||{},f=p.baseColorFactor||[1,1,1,1],e=m.emissiveFactor||[0,0,0],see=m.alphaMode==='BLEND'||(m.extensions?.KHR_materials_transmission?.transmissionFactor>0);const q=new T3.MeshStandardMaterial({map:await tex(p.baseColorTexture?.index),roughness:Math.max(.08,p.roughnessFactor??1),metalness:p.metallicRoughnessTexture?0.2:p.metallicFactor??1,envMap:env,envMapIntensity:1.1,side:m.doubleSided?T3.DoubleSide:T3.FrontSide,transparent:see,opacity:see?Math.min(.72,Math.max(.35,f[3])):1,depthWrite:!see,alphaTest:m.alphaMode==='MASK'?.5:0});q.color.setRGB(f[0],f[1],f[2]);q.emissive.setRGB(e[0],e[1],e[2]);q.userData.dry=false;q.name=m.name||'';mats.push(q)}
+ const plain=new T3.MeshStandardMaterial({color:'#9aa1a8',roughness:.5,metalness:.2,envMap:env});
+ // every piece is put into the measures of the whole car; the wheels, if they have names, stay on their own
+ const pieces=[],WH=/(wheel|tire|tyre|rim|kolес|koleso|колес|диск|шина)/i,side=n=>{const s=n.toLowerCase().replace(/[^a-zа-я]+/g,'_');const f=/(^|_)(f|front|fl|fr|lf|rf|перед)/.test(s)||/front|перед/.test(s),b=/(^|_)(rear|back|rl|rr|lr|bl|br|зад)/.test(s)||/rear|back|зад/.test(s);return f&&!b?1:b?-1:0};let tris=0;
+ const walk=(i,M,wheel)=>{const n=G.nodes[i],m=new T3.Matrix4();if(n.matrix)m.fromArray(n.matrix);else m.compose(new T3.Vector3(...(n.translation||[0,0,0])),new T3.Quaternion(...(n.rotation||[0,0,0,1])),new T3.Vector3(...(n.scale||[1,1,1])));m.premultiply(M);const name=(n.name||'')+' '+(G.meshes[n.mesh]?.name||'');const w=wheel||(WH.test(name)&&!/steer|руль|arch/i.test(name)?{name,id:i}:null);
+  if(n.mesh!==undefined)for(const p of G.meshes[n.mesh].primitives){if((p.mode??4)!==4||p.attributes.POSITION===undefined)continue;if(p.extensions?.KHR_draco_mesh_compression)bad('Модель сжата Draco. Сохрани её без сжатия');const g=new T3.BufferGeometry(),[P]=acc(p.attributes.POSITION);g.setAttribute('position',new T3.BufferAttribute(P,3));if(p.attributes.NORMAL!==undefined)g.setAttribute('normal',new T3.BufferAttribute(acc(p.attributes.NORMAL)[0],3));g.setAttribute('uv',new T3.BufferAttribute(p.attributes.TEXCOORD_0!==undefined?acc(p.attributes.TEXCOORD_0)[0]:new Float32Array(P.length/3*2),2));if(p.indices!==undefined)g.setIndex([...acc(p.indices)[0]]);else g.setIndex([...Array(P.length/3).keys()]);if(!g.attributes.normal)g.computeVertexNormals();if(m.determinant()<0){const I=g.index.array;for(let t=0;t<I.length;t+=3)[I[t],I[t+1]]=[I[t+1],I[t]]}g.applyMatrix4(m);tris+=g.index.count/3;pieces.push({g,m:p.material!==undefined?mats[p.material]:plain,w})}
+  for(const k of n.children||[])walk(k,m,w)};
+ const sc=G.scenes?.[G.scene||0]?.nodes||G.nodes.map((_,i)=>i).filter(i=>!G.nodes.some(n=>n.children?.includes(i)));for(const i of sc)walk(i,new T3.Matrix4(),null);
+ if(!pieces.length)bad('В файле нет поверхностей');if(tris>220000)bad('В модели '+Math.round(tris/1000)+' тысяч треугольников. Игра примет до 220 тысяч, лучше до 60');
+ return{pieces,tris,side}}
+// one mesh for one material: the fewer pieces, the smoother the game
+function ownJoin(list){const by=new Map(),out=[];for(const p of list)(by.get(p.m)||by.set(p.m,[]).get(p.m)).push(p.g);for(const [m,gs] of by){let n=0,k=0;for(const g of gs){n+=g.attributes.position.count;k+=g.index.count}const P=new Float32Array(n*3),N=new Float32Array(n*3),U=new Float32Array(n*2),I=new Uint32Array(k);let a=0,b=0;for(const g of gs){P.set(g.attributes.position.array,a*3);N.set(g.attributes.normal.array,a*3);U.set(g.attributes.uv.array,a*2);const q=g.index.array;for(let i=0;i<q.length;i++)I[b+i]=q[i]+a;a+=g.attributes.position.count;b+=q.length}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));out.push([g,m])}return out}
+// size, turn and wheels -> what mech.js needs
+function ownFit(M,o){
+ const T3=THREE,turn=new T3.Matrix4().makeRotationY((o.turn||0)*Math.PI/2),box=new T3.Box3(),v=new T3.Vector3(),P=M.pieces.map(p=>{const g=p.g.clone().applyMatrix4(turn);g.computeBoundingBox();box.union(g.boundingBox);return{...p,g}});box.getSize(v);
+ const len=ownNum(o.len,2.4,7.5,v.z>=3&&v.z<=6.8?v.z:4.7),k=len/(v.z||1),c=box.getCenter(new T3.Vector3()),fit=new T3.Matrix4().makeScale(k,k,k).multiply(new T3.Matrix4().makeTranslation(-c.x,-box.min.y,-c.z));for(const p of P)p.g.applyMatrix4(fit);
+ const groups=new Map();for(const p of P)if(p.w)(groups.get(p.w.id)||groups.set(p.w.id,[]).get(p.w.id)).push(p);
+ // the pieces of one wheel (tyre, rim, disc) lie around one point
+ const wheels=[];for(const g of groups.values()){const b=new T3.Box3();for(const p of g){p.g.computeBoundingBox();b.union(p.g.boundingBox)}const q=b.getCenter(new T3.Vector3()),s=b.getSize(new T3.Vector3());if(s.x>1.1||Math.max(s.y,s.z)>1.5||s.y<.12){for(const p of g)p.w=null;continue}const at=wheels.find(w=>Math.hypot(w.c.x-q.x,w.c.y-q.y,w.c.z-q.z)<.3);if(at){at.l.push(...g);if(s.y>at.r*2){at.c=q;at.r=s.y/2}}else wheels.push({c:q,r:s.y/2,l:g})}
+ const roll=wheels.length>=4&&wheels.length<=6;if(!roll)for(const p of P)p.w=null;const body=ownJoin(P.filter(p=>!p.w)),W=roll?wheels.map(w=>({c:w.c,r:w.r,l:ownJoin(w.l.map(p=>{p.g.translate(-w.c.x,-w.c.y,-w.c.z);return p}))})):[],zs=W.map(w=>w.c.z),half=len/2,r=roll?Math.max(...W.map(w=>w.r)):.36;
+ const ax=roll?[Math.max(...zs),Math.min(...zs)]:[half*.62,-half*.62];
+ const glb=(T,root,shell)=>{const put=(l,to)=>{for(const [g,m] of l){const o=new T.Mesh(g,m);o.castShadow=!m.transparent;o.receiveShadow=true;if(m.transparent)o.renderOrder=3;to.add(o)}};put(body,shell);const ws=W.map(w=>{const pivot=new T.Group(),wheel=new T.Group();pivot.position.copy(w.c);pivot.add(wheel);root.add(pivot);put(w.l,wheel);return{pivot,wheel,front:w.c.z>(ax[0]+ax[1])/2}});return{wheels:ws}};
+ return{K:{axles:ax,r,half},glb,len,wide:v.x*k,high:v.y*k,roll}}
+
+/* ---- the list is kept on the device: texts in localStorage, files in IndexedDB ---- */
+const ownBase=()=>new Promise((yes,no)=>{const q=indexedDB.open('bratva-cars',1);q.onupgradeneeded=()=>q.result.createObjectStore('glb');q.onsuccess=()=>yes(q.result);q.onerror=()=>no(q.error)}),ownDbDo=async(mode,f)=>{const d=await ownBase();return new Promise((yes,no)=>{const t=d.transaction('glb',mode),r=f(t.objectStore('glb'));t.oncomplete=()=>{yes(r?.result);d.close()};t.onerror=()=>{no(t.error);d.close()}})};
+const ownSave=()=>{try{localStorage.setItem('bratva-cars',JSON.stringify(OWNC.list));return true}catch{return false}};
+function ownPut(id,c){const p=ownPace(c);mech.own(id,{title:c.name,K:c.K,seat:c.seat,engine:c.engine,paint:c.paint,...p})}
+async function ownPutFile(id,o,buf){let M=OWNC.glb.get(id);if(!M){M=await ownGlb(buf);OWNC.glb.set(id,M)}const f=ownFit(M,o);mech.own(id,{title:o.name,K:f.K,glb:f.glb,engine:({v8:'cross',v6:'jeep',four:'sedan',diesel:'van',electric:'blue'})[o.engine]||'cross',paint:'#7d868d',...ownPace(o)});return{...f,tris:M.tris}}
+setTimeout(async()=>{try{OWNC.list=JSON.parse(localStorage.getItem('bratva-cars')||'[]').filter(o=>o&&/^own[a-z0-9]{6}$/.test(o.id))}catch{OWNC.list=[]}for(const o of OWNC.list)try{if(o.raw)ownPut(o.id,ownClean(o.raw));else{const b=await ownDbDo('readonly',s=>s.get(o.id));if(!b)throw 0;await ownPutFile(o.id,o,b)}o.ok=true}catch(e){console.warn('own car',o.id,e)}},0);
+
+/* ---- friends see it too: the text goes at once, a file only over a direct line and up to 3 MB ---- */
+function ownSend(id,only){const o=OWNC.list.find(q=>q.id===id);if(!o||!NET.on)return;const to=only?[only]:[...NET.players.keys()];if(o.raw){for(const p of to){const d=JSON.stringify(o.raw).match(/[\s\S]{1,3000}/g);if(d.length>40)return;d.forEach((s,i)=>setTimeout(()=>{if(NET.on&&NET.players.has(p))NET.bus.send(p,{k:'oc',id,i,n:d.length,d:s})},i*60))}return}
+ ownDbDo('readonly',s=>s.get(id)).then(b=>{if(!b||b.byteLength>3e6)return;const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=8190)s+=btoa(String.fromCharCode(...u.subarray(i,i+8190)));const d=s.match(/[\s\S]{1,12000}/g),{name,speed,accel,engine,turn,len}=o;for(const p of to)if(NET.bus.isDirect(p))d.forEach((q,i)=>setTimeout(()=>{if(NET.on&&NET.players.has(p)&&NET.bus.isDirect(p))NET.bus.send(p,{k:'oc',id,i,n:d.length,d:q,...i?{}:{o:{name,speed,accel,engine,turn,len}}})},i*45))}).catch(()=>{})}
+function ownGot(p,m){
+ if(typeof m.id!=='string'||!/^own[a-z0-9]{6}$/.test(m.id)||OWNC.list.some(o=>o.id===m.id)||typeof m.d!=='string'||m.d.length>12000||!(m.n>0&&m.n<=360)||!(m.i>=0&&m.i<m.n))return;const key=p.id+m.id;if(OWNC.got.get(key)===true)return;if(OWNC.got.size>24&&!OWNC.got.has(key))return;
+ let g=OWNC.got.get(key);if(!g||g.n!==m.n){g={n:m.n,d:[],c:0,o:null};OWNC.got.set(key,g)}if(m.o&&typeof m.o==='object')g.o=m.o;if(g.d[m.i|0]===undefined){g.d[m.i|0]=m.d;g.c++}if(g.c<g.n)return;OWNC.got.set(key,true);
+ try{const s=g.d.join('');if(!g.o){ownPut(m.id,ownClean(JSON.parse(s)));return}const u=Uint8Array.from(atob(s),c=>c.charCodeAt(0)),o={name:String(g.o.name||'Машина').replace(/[<>&"'`\\]/g,'').slice(0,18),speed:ownNum(g.o.speed,60,300,120),accel:ownNum(g.o.accel,2.5,14,8),engine:g.o.engine,turn:g.o.turn&3,len:ownNum(g.o.len,2.4,7.5,undefined)};ownPutFile(m.id,o,u.buffer).catch(()=>{})}catch(e){console.warn('own car of a friend',e)}}
+
+/* ---- the window ---- */
+{const w=document.createElement('div');w.id='ownCar';w.className='win';w.hidden=true;document.body.append(w);let now=null,then=()=>{};
+ const say=(t,bad)=>{const e=w.querySelector('.say');e.textContent=t;e.classList.toggle('bad',!!bad)},$$=s=>w.querySelector(s);
+ function draw(){w.innerHTML=`<div class="box wide"><header><b>Своя машина</b><button data-x class="main">Закрыть</button></header>
+ <section><h3>1. Задание для Gemini</h3><p>Скопируй, вставь в Gemini и напиши в нём, какую машину хочешь. Ответ придёт текстом.</p><div class="line"><button data-copy>Скопировать задание</button><button data-save>Сохранить задание файлом</button></div></section>
+ <section><h3>2. Ответ</h3><textarea rows="4" spellcheck="false" placeholder="Вставь сюда ответ Gemini целиком"></textarea><div class="line"><button data-read class="main">Собрать машину</button><button data-file>Загрузить файл .glb</button><input type="file" accept=".glb,.gltf,model/gltf-binary,application/octet-stream" hidden></div><p class="say"></p></section>
+ <section class="made" hidden><h3>3. Проверка</h3><div class="look"><img alt="" width="288" height="162"><div><label>Название<input name="name" maxlength="18" autocomplete="off"></label><label><span>Скорость <b data-v="speed"></b></span><input type="range" name="speed" min="60" max="300" step="5"></label><label><span>Разгон до 100 <b data-v="accel"></b></span><input type="range" name="accel" min="2.5" max="14" step=".1"></label><label class="glb"><span>Длина <b data-v="len"></b></span><input type="range" name="len" min="2.5" max="7" step=".05"></label><div class="line glb"><button data-turn>Повернуть на 90°</button></div></div></div><button data-add class="main">Добавить в гараж</button></section></div>`}
+ const shot=()=>{try{$$('.look img').src=NET.carPhoto(now.id,now.o.paint||'#7d868d',true)}catch(e){console.warn(e)}},vals=()=>{const o=now.o;$$('[data-v=speed]').textContent=Math.round(o.speed)+' км/ч';$$('[data-v=accel]').textContent=o.accel.toFixed(1).replace('.',',')+' с';if(now.buf)$$('[data-v=len]').textContent=o.len.toFixed(2).replace('.',',')+' м'};
+ const show=()=>{$$('.made').hidden=false;for(const e of w.querySelectorAll('.glb'))e.hidden=!now.buf;for(const k of ['name','speed','accel','len'])if(now.o[k]!==undefined)$$(`[name=${k}]`).value=now.o[k];vals();shot();$$('.made').scrollIntoView({block:'nearest'})};
+ const drop=()=>{if(now&&!OWNC.list.some(o=>o.id===now.id)){mech.ownGone(now.id);OWNC.glb.delete(now.id)}now=null};
+ const read=()=>{const t=$$('textarea').value;try{const c=ownParse(t),id='own'+ownHash(JSON.stringify(c.raw));drop();ownPut(id,c);NET.carPhoto(id,c.paint,true);now={id,o:{name:c.name,speed:c.speed,accel:c.accel,paint:c.paint,raw:c.raw}};say('Машина собрана.');show()}catch(e){say(/^[А-ЯЁ]/.test(e.message)?e.message:'Машину не удалось собрать: '+e.message,true);$$('.made').hidden=true}};
+ const load=async f=>{say('Читаю файл…');try{const buf=await f.arrayBuffer(),u=new Uint8Array(buf),id='own'+ownHash(f.name+f.size+u.slice(0,4000).join()+u.slice(-4000).join()),o={name:f.name.replace(/\.\w+$/,'').replace(/[<>&"'`\\]/g,'').slice(0,18)||'Моя машина',speed:180,accel:6,engine:'v8',turn:0};drop();const r=await ownPutFile(id,o,buf);o.len=r.len;now={id,o,buf};say(`Модель прочитана, треугольников: ${Math.round(r.tris).toLocaleString('ru')}. ${r.roll?'Колёса найдены, они крутятся.':'Отдельных колёс в модели нет, поэтому крутиться они не будут.'} Нос должен смотреть вправо и к тебе.`);show()}catch(e){say(/^[А-ЯЁ]/.test(e.message)?e.message:'Файл не читается: '+e.message,true);$$('.made').hidden=true}};
+ const redo=()=>{clearTimeout(redo.t);redo.t=setTimeout(()=>{if(!now)return;if(now.buf)ownPutFile(now.id,now.o,now.buf).then(shot);else{const c=ownClean({...now.o.raw,name:now.o.name,speed:now.o.speed,accel:now.o.accel});ownPut(now.id,c)}},120)};
+ const add=async()=>{const {id,o,buf}=now,rec={id,name:o.name,speed:o.speed,accel:o.accel,paint:o.paint,...o.raw?{raw:{...o.raw,name:o.name,speed:o.speed,accel:o.accel}}:{engine:o.engine,turn:o.turn,len:o.len}};try{if(buf)await ownDbDo('readwrite',s=>s.put(buf,id));if(rec.raw)ownPut(id,ownClean(rec.raw));rec.ok=true;OWNC.list=[...OWNC.list.filter(q=>q.id!==id),rec].slice(-12);if(!ownSave())throw Error('На устройстве не хватает места');ownSend(id);notify('«'+o.name+'» в гараже');haptic('good');w.hidden=true;now=null;then()}catch(e){say('Не получилось сохранить: '+e.message,true)}};
+ w.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')w.querySelector('[data-x]').click()});for(const n of ['keyup','keypress','pointerdown','touchstart','wheel'])w.addEventListener(n,e=>e.stopPropagation());
+ w.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('x'in d){drop();w.hidden=true;then()}else if('copy'in d){try{await navigator.clipboard.writeText(OWNC_TASK);b.textContent='Скопировано';setTimeout(()=>{b.textContent='Скопировать задание'},2500)}catch{$$('textarea').value=OWNC_TASK;$$('textarea').select();say('Выдели и скопируй текст из поля')}}else if('save'in d){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([OWNC_TASK],{type:'text/plain;charset=utf-8'}));a.download='Zadanie-mashina.txt';a.click()}else if('read'in d)read();else if('file'in d)$$('input[type=file]').click();else if('turn'in d){now.o.turn=((now.o.turn||0)+1)%4;redo()}else if('add'in d)add()};
+ w.oninput=e=>{const t=e.target;if(!now||!t.name)return;now.o[t.name]=t.name==='name'?t.value.replace(/[<>&"'`\\]/g,'').slice(0,18)||'Моя машина':+t.value;vals();redo()};w.onchange=e=>{if(e.target.type==='file'){const f=e.target.files[0];e.target.value='';if(f)load(f)}};
+ OWNC.open=back=>{then=back||(()=>{});draw();w.hidden=false};
+ OWNC.drop=id=>{OWNC.list=OWNC.list.filter(o=>o.id!==id);ownSave();mech.ownGone(id);OWNC.glb.delete(id);ownDbDo('readwrite',s=>s.delete(id)).catch(()=>{})}}
 /* ---------- a trip to another place: a short dark screen, then the car (with everybody in it) stands there ---------- */
 const TRIP={busy:false,x:0,z:0,heat:0,puffs:null,wait:0};
 const tripEl=document.createElement('div');tripEl.id='trip';tripEl.hidden=true;tripEl.innerHTML='<div><b></b><small></small><i><u></u></i></div>';document.body.append(tripEl);
@@ -6121,7 +6285,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=93;
+const UI_VERSION=94;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

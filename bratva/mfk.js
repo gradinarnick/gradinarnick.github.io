@@ -21,7 +21,7 @@ const MFK=(()=>{const X=-15.45,Z=100.9,RY=Math.atan2(5.8,-21.2),D=50.6,E=6.8,c=M
  both(lobby,.8,2.5,2.3,2.5,9);both(lobby,3.9,2.5,4.25,2.5,9);both(lobby,4.15,2.5,4.15,6.75,9);both(lobby,6.4,.3,6.4,6.8,9);
  const gym=[[-1.4,6.72,1.4,6.72,9]],sky=[[-13.4,6.75,13.4,6.75,12]];both(gym,3,6.72,13.4,6.72,9);both(gym,13.35,6.7,13.35,43.5,12);gym.push([-13.4,43.5,13.4,43.5,12]);both(gym,5.1,38.6,13.4,38.6,9);both(gym,5.1,38.6,5.1,43.5,9);
  both(gym,4.25,6.9,6.35,6.9,9);
-both(sky,13.3,6.7,13.3,22.2,12);both(sky,11.92,22.15,13.3,22.15,12);sky.push([-10.53,22.15,10.53,22.15,12],[-8.1,10.34,8.1,10.34,T+1]);both(sky,8.2,10.3,8.2,15.5,T);both(sky,10.36,10.3,10.36,15.5,T);both(sky,10.36,15.55,13.3,15.55,T+1);
+both(sky,13.3,6.7,13.3,22.2,12);both(sky,12.27,22.15,13.3,22.15,12);sky.push([-10.16,22.15,10.16,22.15,12],[-8.1,10.34,8.1,10.34,T+1]);both(sky,8.2,10.3,8.2,15.5,T);both(sky,10.36,10.3,10.36,15.5,T);both(sky,10.36,15.55,13.3,15.55,T+1);
  for(const w of lobby){w[1]=deep(w[1]);w[3]=deep(w[3])}for(const w of gym){w[1]+=E;w[3]+=E}
  // the plain outside: the side and back walls of the house
  M.solids=[];for(const [u0,q0,u1,q1,h] of [...lobby,...gym])M.solids.push([u0,q0,u1,q1,h,0]);for(const [u0,q0,u1,q1,h] of lobby)for(const k of [-1,1])if((u0+u1)*k>=0){const a=-(u0+k*SIDE),b=-(u1+k*SIDE);M.solids.push([Math.min(a,b),TURN-Math.max(q0,q1),Math.max(a,b),TURN-Math.min(q0,q1),12,1])}for(const w of sky)M.solids.push([...w,1]);both(M.solids,1.35,.1,13.7,.1,12);for(const w of M.solids)w[5]??=0;
