@@ -5919,7 +5919,7 @@ function mfkStep(dt){
 }
 /* ---------- a car made by the player: a text from any chat assistant or a .glb file, straight in the garage ---------- */
 const OWNC={list:[],glb:new Map(),got:new Map()},ownMay=()=>regMember()||ownerIs();
-const OWNC_TASK=`Спроектируй автомобиль для моей 3D-игры. Ответь ОДНИМ блоком кода JSON, без комментариев внутри и без текста до и после.
+const OWNC_TASK=`Спроектируй автомобиль для моей 3D-игры. Результат: ОДИН файл mashina.json. Если не можешь создать файл, выведи его содержимое одним блоком кода JSON, без комментариев внутри и без текста до и после.
 
 КАКАЯ МАШИНА НУЖНА: [опиши здесь: тип кузова, характер, цвет, детали]
 
@@ -5967,7 +5967,7 @@ const OWNC_TASK=`Спроектируй автомобиль для моей 3D-
 - Придумай собственный дизайн, без логотипов и названий настоящих марок.
 - Перед ответом проверь: JSON без лишних запятых, все числа обычные, z в body и cabin растёт, cabin целиком внутри body по z.
 
-ПРИМЕР ПРАВИЛЬНОГО ОТВЕТА
+ОБРАЗЕЦ ФАЙЛА mashina.json
 {"format":"bratva-car","name":"Пример","speed":200,"accel":6,"engine":"v6","paint":"#1f5c3c","matte":false,"tinted":false,"wheelRadius":0.36,"wheels":"five","axles":[1.4,-1.42],
 "body":[[-2.26,0.66,0.44,0.92,0],[-2.2,0.8,0.34,1.02,0],[-2.02,0.88,0.28,1.04,0],[-1.4,0.92,0.25,1.03,0],[0,0.89,0.24,0.975,0.02],[1,0.9,0.24,0.93,0.03],[1.5,0.91,0.24,0.875,0.05],[1.92,0.84,0.25,0.78,0.05],[2.14,0.73,0.28,0.68,0.03],[2.24,0.58,0.34,0.59,0.02]],
 "cabin":[[-2.1,1.07,0.76],[-1.95,1.38,0.68],[-1.7,1.46,0.65],[-1,1.49,0.64],[0,1.485,0.64],[0.32,1.445,0.64],[0.68,1.29,0.655],[1,1.1,0.7],[1.24,0.95,0.77]],
@@ -5978,7 +5978,7 @@ const OWNC_TASK=`Спроектируй автомобиль для моей 3D-
 /* ---- the text: only known fields, only sane numbers; what is wrong is said in plain words ---- */
 const ownNum=(v,a,b,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(a,Math.min(b,+v)):d;
 function ownParse(text){
- const a=text.indexOf('{'),b=text.lastIndexOf('}');if(a<0||b<=a)throw Error('Здесь нет описания машины. Нужен текст, который начинается с { и заканчивается на }');
+ const f=[...text.matchAll(/\{\s*"format"/g)].at(-1),a=f?f.index:text.indexOf('{'),b=text.lastIndexOf('}');if(a<0||b<=a)throw Error('Здесь нет описания машины. Нужен текст, который начинается с { и заканчивается на }');
  let o;try{o=JSON.parse(text.slice(a,b+1).replace(/[\u201c\u201d\u00ab\u00bb]/g,'"').replace(/\/\/[^\n"]*$/gm,'').replace(/,\s*([}\]])/g,'$1'))}catch(e){const n=+(/position (\d+)/.exec(e.message)?.[1]||0);throw Error('В тексте ошибка'+(n?', строка '+text.slice(a,a+n).split('\n').length:'')+'. Напиши Gemini: «Исправь JSON, он не читается»')}
  return ownClean(o)}
 function ownClean(o){
@@ -6065,14 +6065,14 @@ function ownGot(p,m){
 {const w=document.createElement('div');w.id='ownCar';w.className='win';w.hidden=true;document.body.append(w);let now=null,then=()=>{};
  const say=(t,bad)=>{const e=w.querySelector('.say');e.textContent=t;e.classList.toggle('bad',!!bad)},$$=s=>w.querySelector(s);
  function draw(){w.innerHTML=`<div class="box wide"><header><b>Своя машина</b><button data-x class="main">Закрыть</button></header>
- <section><h3>1. Задание для Gemini</h3><p>Скопируй, вставь в Gemini и напиши в нём, какую машину хочешь. Ответ придёт текстом.</p><div class="line"><button data-copy>Скопировать задание</button><button data-save>Сохранить задание файлом</button></div></section>
- <section><h3>2. Ответ</h3><textarea rows="4" spellcheck="false" placeholder="Вставь сюда ответ Gemini целиком"></textarea><div class="line"><button data-read class="main">Собрать машину</button><button data-file>Загрузить файл .glb</button><input type="file" accept=".glb,.gltf,model/gltf-binary,application/octet-stream" hidden></div><p class="say"></p></section>
+ <section><h3>1. Задание для Gemini</h3><p>Скопируй, вставь в Gemini и допиши, какую машину хочешь. Gemini сделает файл .json или даст его текстом.</p><div class="line"><button data-copy>Скопировать задание</button><button data-save>Сохранить задание файлом</button></div></section>
+ <section><h3>2. Готовая машина</h3><button data-file class="main">Загрузить файл .json или .glb</button><textarea rows="4" spellcheck="false" placeholder="Или вставь сюда ответ Gemini текстом"></textarea><div class="line"><button data-read>Собрать из текста</button><input type="file" accept=".json,.txt,.glb,.gltf,application/json,text/plain,model/gltf-binary,application/octet-stream" hidden></div><p class="say"></p></section>
  <section class="made" hidden><h3>3. Проверка</h3><div class="look"><img alt="" width="288" height="162"><div><label>Название<input name="name" maxlength="18" autocomplete="off"></label><label><span>Скорость <b data-v="speed"></b></span><input type="range" name="speed" min="60" max="300" step="5"></label><label><span>Разгон до 100 <b data-v="accel"></b></span><input type="range" name="accel" min="2.5" max="14" step=".1"></label><label class="glb"><span>Длина <b data-v="len"></b></span><input type="range" name="len" min="2.5" max="7" step=".05"></label><div class="line glb"><button data-turn>Повернуть на 90°</button></div></div></div><button data-add class="main">Добавить в гараж</button></section></div>`}
  const shot=()=>{try{$$('.look img').src=NET.carPhoto(now.id,now.o.paint||'#7d868d',true)}catch(e){console.warn(e)}},vals=()=>{const o=now.o;$$('[data-v=speed]').textContent=Math.round(o.speed)+' км/ч';$$('[data-v=accel]').textContent=o.accel.toFixed(1).replace('.',',')+' с';if(now.buf)$$('[data-v=len]').textContent=o.len.toFixed(2).replace('.',',')+' м'};
  const show=()=>{$$('.made').hidden=false;for(const e of w.querySelectorAll('.glb'))e.hidden=!now.buf;for(const k of ['name','speed','accel','len'])if(now.o[k]!==undefined)$$(`[name=${k}]`).value=now.o[k];vals();shot();$$('.made').scrollIntoView({block:'nearest'})};
  const drop=()=>{if(now&&!OWNC.list.some(o=>o.id===now.id)){mech.ownGone(now.id);OWNC.glb.delete(now.id)}now=null};
  const read=()=>{const t=$$('textarea').value;try{const c=ownParse(t),id='own'+ownHash(JSON.stringify(c.raw));drop();ownPut(id,c);NET.carPhoto(id,c.paint,true);now={id,o:{name:c.name,speed:c.speed,accel:c.accel,paint:c.paint,raw:c.raw}};say('Машина собрана.');show()}catch(e){say(/^[А-ЯЁ]/.test(e.message)?e.message:'Машину не удалось собрать: '+e.message,true);$$('.made').hidden=true}};
- const load=async f=>{say('Читаю файл…');try{const buf=await f.arrayBuffer(),u=new Uint8Array(buf),id='own'+ownHash(f.name+f.size+u.slice(0,4000).join()+u.slice(-4000).join()),o={name:f.name.replace(/\.\w+$/,'').replace(/[<>&"'`\\]/g,'').slice(0,18)||'Моя машина',speed:180,accel:6,engine:'v8',turn:0};drop();const r=await ownPutFile(id,o,buf);o.len=r.len;now={id,o,buf};say(`Модель прочитана, треугольников: ${Math.round(r.tris).toLocaleString('ru')}. ${r.roll?'Колёса найдены, они крутятся.':'Отдельных колёс в модели нет, поэтому крутиться они не будут.'} Нос должен смотреть вправо и к тебе.`);show()}catch(e){say(/^[А-ЯЁ]/.test(e.message)?e.message:'Файл не читается: '+e.message,true);$$('.made').hidden=true}};
+ const load=async f=>{say('Читаю файл…');try{const buf=await f.arrayBuffer(),u=new Uint8Array(buf);if(new DataView(buf).getUint32(0,true)!==0x46546c67&&buf.byteLength<2e6){const t=new TextDecoder().decode(u);if(!/"meshes"\s*:/.test(t)){$$('textarea').value=t;read();return}}const id='own'+ownHash(f.name+f.size+u.slice(0,4000).join()+u.slice(-4000).join()),o={name:f.name.replace(/\.\w+$/,'').replace(/[<>&"'`\\]/g,'').slice(0,18)||'Моя машина',speed:180,accel:6,engine:'v8',turn:0};drop();const r=await ownPutFile(id,o,buf);o.len=r.len;now={id,o,buf};say(`Модель прочитана, треугольников: ${Math.round(r.tris).toLocaleString('ru')}. ${r.roll?'Колёса найдены, они крутятся.':'Отдельных колёс в модели нет, поэтому крутиться они не будут.'} Нос должен смотреть вправо и к тебе.`);show()}catch(e){say(/^[А-ЯЁ]/.test(e.message)?e.message:'Файл не читается: '+e.message,true);$$('.made').hidden=true}};
  const redo=()=>{clearTimeout(redo.t);redo.t=setTimeout(()=>{if(!now)return;if(now.buf)ownPutFile(now.id,now.o,now.buf).then(shot);else{const c=ownClean({...now.o.raw,name:now.o.name,speed:now.o.speed,accel:now.o.accel});ownPut(now.id,c)}},120)};
  const add=async()=>{const {id,o,buf}=now,rec={id,name:o.name,speed:o.speed,accel:o.accel,paint:o.paint,...o.raw?{raw:{...o.raw,name:o.name,speed:o.speed,accel:o.accel}}:{engine:o.engine,turn:o.turn,len:o.len}};try{if(buf)await ownDbDo('readwrite',s=>s.put(buf,id));if(rec.raw)ownPut(id,ownClean(rec.raw));rec.ok=true;OWNC.list=[...OWNC.list.filter(q=>q.id!==id),rec].slice(-12);if(!ownSave())throw Error('На устройстве не хватает места');ownSend(id);notify('«'+o.name+'» в гараже');haptic('good');w.hidden=true;now=null;then()}catch(e){say('Не получилось сохранить: '+e.message,true)}};
  w.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')w.querySelector('[data-x]').click()});for(const n of ['keyup','keypress','pointerdown','touchstart','wheel'])w.addEventListener(n,e=>e.stopPropagation());
@@ -6285,7 +6285,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=94;
+const UI_VERSION=95;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
