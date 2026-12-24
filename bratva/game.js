@@ -6663,10 +6663,10 @@ function tripStep(dt){
  if(!TRIP.busy&&!mech.riding){if(here){const [u,v]=BATH.to(player.x,player.z);if(Math.abs(u)>65&&v>82)tripHome()}else{const [e,n]=N.inv(player.x,player.z);if(n>2262&&e>1370&&e<1475)tripBath()}}
  if(!here){if(TRIP.puffs)for(const s of TRIP.puffs)s.visible=false;return}
  // steam over the hot stones and the water
- const [u,v]=BATH.to(player.x,player.z),room=BATH.room(u,v),near=v<-15&&v>-40&&u>18&&u<33;bathShower(dt,u,v);
+ const [u,v]=BATH.to(player.x,player.z),room=BATH.room(u,v),near=v<-35&&v>-48&&u>-2&&u<33;bathShower(dt,u,v);
  if(near&&!TRIP.puffs)TRIP.puffs=Array.from({length:PHONE?9:18},(_,i)=>{const s=new T.Sprite(new T.SpriteMaterial({map:rcPuff(),color:'#ffffff',transparent:true,opacity:0,depthWrite:false}));s.t=i/18*5;s.k=i%4===3;scene.add(s);return s});
- if(TRIP.puffs)for(const s of TRIP.puffs){s.visible=near;if(!near)continue;s.t-=dt;if(s.t<=0){s.t=4+Math.random()*2;s.l=s.t;const [x,z]=s.k?BATH.at(19.3+Math.random()*3.4,-32+Math.random()*3.2):BATH.at(19+Math.random()*9,-25+Math.random()*8.6);s.position.set(x,s.k?1.6:2.4+Math.random()*2,z);s.d=Math.random()*.3}const q=1-s.t/(s.l||5);s.position.y+=dt*(.16+s.d);s.scale.setScalar(1.1+q*2.2);s.material.opacity=(s.k?.12:.2)*Math.sin(Math.PI*Math.min(1,q))}
- if(room==='ent'&&Math.hypot(u,v+24)<1.9){if(!TRIP.paid){TRIP.paid=true;notify('Касса: сегодня баня за счёт Клауса');haptic('pick')}}else if(!room)TRIP.paid=false;
+ if(TRIP.puffs)for(const s of TRIP.puffs){s.visible=near;if(!near)continue;s.t-=dt;if(s.t<=0){s.t=4+Math.random()*2;s.l=s.t;const [x,z]=s.k?BATH.at(BATH.pool[0]+.3+Math.random()*3.4,BATH.pool[2]+.3+Math.random()*3.4):BATH.at(-1+Math.random()*6.4,-46+Math.random()*8);s.position.set(x,s.k?1.6:2.4+Math.random()*2,z);s.d=Math.random()*.3}const q=1-s.t/(s.l||5);s.position.y+=dt*(.16+s.d);s.scale.setScalar(1.1+q*2.2);s.material.opacity=(s.k?.12:.2)*Math.sin(Math.PI*Math.min(1,q))}
+ if(room==='ent'&&Math.hypot(u-2.4,v+21.6)<1.9){if(!TRIP.paid){TRIP.paid=true;notify('Касса: сегодня баня за счёт Клауса');haptic('pick')}}else if(!room)TRIP.paid=false;
  if(room==='steam'){TRIP.heat+=dt;if(TRIP.heat>11&&!TRIP.done){TRIP.done=true;notify('Хорошо прогрелся. Теперь в купель!');haptic('good')}}else if(TRIP.done&&room==='wash'&&BATH.ground(player.x,player.z)<.3){TRIP.done=false;TRIP.heat=0;notify('С лёгким паром!');haptic('good')}
  else if(room!=='wash'&&room!=='steam')TRIP.heat=0;
 }
@@ -6704,7 +6704,7 @@ function sitUp(){const s=SIT.at;if(!s)return;SIT.at=null;SIT.near=null;player.x=
 /* ---- doors which open before a guest: into the bath, into the washing room, into the steam room ---- */
 function bathDoors(){
  const L=[],wood=movesMat(0x8a5426,{roughness:.5,emissive:0x3a2210}),dark=movesMat(0x3a2413,{roughness:.6,emissive:0x140c06}),iron=movesMat(0x34343a,{metalness:.5,roughness:.45,emissive:0x0e0e10}),steel=movesMat(0xc9ced4,{metalness:.8,roughness:.3}),glass=movesMat(0xcfe5ee,{transparent:true,opacity:.42,roughness:.15,emissive:0x2a3a40,depthWrite:false}),F=BATH.FLOOR;
- for(const [u,v,w,h,kind,turn] of [[0,-15.42,2,2.34,'iron'],[23,-37,1.72,2.47,'glass',1],[25.4,-37,1.72,2.47,'glass',1],[21.2,-26,1.72,2.47,'wood']]){const d={u,v,k:0,open:false,leaf:[]};
+ for(const [u,v,w,h,kind,turn] of [[0,-15.42,2,2.34,'iron'],[29.2,-36,1.72,2.47,'glass'],[6.1,-44.7,1.52,2.47,'wood',1],[-5.4,-22.2,1.82,2.57,'glass',1],[-5.4,-29.6,1.82,2.57,'glass',1]]){const d={u,v,k:0,open:false,leaf:[]};
   for(const s of [-1,1]){const g=new T.Group(),W=w/2-.015,body_=kind==='iron'?iron:wood;const post=new T.Group();post.position.set(BATH.X+u,F,BATH.Z+v);post.rotation.y=turn?Math.PI/2:0;g.position.x=s*w/2;post.add(g);const box=(m,x,y,z,a,b,c)=>{const o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(-s*x,y,z);g.add(o)};
    if(kind==='wood'){for(let i=0;i<5;i++)box(i%2?wood:dark,W*(i+.5)/5,h/2,0,W/5-.008,h-.03,.07);for(const y of [.4,h-.45]){box(dark,W/2,y,.05,W-.04,.16,.04);box(dark,W/2,y,-.05,W-.04,.16,.04)}}
    else if(kind==='glass'){box(wood,.06,h/2,0,.12,h-.03,.07);box(wood,W-.06,h/2,0,.12,h-.03,.07);for(const y of [.1,1.05,h-.1])box(wood,W/2,y,0,W-.02,.18,.07);box(glass,W/2,h/2+.05,0,W-.2,h-.3,.02)}
@@ -6713,10 +6713,10 @@ function bathDoors(){
   L.push(d)}return L}
 // water runs from the round head while somebody stands under it
 function bathShower(dt,u,v){
- let on=-1;if(!mech.driving)BATH.showers.forEach(([a,b,side],i)=>{if(Math.hypot(u-(side?a-.3:a),v-(side?b:b-.3))<.62)on=i});
+ let on=-1;if(!mech.driving)BATH.showers.forEach(([a,b,side],i)=>{if(Math.hypot(u-(side?a+.25:a),v-(side?b:b-.25))<.62)on=i});
  if(on<0){if(TRIP.rain)TRIP.rain.visible=false;TRIP.wash=-1;return}
  if(!TRIP.rain){const n=220,p=new Float32Array(n*6),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));TRIP.rain=new T.LineSegments(g,new T.LineBasicMaterial({color:'#6aa9d2',transparent:true,opacity:.75,depthWrite:false}));TRIP.rain.frustumCulled=false;TRIP.drops=Array.from({length:n},()=>[Math.random()*6.283,Math.sqrt(Math.random())*.17,Math.random()]);scene.add(TRIP.rain)}
- const s=BATH.showers[on],[x,z]=BATH.at(s[2]?s[0]-.3:s[0],s[2]?s[1]:s[1]-.32),p=TRIP.rain.geometry.attributes.position,top=BATH.FLOOR+2.38;TRIP.rain.visible=true;
+ const s=BATH.showers[on],[x,z]=BATH.at(s[2]?s[0]+.25:s[0],s[2]?s[1]:s[1]-.25),p=TRIP.rain.geometry.attributes.position,top=BATH.FLOOR+2.38;TRIP.rain.visible=true;
  TRIP.drops.forEach((d,i)=>{d[2]=(d[2]+dt*1.9)%1;const k=d[2],y=top-2.36*k*k*.6-2.36*k*.4,r=d[1]*(1+k*.5),a=x+Math.cos(d[0])*r,c=z+Math.sin(d[0])*r;p.setXYZ(i*2,a,y,c);p.setXYZ(i*2+1,a,Math.min(top,y+.1+k*.09),c)});p.needsUpdate=true;
  if(TRIP.wash!==on){TRIP.wash=on;TRIP.hiss=0;if(on===2){notify('Холодная! Бодрит');haptic('good')}}if((TRIP.hiss-=dt)<0){TRIP.hiss=.34;movesNoise(0,.5,.05,3200,.7,'bandpass')}}
 function bathStep(dt){
@@ -6848,7 +6848,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=100;
+const UI_VERSION=101;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
