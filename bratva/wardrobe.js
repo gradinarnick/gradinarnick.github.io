@@ -60,7 +60,7 @@ W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height
   if(p.P[o+1]>tuck){const q=1-.07*ss(tuck,tuck+.03,p.P[o+1]);x*=q;z=-.004+(z+.004)*q}
   P[o]=x;P[o+1]=y;P[o+2]=z}
  if(S0)chest(P,n,i=>p.main[i]&&p.cls[i]===0,9);
- if(S.thin&&k==='hoodie')for(let i=0;i<n;i++){const o=i*3,y=P[o+1],f=ss(-.03,.04,P[o+2])*(1-ss(.085,.135,Math.abs(P[o])));if(y>1.505&&f>0){const v=1-ss(.0,.085,Math.abs(P[o])),k2=ss(1.505,1.53,y)*f;P[o+1]=y-(y-1.505)*(.42+.42*v)*f;P[o]*=1+.20*k2;P[o+2]+=.022*k2}}   // an open neck
+ if(S.thin&&k==='hoodie')for(let i=0;i<n;i++){const o=i*3,y=P[o+1],f=ss(-.03,.04,P[o+2])*(1-ss(.105,.155,Math.abs(P[o])));if(y>1.505&&f>0){const v=1-ss(.0,.085,Math.abs(P[o])),k2=ss(1.505,1.53,y)*f;P[o+1]=y-(y-1.505)*(.42+.42*v)*f;P[o]*=1+.24*k2;P[o+2]+=.028*k2}}   // an open neck
  if(p.near)for(let i=0;i<n;i++){if(p.main[i])continue;for(let a=0;a<3;a++){let s=0;for(let q=0;q<3;q++){const j=p.near[i*3+q]*3+a;s+=(P[j]-p.P[j])*p.nw[i*3+q]}P[i*3+a]=p.P[i*3+a]+s}}   // pockets, buttons and collars ride on the cloth
  return P};
 /* ---- one heap of cloth: vertices of all pieces with colour, kind of cloth and pattern ---- */
