@@ -47,7 +47,7 @@ function build(kind,o={}){
  const face=(a,b,c)=>{const P=i=>[pos[i*3],pos[i*3+1],pos[i*3+2]],[p,q,r]=[P(a),P(b),P(c)],u=q.map((v,i)=>v-p[i]),v=r.map((w,i)=>w-p[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],m=[0,1,2].map(i=>nor[a*3+i]+nor[b*3+i]+nor[c*3+i]);if(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]<1e-14)return;n[0]*m[0]+n[1]*m[1]+n[2]*m[2]>=0?tri.push(a,b,c):tri.push(a,c,b)};
  const fine=o.fine||2;
  /* the shell */
- const arch=(z,b)=>{for(const a of D.axles){const q=D.arch**2-(z-a)**2;if(q>0)b=Math.max(b,D.r+Math.sqrt(q))}return b};
+ const arch=(z,b)=>{if(!D.openw)for(const a of D.axles){const q=D.arch**2-(z-a)**2;if(q>0)b=Math.max(b,D.r+Math.sqrt(q))}return b};
  const hull=z=>{const [,w,b,t,crown]=track(D.hull,z),a=arch(z,b),up=y=>Math.max(a+.004,y),h=t-b;return [[0,a],[w*.9,a],[w*.972,up(b+h*.12)],[w*.985,up(b+h*.42)],[w,up(t-h*.24)],[w*.972,up(t-h*.07)],[w*.86,up(t)],[0,up(t)+crown]]};
  const cab=z=>{const [,top,rw]=track(D.cab,z),[,w,,waist]=track(D.hull,z),y0=waist-.03,h=Math.max(.02,top-y0),bw=w*.915;return [[bw,y0],[bw+(rw-bw)*.45,y0+h*.5],[rw*1.01,y0+h*.86],[rw*.88,y0+h*.975],[rw*.45,y0+h],[0,y0+h+.012]]};
  const skin=[];   // triangles of the shell for the projections
@@ -59,7 +59,7 @@ function build(kind,o={}){
   if(cap)for(const [i,dir] of [[0,-1],[zs.length-1,1]]){const s=rows[i],ys=s.map(p=>p[1]),mid=(Math.min(...ys)+Math.max(...ys))/2,ring=[];for(let j=0;j<W;j++){const p=P(i,j),l=Math.hypot(.55*Math.sign(p[0]),1);ring.push(vert(p,[p[0]*.45,(p[1]-mid)*.5,dir].map((v,_,a)=>v/Math.hypot(...a)),PAINT,1))}const inner=ring.map((r,j)=>{const p=P(i,j);return vert([p[0]*.55,mid+(p[1]-mid)*.55,zs[i]+dir*.028],[0,0,dir],PAINT,1)}),c=vert([0,mid,zs[i]+dir*.032],[0,0,dir],PAINT,1);for(let j=0;j<W;j++){const q=(j+1)%W;face(ring[j],ring[q],inner[q]);face(ring[j],inner[q],inner[j]);face(inner[j],inner[q],c)}}
   for(let i=t0;i<tri.length;i+=3)skin.push([tri[i],tri[i+1],tri[i+2]])};
  const zset=(S,step)=>{const a=S[0][0],b=S.at(-1)[0],s=new Set(S.map(q=>q[0]));for(let z=a;z<b;z+=step)s.add(z);return [...s].sort((p,q)=>p-q).filter((z,i,l)=>!i||z-l[i-1]>.012)};
- const hz=zset(D.hull,o.step||.17);for(const a of D.axles)for(let k=0;k<=(o.archs||9);k++)hz.push(a-Math.cos(k/(o.archs||9)*Math.PI)*D.arch*.9995);hz.sort((p,q)=>p-q);
+ const hz=zset(D.hull,o.step||.17);if(!D.openw)for(const a of D.axles)for(let k=0;k<=(o.archs||9);k++)hz.push(a-Math.cos(k/(o.archs||9)*Math.PI)*D.arch*.9995);hz.sort((p,q)=>p-q);
  inShell=true;loft(hull,hz.filter((z,i,l)=>!i||z-l[i-1]>.008),true);const cabFrom=tri.length;loft(cab,zset(D.cab,o.step||.17),false);inShell=false;
  // a hole in the shape of a window: triangles are cut along the edges of the (convex) outline and the inner parts thrown away
  const V=i=>[pos[i*3],pos[i*3+1],pos[i*3+2],nor[i*3],nor[i*3+1],nor[i*3+2],col[i*3],col[i*3+1],col[i*3+2],fin[i]],put=(v,s)=>{inShell=s;const i=vert(v.slice(0,3),v.slice(3,6),v.slice(6,9),v[9]);inShell=false;return i};
@@ -96,9 +96,9 @@ function build(kind,o={}){
  if(D.roof)lay('top',N(t=>[mix(-1,1,t)*.52,-1.0]),N(t=>[mix(-1,1,t)*.52,.2]),BLACK,2,.008,8,6,true);
  /* lower body, arches, seams */
  const [zf,zr]=D.axles,A=D.arch,low=z=>track(D.hull,z)[2],clad=D.clad||.035;
- for(const [a,b] of [[zr+A,zf-A],[zf+A,D.half-.16],[-D.half+.14,zr-A]])if(b>a)lay('side',[[a,low((a+b)/2)+.012],[b,low((a+b)/2)+.012]],[[a,low((a+b)/2)+.1+clad],[b,low((a+b)/2)+.1+clad]],D.dark?BLACK:TRIM,D.dark?2:0,.012,6,2);
- for(const z of D.axles){const arc=R=>Array.from({length:15},(_,i)=>{const a=mix(-.08,Math.PI+.08,i/14);return [z+Math.cos(a)*R,D.r+Math.sin(a)*R]});lay('side',arc(A+.006),arc(A+(D.dark?.055:D.clad?.085:.03)),D.clad&&!D.dark?TRIM:BLACK,D.dark?2:0,.012,14,1)}
- for(const z of D.axles)both(s=>{const w=track(D.hull,z)[1],n=o.fine>1?18:9,R=A-.008,v=(x,a,N)=>vert([s*x,D.r+Math.sin(a)*R,z+Math.cos(a)*R],N,BLACK,0);let p=null;for(let i=0;i<=n;i++){const a=mix(-.06,Math.PI+.06,i/n),N=[0,-Math.sin(a),-Math.cos(a)],q=[v(w*.985,a,N),v(w-.42,a,N)];if(p){face(p[0],p[1],q[1]);face(p[0],q[1],q[0])}p=q}
+ for(const [a,b] of [[zr+A,zf-A],[zf+A,D.half-.16],[-D.half+.14,zr-A]])if(b>a&&!D.openw)lay('side',[[a,low((a+b)/2)+.012],[b,low((a+b)/2)+.012]],[[a,low((a+b)/2)+.1+clad],[b,low((a+b)/2)+.1+clad]],D.dark?BLACK:TRIM,D.dark?2:0,.012,6,2);
+ if(!D.openw)for(const z of D.axles){const arc=R=>Array.from({length:15},(_,i)=>{const a=mix(-.08,Math.PI+.08,i/14);return [z+Math.cos(a)*R,D.r+Math.sin(a)*R]});lay('side',arc(A+.006),arc(A+(D.dark?.055:D.clad?.085:.03)),D.clad&&!D.dark?TRIM:BLACK,D.dark?2:0,.012,14,1)}
+ if(!D.openw)for(const z of D.axles)both(s=>{const w=track(D.hull,z)[1],n=o.fine>1?18:9,R=A-.008,v=(x,a,N)=>vert([s*x,D.r+Math.sin(a)*R,z+Math.cos(a)*R],N,BLACK,0);let p=null;for(let i=0;i<=n;i++){const a=mix(-.06,Math.PI+.06,i/n),N=[0,-Math.sin(a),-Math.cos(a)],q=[v(w*.985,a,N),v(w-.42,a,N)];if(p){face(p[0],p[1],q[1]);face(p[0],q[1],q[0])}p=q}
   const c=vert([s*(w-.42),D.r,z],[s,0,0],BLACK,0);for(let i=0;i<n;i++){const [a,b]=[i,i+1].map(k=>v(w-.42,mix(-.06,Math.PI+.06,k/n),[s,0,0]));face(c,a,b)}});box(1.3,.2,D.half*2-.9,BLACK,0,0,low(0)+.05,0);
  for(const z of D.seams){const y0=low(z)+.15+(D.clad||0),near=D.axles.find(a=>Math.abs(z-a)<A+.04);if(near!==undefined){const d=Math.abs(z-near),y=D.r+Math.sqrt(Math.max(0,(A+.05)**2-d*d));seam('side',[[z,y],[z,waist(z)-.01]])}else seam('side',[[z,y0],[z,waist(z)-.01]])}
  seam('side',[[Math.max(zr+A+.06,D.seams.at(-1)),low(0)+.15+(D.clad||0)],[D.seams[0],low(0)+.15+(D.clad||0)]]);
@@ -133,16 +133,17 @@ function build(kind,o={}){
  else if(D.tail==='high'){red([[B*.86,bt-.3],[B*.98,bt-.3]],[[B*.86,bt+.04],[B*.98,bt+.04]]);red([[B*.87,bt-.2],[B*.97,bt-.2]],[[B*.87,bt-.12],[B*.97,bt-.12]],WHITE);seam('rear',[[0,bb+.24],[0,2.02]],.014,true)}
  else{mid('rear',[B*.97,B*.97],bt-.145,bt-.035,BLACK,2,.01,12,2);red([[.06,bt-.1],[B*.94,bt-.1]],[[.06,bt-.075],[B*.94,bt-.075]]);red([[B*.6,bt-.13],[B*.92,bt-.13]],[[B*.6,bt-.112],[B*.92,bt-.112]])}
  mid('rear',[B*.97,B*.97],bb+.01,bb+.17,TRIM,0,.016,10,2);{const y=kind==='jeep'||kind==='van'||kind==='bus'?bb+.27:bt-.32;mid('rear',[.26,.26],Math.max(bb+.18,y),Math.max(bb+.18,y)+.11,[.93,.93,.9],0,.018,2,1)}
- {const pipe=new T.CylinderGeometry(.035,.035,.14,12);for(const s of kind==='yellow'||kind==='cross'?[-1,1]:[1])for(const a of kind==='cross'?[.52,.66]:[.62])solid(pipe,kind==='cross'?BLACK:METAL,kind==='cross'?2:3,s*B*a,bb+.02,-L+.02,Math.PI/2,0,0,kind==='cross'?1.5:1,1,kind==='cross'?1.5:1)}
+ {const pipe=new T.CylinderGeometry(.035,.035,.14,12);if(!D.year)for(const s of kind==='yellow'||kind==='cross'?[-1,1]:[1])for(const a of kind==='cross'?[.52,.66]:[.62])solid(pipe,kind==='cross'?BLACK:METAL,kind==='cross'?2:3,s*B*a,bb+.02,-L+.02,Math.PI/2,0,0,kind==='cross'?1.5:1,1,kind==='cross'?1.5:1)}
  if(D.tail!=='high')seam('rear',[[-B*.6,bb+.24],[B*.6,bb+.24]],.01,true);
  /* roof */
  if(D.rails)both(s=>{const a=D.cab[2][0]+.12,b=.2,z=(a+b)/2,h=cast('top',.5,z),y=(h?h[0][1]:roof(z))+.045;box(.03,.028,b-a,METAL,3,s*.55,y,z);for(const q of [a+.08,z,b-.08]){const e=cast('top',.55,q);if(e)box(.035,y-e[0][1]+.02,.07,TRIM,0,s*.55,(y+e[0][1])/2,q)}});
  if(D.wing){const y=waist(-L+.2)+.045;box(1.5,.022,.2,BLACK,2,0,y+.05,-L+.2,.1);both(s=>box(.03,.09,.12,BLACK,2,s*.52,y,-L+.22))}
  else if(D.tail==='edge'){const z=-1.62;box(1.22,.026,.36,PAINT,1,0,roof(z)+.055,z-.12,.1);both(s=>box(.05,.06,.26,BLACK,2,s*.55,roof(z)+.02,z-.06,.2));box(.34,.012,.012,RED,4,0,roof(z)+.05,z-.292);box(1.5,.022,.13,BLACK,2,0,waist(-L+.13)+.012,-L+.13,.16);both(s=>{const p=[];for(let i=0;i<=7;i++){const q=mix(-1.3,.42,i/7),h=cast('top',.56,q);if(h)p.push([q,h[0][1]+.016])}for(let i=1;i<p.length;i++){const [a,b]=p[i-1],[c,d]=p[i];box(.035,.03,Math.hypot(c-a,d-b)+.01,BLACK,2,s*.56,(b+d)/2,(a+c)/2,-Math.atan2(d-b,c-a))}})}
  else if(D.tail==='tall'||D.tail==='block'){const z=D.cab[2][0]-.02,y=D.cab[2][1]+.02;box(1.18,.028,.2,PAINT,1,0,y+.012,z-.02,-.2);box(.4,.016,.012,RED,4,0,y-.012,z-.125)}
- if(kind!=='van'&&kind!=='bus'){const z=D.cab[2][0]+.3;solid(new T.ConeGeometry(.05,.1,4),PAINT,1,0,roof(z)+.045,z,-.5,0,0,.4,1,1.5)}
+ if(kind!=='van'&&kind!=='bus'&&!(D.year<2000)){const z=D.cab[2][0]+.3;solid(new T.ConeGeometry(.05,.1,4),PAINT,1,0,roof(z)+.045,z,-.5,0,0,.4,1,1.5)}
+ if(D.extra)D.extra({cast,solid,box,both,lay,mid,bars,eye,mix,waist,roof,low,half:D.half,wx:z=>D.track||track(D.hull,z)[1]-.15});
  if(o.open)cabin();
- if(o.wheels)for(const z of D.axles)both(s=>wheelInto(solid,s,s*(track(D.hull,z)[1]-.15),D.r,z,D.r,D.wheels||kind,false));
+ if(o.wheels)for(const z of D.axles)both(s=>wheelInto(solid,s,s*(D.track||track(D.hull,z)[1]-.15),D.r,z,D.r,D.wheels||kind,false));
  // the inside: lining of the doors and the roof, floor, seats, dashboard
  function cabin(){const [sx,sy,sz,sz2,lean,cloth]=SEAT[ID],zA=D.cab[0][0]+.12,zB=D.cab.at(-1)[0]-.02,F=[.055,.057,.062],LIGHT=[.40,.42,.46];
   {let k=0;for(let t=0;t<tri.length;t+=3){const q=[tri[t],tri[t+1],tri[t+2]];if(q.every(i=>{const x=Math.abs(pos[i*3]),y=pos[i*3+1],z=pos[i*3+2];if(!shellV[i]||z<zA-.06||z>zB+.01)return false;const w=waist(z);return y>w-.04&&y<w+.07&&x<track(D.hull,z)[1]*.875}))continue;for(const i of q)tri[k++]=i}tri.length=k}   // the deck of the body under the cab goes away

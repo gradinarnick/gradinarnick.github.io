@@ -322,11 +322,12 @@ const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(CARS.full(k,PHONE),C
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:4.4,vmax:33.7,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:4.3},cross:{...common,title:'ЗУРУС',half:2.4,axles:[1.47,-1.47],wheelbase:2.94,drive:8.8,vmax:70.4,brake:19,grip:12,lat:14,roll:.0085,yaw:8,color:'#aeb6c0'},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:4.3,vmax:33.5,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013}});
-const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','bike'];
+const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus',...CARS.NEW],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','bike'];
+for(const k of CARS.NEW){const D=CARS.K[k],big=D.half>2.5;SPECS[k]={...common,title:D.title,wheelbase:D.axles[0]-D.axles[1],engine:D.engine||'sedan',paint:CARS.COLOR[k],...({bison:{drive:6.4,vmax:46,grip:9},bull:{drive:6.9,vmax:48,grip:8.6},comet:{drive:9.6,vmax:66,brake:20,lat:15},wedge:{drive:7.4,vmax:56,brake:17,lat:14},slide:{drive:6,vmax:45,grip:10},rally:{drive:6.4,vmax:42,lat:14.5},rod:{drive:6.2,vmax:41,grip:9},fins:{drive:3.9,vmax:36,roll:.014,yaw:6},pick:{drive:3.7,vmax:33,roll:.013},bug:{drive:3.4,vmax:30},lada:{drive:3.8,vmax:36}})[k]}}
 Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96',cross:'#1a1c1f'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
-const CALLED=/^(blue|yellow|cross|sedan|wagon|jeep|van|bus|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
+const CALLED=/^(blue|yellow|cross|sedan|wagon|jeep|van|bus|rod|pick|fins|bug|bison|bull|lada|wedge|slide|rally|comet|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
 function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=SPECS[q[1]]?q[1]:'cross',s={...SPECS[k],color:hex};if(s.glb)return s;
  if(k==='blue'){const a=new T.Color(hex),b=a.clone().lerp(new T.Color('#ffffff'),.16),d=a.clone().multiplyScalar(.09);s.title='Альфа';s.build=shell=>blueBody(shell,['#'+a.getHexString(),'#'+b.getHexString(),'#'+d.getHexString()])}
  else s.build=shapeCar(k,hex);
@@ -340,7 +341,7 @@ function buildCar(name){
  for(const z of spec.axles||[spec.axle,-spec.axle])for(const s of [-1,1]){
   const pivot=new T.Group(),wheel=new T.Group();pivot.position.set(s*.765,spec.r||.37,z);pivot.add(wheel);root.add(pivot);
   if(spec.hybrid)turbineWheel(wheel,s,spec.r);
-  else{const o=new T.Mesh(CARS.wheel(spec.shape,s),CARS.material());o.castShadow=true;wheel.add(o);pivot.position.x=s*(CARS.track(CARS.K[spec.shape].hull,z)[1]-.15)}
+  else{const o=new T.Mesh(CARS.wheel(spec.shape,s),CARS.material());o.castShadow=true;wheel.add(o);pivot.position.x=s*(CARS.K[spec.shape].track||CARS.track(CARS.K[spec.shape].hull,z)[1]-.15)}
   wheels.push({pivot,wheel,front:z>0});
  }
  if(spec.hybrid)extra.needles=dials(shell,'blue');
@@ -495,6 +496,7 @@ $('mechDrift').onclick=()=>{setDrift(!drift);c.focus()};
 addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&driving&&c.active()){e.preventDefault();setDrift(!drift)}});
 let bestDrift=0;try{bestDrift=+localStorage.getItem('bratva-drift')||0}catch{}
 function driftScore(beta,dt){
+ if(mechRace?.slide){points=0;mechRace.slide(beta,dt);return}
  if(beta>.2&&car.u>4){points+=car.u*beta*dt*14;calm=0}
  else if(points&&(calm+=dt)>.8){const n=Math.round(points);points=0;if(n>=120){const top=n>bestDrift;if(top){bestDrift=n;try{localStorage.setItem('bratva-drift',n)}catch{}}notify((top?'Новый рекорд заноса: ':'Занос: ')+n);haptic('good')}}
 }
