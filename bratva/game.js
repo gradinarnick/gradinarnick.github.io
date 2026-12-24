@@ -5736,6 +5736,9 @@ function mfkBuild(){
  const at=(mat,u,y,q,w,h,d,c,skip)=>box(mat,u-w/2,u+w/2,y-h/2,y+h/2,q-d/2,q+d/2,c,skip);
  const pic=(mat,o,x,y,n,c='#ffffff')=>{col.set(c);pushQ(mat,o,x,y,n,null,(a,b)=>[a,b])};
  // a bar between two points
+ // cloth in deep folds; the bottom hangs a little wider than the top
+ const drape=(u0,u1,y0,y1,q,deep=.13,side=0)=>{const n=Math.max(8,Math.round((u1-u0)/.045)),P=i=>{const u=u0+(u1-u0)*i/n,w=u*18+Math.sin(u*5)*1.3;return[u,Math.sin(w)*.5+Math.sin(w*.43+1)*.3]};let a=P(0);for(let i=1;i<=n;i++){const b=P(i),d=(a[1]+b[1])/2;col.set('#2e3036').lerp(new T.Color('#0a0a0c'),Math.min(1,Math.max(0,.5+d*.75)));
+  const A=side?V(side,y0,-a[0]):V(a[0],y0,-(q+a[1]*deep)),D=side?V(Math.sign(side)*(b[1]-a[1])*deep,0,-(b[0]-a[0])):V(b[0]-a[0],0,-(b[1]-a[1])*deep);if(side)A.x-=Math.sign(side)*(.5-a[1])*deep;const n0=V(0,1,0).cross(D).normalize();if(side?n0.x*Math.sign(side)>0:n0.z<0)n0.negate();pushQ('plain',A,D,V(0,y1-y0,0),n0,null,null);a=b}};
  const bar=(a,b,w,h,c)=>{col.set(c);const A=V(a[0],a[1],-a[2]),d=V(b[0],b[1],-b[2]).sub(A),f=d.clone().normalize(),r=Math.abs(f.y)>.95?V(1,0,0):V(0,1,0).cross(f).normalize(),t=f.clone().cross(r).normalize();for(const [n,s,e,l,m] of [[t,1,r,w,h],[t,-1,r,w,h],[r,1,t,h,w],[r,-1,t,h,w]]){const o=A.clone().addScaledVector(n,s*m/2).addScaledVector(e,-l/2);pushQ('plain',o,e.clone().multiplyScalar(l),d,n.clone().multiplyScalar(s),null,null)}};
  const G={cyl:new T.CylinderGeometry(.5,.5,1,14),ball:new T.SphereGeometry(.5,12,8),cone:new T.CylinderGeometry(.3,.5,1,12)},M4=new T.Matrix4(),QQ=new T.Quaternion(),EE=new T.Euler(),N3=new T.Matrix3();
  const add=(g,u,y,q,sx,sy,sz,c,rx=0,ry=0,rz=0,mat='plain')=>{let b=bag.get(mat);if(!b)bag.set(mat,b={p:[],u:[],c:[],l:[],i:[]});col.set(c);M4.compose(V(u,y,-q),QQ.setFromEuler(EE.set(rx,ry,rz,'YXZ')),V(sx,sy,sz));N3.getNormalMatrix(M4);const at=b.p.length/3,P=g.attributes.position,N=g.attributes.normal,p=V(),n=V();
@@ -5778,13 +5781,15 @@ function mfkBuild(){
    for(const y of [5.4])for(let i=0;i<7;i++)m('plain',12.5,13.28,F+2.95,F+3.0,-1,-1,UP);
    m('plain',5.05,13.4,0,GT+.4,38.55,38.75,UP);m('board',5.05,13.0,F,F+2.5,38.45,38.56);m('plain',5.02,13.0,F+2.5,F+2.58,38.4,38.6,'#5f656a');
    m('plain',8.0,9.2,F,F+2.2,38.38,38.47,'#5b6166');m('plain',8.07,9.13,F+.03,F+2.13,38.34,38.4,'#7d5a3b');m('plain',8.95,9.05,F+1,F+1.05,38.3,38.35,'#e2e5e7');
-   m('plain',4.98,5.1,F+.9,6.6,38.4,43.4,'#7f2430');m('plain',3.9,5.05,F+.9,6.6,38.56,38.7,'#8c2a36');for(let i=0;i<6;i++)m('plain',3.95+i*.19,4.02+i*.19,F+.9,6.6,38.5,38.58,'#6f1d28');
+   m('plain',4.98,5.1,F+.9,6.6,38.4,43.4,'#17181b');
    m('plain',3.0,13.35,0,GT+.4,6.68,g0,UP);m('board',3.02,13.05,F,F+2.5,6.73,6.8);m('plain',3.02,13.05,F+2.5,F+2.58,6.7,6.86,'#5f656a')}
   box('plain',-3.0,3.0,2.5,GT+.4,6.68,g0,UP);box('board',-1.4,1.4,F,2.5,6.73,6.8);
-  box('plain',-5.05,5.05,6.6,GT+.4,38.5,38.75,UP);box('plain',-4,4,6.1,6.65,38.6,38.7,'#8c2a36');
+  box('plain',-5.05,5.05,6.6,GT+.4,38.5,38.75,UP);
   // three big steps and the stage
   for(let i=0;i<3;i++){box('plain',-5.05,5.05,F+.3*i,F+.3*(i+1),37.2+.5*i,i===2?43.4:37.7+.5*i,'#a87b4c');box('plain',-5.05,5.05,F+.3*(i+1)-.03,F+.3*(i+1)+.003,37.18+.5*i,37.24+.5*i,'#6d4a2a')}
   box('plain',-5.1,5.1,F,GT,43.3,43.4,'#1b1d22');box('plain',-3.95,3.95,F+1.45,F+5.05,43.08,43.3,'#0e0f12');
+  // big black curtains: gathered at both sides of the stage, a short one above, and one more pair behind, beside the screen
+  drape(-5.0,-3.6,F+.92,6.7,38.62,.16);drape(3.6,5.0,F+.92,6.7,38.62,.16);drape(-5.0,5.0,5.85,6.7,38.5,.1);drape(-5.0,-3.9,F+.92,GT-.05,42.9);drape(3.9,5.0,F+.92,GT-.05,42.9);drape(-5,5,F+5.1,GT-.05,42.98,.05);
   // the ceiling: concrete channels laid one beside the other, a little on the slope
   const C0='#cfccc3',yAt=u=>GT+.75-Math.abs(u)*.056;for(let i=0;i<24;i++){const q=g0+i*1.55;if(q>43)break;for(const k of [-1,1]){const a=[0,yAt(0),q],b=[k*13.4,yAt(13.4),q];col.set(i%2?C0:'#c8c5bc');pushQ('plain',V(a[0],a[1],-q),V(k*13.4,b[1]-a[1],0),V(0,0,-1.55),V(0,-1,0),null,null);for(const e of [.09,1.46])bar([0,yAt(0)-.17,q+e],[k*13.4,yAt(13.4)-.17,q+e],.12,.34,'#dcd9d0');bar([0,yAt(0)-.355,q+.0],[k*13.4,yAt(13.4)-.355,q+.0],.06,.02,'#8f8c84')}}
   box('plain',-.2,.2,GT+.2,GT+.55,g0,43.4,'#d6d3ca');
@@ -5792,6 +5797,7 @@ function mfkBuild(){
   // hoops: three on the right and three on the left
   for(const [u,q,k] of MFK.hoops){const y=F+3.05;for(const s of [-.5,.5]){bar([u+k*1.35,y+.7,q+s*1.5],[u+k*.42,y+.75,q+s*.8],.07,.07,'#33383d');bar([u+k*1.35,y-.1,q+s*1.5],[u+k*.42,y+.15,q+s*.8],.07,.07,'#33383d')}
    at('plain',u+k*.38,y+.42,q,.05,1.05,1.8,'#f8f9f9');for(const [a,b,c,d] of [[0,.93,.06,1.8],[0,-.09,.06,1.8]])at('plain',u+k*.345,y+b+.0,q,.02,c,d,'#23262a');for(const s of [-.87,.87])at('plain',u+k*.345,y+.42,q+s,.02,1.05,.06,'#23262a');at('plain',u+k*.345,y+.6,q,.02,.05,.6,'#c23b32');at('plain',u+k*.345,y+.18,q,.02,.05,.6,'#c23b32');for(const s of [-.28,.28])at('plain',u+k*.345,y+.39,q+s,.02,.45,.05,'#c23b32');at('plain',u+k*.29,y-.01,q,.16,.05,.14,'#c23b32')}
+  for(const k of [-1,1])for(let i=0;i<7;i++){const q=7.7+4.7*i;if(q<38)for(const s of [-1,1])drape(q+s*.82-.3,q+s*.82+.3,2.95,6.75,0,.1,k*13.05)}
   // goals: one between the doors, one before the stage
   for(const [u,q,k] of MFK.goals){for(const s of [-1,1])for(let i=0;i<5;i++)box('plain',u+s*1.54-.04,u+s*1.54+.04,F+i*.42,F+(i+1)*.42,q-.04,q+.04,i%2?'#c8352c':'#f6f6f4');for(let i=0;i<8;i++)box('plain',-1.58+i*.395,-1.58+(i+1)*.395,F+2.02,F+2.1,q-.04,q+.04,i%2?'#f6f6f4':'#c8352c');for(const s of [-1,1]){bar([s*1.54,F+2.05,q],[s*1.54,F+.05,q-k*1],.04,.04,'#e8e8e6');bar([s*1.54,F+.03,q],[s*1.54,F+.03,q-k*1],.04,.04,'#e8e8e6')}bar([-1.54,F+.03,q-k],[1.54,F+.03,q-k],.04,.04,'#e8e8e6')}
   // benches and a rack of balls along the wall
@@ -6101,7 +6107,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=90;
+const UI_VERSION=91;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

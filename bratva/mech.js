@@ -3,7 +3,7 @@
 // Every placement value that depends on the campus layout.
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
- cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17}},   // the bicycle leans on the front fence
+ cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},cross:{x:-24.3,z:35,h:-Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17}},   // the bicycle leans on the front fence
  bounds:[-2620,1000,-2950,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
@@ -308,25 +308,25 @@ SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(s
 SPECS.bike={title:'Велосипед Клауса',bike:true,shape:'bike',build:null,color:'#17408c',seated:true,side:1,half:.86,wide:.3,rad:.34,wheelbase:1,axles:[],r:BIKE.R,drive:2.3,vmax:12.2,brake:5.4,reverse:1.1,grip:16,lat:6.6,low:.95,high:.3,roll:0,yaw:8};
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
 // bodies from cars.js: the colour of the paint is the colour of the instance
-const needleGeo=new T.BoxGeometry(.0035,.034,.002).translate(0,.013,0),needleM=new T.MeshBasicMaterial({color:'#ff5a4a'});let dialM=null;
+const needleGeo=new T.BoxGeometry(.0035,.034,.002).translate(0,.013,0),needleM=new T.MeshBasicMaterial({color:'#ff5a4a'});const dialMs={};
 function dials(shell,k){  // two round instruments with moving needles behind the steering wheel
- if(!dialM){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.fillStyle='#0a0c0f';g.fillRect(0,0,512,256);for(const [x,n,step,red] of [[128,8,1,6],[384,9,20,99]]){g.strokeStyle='#2b3038';g.lineWidth=3;g.beginPath();g.arc(x,128,112,0,7);g.stroke();for(let i=0;i<n;i++)for(let j=0;j<(i<n-1?4:1);j++){const a=(-225+270*(i+j/4)/(n-1))*Math.PI/180,q=j?100:92;g.strokeStyle=i+j/4>=red?'#ff5a4a':'#f1f3f5';g.lineWidth=j?2.5:6;g.beginPath();g.moveTo(x+Math.cos(a)*q,128+Math.sin(a)*q);g.lineTo(x+Math.cos(a)*108,128+Math.sin(a)*108);g.stroke();if(!j){g.fillStyle='#f1f3f5';g.font='600 21px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(i*step,x+Math.cos(a)*72,128+Math.sin(a)*72)}}g.fillStyle='#8d96a1';g.font='500 15px sans-serif';g.fillText(red>9?'км/ч':'x1000',x,182)}
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;dialM=new T.MeshBasicMaterial({map:t})}
+ const big=k==='cross';let dialM=dialMs[big];if(!dialM){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.fillStyle='#0a0c0f';g.fillRect(0,0,512,256);for(const [x,n,step,red] of [[128,8,1,6],[384,9,big?35:20,999]]){g.strokeStyle='#2b3038';g.lineWidth=3;g.beginPath();g.arc(x,128,112,0,7);g.stroke();for(let i=0;i<n;i++)for(let j=0;j<(i<n-1?4:1);j++){const a=(-225+270*(i+j/4)/(n-1))*Math.PI/180,q=j?100:92;g.strokeStyle=i+j/4>=red?'#ff5a4a':'#f1f3f5';g.lineWidth=j?2.5:6;g.beginPath();g.moveTo(x+Math.cos(a)*q,128+Math.sin(a)*q);g.lineTo(x+Math.cos(a)*108,128+Math.sin(a)*108);g.stroke();if(!j){g.fillStyle='#f1f3f5';g.font='600 21px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(i*step,x+Math.cos(a)*72,128+Math.sin(a)*72)}}g.fillStyle='#8d96a1';g.font='500 15px sans-serif';g.fillText(red>99?'км/ч':'x1000',x,182)}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;dialM=dialMs[big]=new T.MeshBasicMaterial({map:t})}
  const d=CARS.dashOf(k),g=new T.Group();g.position.set(d.x,d.y+.028,d.z-.052);g.rotation.set(.16,Math.PI,0,'YXZ');shell.add(g);part(new T.PlaneGeometry(.23,.115),dialM,0,0,0,g);
  const N=[-1,1].map(s=>{const n=part(needleGeo,needleM,s*.0575,0,.004,g);n.castShadow=false;return n});return N;
 }
 function helmOf(shell,k){const d=CARS.dashOf(k),[x,y,z]=CARS.SEAT[k],column=new T.Group();column.position.set(-x,y+.43,z+.50);column.rotation.x=.42;shell.add(column);part(new T.CylinderGeometry(.03,.035,.2,10),black,0,0,.1,column).rotation.x=Math.PI/2;
  const w=new T.Group();column.add(w);part(new T.TorusGeometry(.172,.017,8,28),rubber,0,0,0,w);part(new T.CylinderGeometry(.052,.058,.03,16),black,0,0,0,w).rotation.x=Math.PI/2;for(const [a,l] of [[0,.13],[Math.PI,.13],[-Math.PI/2,.13]]){const s=box(l,.03,.014,black,Math.cos(a)*.105,Math.sin(a)*.105,0,w);s.rotation.z=a}return w}
 const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(CARS.full(k,PHONE),CARS.material(),1);o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(hex||SPECS[k].paint||'#8d9296'));o.castShadow=o.receiveShadow=true;o.position.y=-.016;shell.add(o);
- const p=new T.Mesh(CARS.glass(k,PHONE),CARS.glassMat());p.position.y=-.016;p.renderOrder=3;shell.add(p);return {wheel:helmOf(shell,k),needles:dials(shell,k)}},
+ const p=new T.Mesh(CARS.glass(k,PHONE),CARS.glassMat(k));p.position.y=-.016;p.renderOrder=3;shell.add(p);return {wheel:helmOf(shell,k),needles:dials(shell,k)}},
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:4.4,vmax:33.7,brake:14,reverse:6};
-Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:4.3},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:4.3,vmax:33.5,roll:.013},
+Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:4.3},cross:{...common,title:'ЗУРУС',half:2.4,axles:[1.47,-1.47],wheelbase:2.94,drive:8.8,vmax:70.4,brake:19,grip:12,lat:14,roll:.0085,yaw:8,color:'#aeb6c0'},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:4.3,vmax:33.5,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013}});
-const KINDS=['blue','yellow','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus','bike'];
-Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96'}).forEach(([k,c])=>SPECS[k].paint=c);
+const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus'],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','bike'];
+Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96',cross:'#1a1c1f'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
-const CALLED=/^(blue|yellow|sedan|wagon|jeep|van|bus):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
+const CALLED=/^(blue|yellow|cross|sedan|wagon|jeep|van|bus):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
 function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=q[1],s={...SPECS[k],color:hex};
  if(k==='blue'){const a=new T.Color(hex),b=a.clone().lerp(new T.Color('#ffffff'),.16),d=a.clone().multiplyScalar(.09);s.title='Альфа';s.build=shell=>blueBody(shell,['#'+a.getHexString(),'#'+b.getHexString(),'#'+d.getHexString()])}
  else s.build=shapeCar(k,hex);
@@ -801,7 +801,7 @@ function update(dt){
  }
 }
 // Needles in the car and the instrument on the screen.
-function dash(o){const v=Math.abs(o.u)*3.6,k=Math.max(v,Math.hypot(o.vx||0,o.vz||0)*3.6);if(o.needles){const turn=(n,f)=>{n.rotation.z=(135-270*clamp(f,0,1))*Math.PI/180};turn(o.needles[0],gauge.rpm/7000);turn(o.needles[1],k/160)}if(o.helm)o.helm.rotation.z=-o.steer*1.9;mechDash?.({speed:k,rpm:gauge.rpm,red:gauge.red,gear:gauge.gear,hand:driving&&keys.has('Space'),points:points>40?Math.round(points):0,guest:!!riding})}
+function dash(o){const v=Math.abs(o.u)*3.6,k=Math.max(v,Math.hypot(o.vx||0,o.vz||0)*3.6);if(o.needles){const turn=(n,f)=>{n.rotation.z=(135-270*clamp(f,0,1))*Math.PI/180};turn(o.needles[0],gauge.rpm/7000);turn(o.needles[1],k/(o.spec.vmax>40?280:160))}if(o.helm)o.helm.rotation.z=-o.steer*1.9;mechDash?.({speed:k,rpm:gauge.rpm,red:gauge.red,gear:gauge.gear,hand:driving&&keys.has('Space'),points:points>40?Math.round(points):0,guest:!!riding})}
 // Sitting posture with the hands on the wheel.
 function sitPose(j,steer,guest,lean=0){
  j.hips.position.x=0;j.hips.rotation.set(-lean,0,0);j.spine.rotation.set(-.1,0,0);j.chest.rotation.set(.02,0,0);j.neck.rotation.set(.06+lean*.45,0,0);j.head.rotation.set(lean*.5,-steer*.25,0);

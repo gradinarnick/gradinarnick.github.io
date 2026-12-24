@@ -9,6 +9,7 @@ const S={
  jeep:{fire:[0,120,240,360,480,600],pipe:[1.75],back:.72,soft:820,body:[84,205],rough:.12,air:.22,tick:.03,idle:700,red:5400,loud:.95},
  van:{fire:[0,180,360,540],pipe:[2.3],back:.55,soft:520,body:[74,160],rough:.08,air:.12,tick:.03,knock:.5,turbo:.8,idle:760,red:4300,loud:.9},
  bus:{fire:[0,144,288,432,576],pipe:[2.5],back:.55,soft:480,body:[66,150],rough:.09,air:.12,tick:.03,knock:.42,turbo:1,idle:720,red:4200,loud:.9},
+ cross:{fire:[0,90,180,270,360,450,540,630],bank:[0,1,0,0,1,0,1,1],pipe:[1.6,1.74],back:.7,soft:1050,body:[62,150],rough:.12,air:.2,tick:.02,pops:1,turbo:.7,top:64,idle:680,red:6600,loud:1.05},
  yellow:{fire:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],pipe:[1.25,1.42],back:.74,soft:1500,body:[72,176],rough:.13,air:.2,tick:.02,pops:1,idle:760,red:6900,loud:1.05},
  blue:{fire:[0,180,360,540],pipe:[1.7],back:.4,soft:420,body:[110,210],rough:.03,air:.05,tick:.012,motor:1,idle:0,red:6000,loud:.5}};
 S.white=S.dark=S.blue;
@@ -45,7 +46,7 @@ function loop(k,rpm,rate){
 const RATIO=[0,3.55,2.2,1.5,1.1,.86];
 function box(){let gear=1,rpm=0,shift=0,lag=0;return{step(k,u,gas,dt){const s=S[k]||S.sedan,v=Math.abs(u),idle=s.idle;shift=Math.max(0,shift-dt);
   if(s.motor){const w=v/27.8*s.red*.92+gas*250;rpm+=(w-rpm)*Math.min(1,dt*9);return{rpm,gear:u<-.3?'R':v<.3?'N':'D',shift:0,boost:0,red:s.red}}
-  const top=27.8*(s.red>5000?1:.86),per=g=>s.red*.93/(top*RATIO[5]/RATIO[g]),of=g=>v*per(g);
+  const top=s.top||27.8*(s.red>5000?1:.86),per=g=>s.red*.93/(top*RATIO[5]/RATIO[g]),of=g=>v*per(g);
   if(!shift){if(gear<5&&of(gear)>s.red*(.52+.36*gas)){gear++;shift=.22}else if(gear>1&&of(gear)<s.red*(.24+.12*gas)&&of(gear-1)<s.red*(.5+.33*gas)){gear--;shift=.16}}
   const slip=v<4&&gas>0?idle+(s.red*.3)*gas:0,want=Math.max(idle*(1+.015*Math.sin(performance.now()*.006)),of(gear),slip);rpm+=(want-rpm)*Math.min(1,dt*(shift?16:9));lag+=((gas*Math.min(1,rpm/(s.red*.5)))-lag)*Math.min(1,dt*2.2);
   return{rpm,gear:u<-.3?'R':v<.25&&!gas?'N':String(gear),shift,boost:lag,red:s.red}}}}
