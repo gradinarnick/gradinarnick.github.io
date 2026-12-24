@@ -646,7 +646,7 @@ function animateActor(group,time,air,swing,fighter){
  j['clav'+s].rotation.z=s*(.013*breath+.045*air);
  j['arm'+s].rotation.set(arm,-s*(fighter?.35:.034),s*(.028+.094*air+.029*gait));
  j['elbow'+s].rotation.set(elbow,0,0);j['palm'+s].rotation.x=0;j['palm'+s].rotation.y=-s*(.29+.11*f*gait);
- j['leg'+s].rotation.set(leg,0,-s*.085*gait);j['knee'+s].rotation.x=knee;
+ j['leg'+s].rotation.set(leg,0,-s*(j.near??=.085*Math.max(0,Math.min(1,(Math.abs(j.leg1.position.x+j.knee1.position.x+j.foot1.position.x)-.06)/.149)))*gait);j['knee'+s].rotation.x=knee;
  j['foot'+s].rotation.x=fighter?0:-leg-knee+gait*(-.19*f+.24*recovery+.18*runBlend);
  }
  if(fighter?.shape)movesApplyPose(j,fighter.shape);else if(mechAnim?.act&&!choosing)lifeBlend(j,mechAnim.act);if(mechAnim?.swim)WORLD.stroke(j,mechAnim.swim.k,mechAnim.swim.deep,time);
@@ -5891,7 +5891,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=88;
+const UI_VERSION=89;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
