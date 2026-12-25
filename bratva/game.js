@@ -2970,10 +2970,12 @@ const BODIES=[
  {h:1.76,sh:-.012,w:[.91,.91,.88,.89],d:[.90,.90,.86,.86],belly:.026,       pec:-.006,lat:0,  neck:.92,up:.81,fore:.87,delt:-.004,thigh:.85,quad:0,  ham:0,   calf:.86,calfB:0,   glute:-.004}];      // Клаус: худой, лёгкий пузик
 const BODY_TALL=1.88,broTall=id=>BODIES[id]?.h?BODIES[id].h/BODY_TALL:1,broRow=[[.93,0],[1.10,1],[1.23,2],[1.37,3]],
  broAt=(a,y)=>{if(y<=broRow[0][0])return a[0];for(let i=1;i<4;i++)if(y<=broRow[i][0])return a[i-1]+(a[i]-a[i-1])*meStep(broRow[i-1][0],broRow[i][0],y);return a[3]},broHill=(y,c,s)=>Math.exp(-(((y-c)/s)**2));
-function broMove(B){
+// the common figure has its arms too far out: by the photo of Mark in full height the shoulders with sleeves are three heads wide
+const BRO_IN=.040,BRO_ARM=.90;
+function broMove(B0,ward){const HI=ward?0:.075,B={...B0,thigh:B0.thigh*(ward?.93:1),sh:B0.sh-BRO_IN,up:B0.up*BRO_ARM,fore:B0.fore*BRO_ARM};
  const armP=[[.2216,1.4994,.0229],[.267,1.232,.0175],[.2864,.9555,.0562]],legP=[[.117,1.002,-.004],[.1627,.5475,.0328],[.2095,.0836,.0202]],
   axis=(P,y)=>{const [a,b]=y>P[1][1]?[P[0],P[1]]:[P[1],P[2]],t=Math.max(-.3,Math.min(1.2,(y-a[1])/(b[1]-a[1])));return[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]},
-  armX=B.sh+.16*(broAt(B.w,1.3)-1)+Math.max(0,B.lat)*.5+(B.up-1)*.022,hip=.09*(B.w[0]-1);
+  armX=B.sh+BRO_IN*0+.16*(broAt(B.w,1.3)-1)+Math.max(0,B.lat)*.5+(B.up-1)*.022,hip=.09*(B.w[0]-1);
  return(x,y,z,arm,shirt)=>{const s=x<0?-1:1,a=x*s,top=1-meStep(1.45,1.55,y),front=meStep(-.02,.07,z),back=1-meStep(-.08,.0,z);
   // trunk
   let X=x*(1+(broAt(B.w,y)-1)*top)+s*B.sh*meStep(1.24,1.46,y)*(1-meStep(1.52,1.57,y))*meStep(.05,.2,a),Z=-.005+(z+.005)*(1+(broAt(B.d,y)-1)*top);
@@ -2981,17 +2983,17 @@ function broMove(B){
   Z+=B.belly*broHill(y,1.075,y>1.075?.135:.095)*front*Math.max(0,1-(x/.21)**2);
   Z+=B.pec*(broHill(y,1.375,.062)*(a<.02?.55+a*22:1)*Math.max(0,1-(Math.max(0,a-.085)/.11)**2))*front;
   Z-=B.glute*broHill(y,.955,.075)*back*broHill(a,.085,.075);
-  if(arm<.5){const hem=shirt?.075*(1-meStep(.98,1.13,y)):0,hipIn=shirt?0:.075*broHill(y,.905,.075)*meStep(.09,.16,a);X*=1+hem-hipIn;Z=-.005+(Z+.005)*(1+hem*1.15-hipIn*.5)}
+  if(arm<.5){const hem=shirt?.075*(1-meStep(.98,1.13,y)):0,hipIn=shirt?0:HI*broHill(y,.905,.075)*meStep(.09,.16,a);X*=1+hem-hipIn;Z=-.005+(Z+.005)*(1+hem*1.15-hipIn*.5)}
   // neck, together with the skin of the head mesh
   const nk=1+(B.neck-1)*meStep(1.47,1.56,y)*(1-meStep(1.60,1.675,y));X*=nk;Z=.004+(Z-.004)*nk;
   if(y<.95){const [ax,az]=axis(legP,y),q=1-meStep(.70,.95,y),th=meStep(.50,.66,y),cf=(1-meStep(.44,.56,y))*meStep(.10,.24,y),k=1+(B.thigh-1)*th+(B.calf-1)*cf,u=a-ax,inner=u<0?.3+.7*(1-meStep(.45,.72,y)):1;
-   let LX=(ax+hip+u*(1+(k-1)*inner))*(1-.075*broHill(y,.905,.075)*meStep(.09,.16,a))-.048*Math.min(1,(.95-y)/.87),LZ=az+(z-az)*k;const b=meStep(.0,.06,az-z),f=meStep(.0,.06,z-az);
+   let LX=(ax+hip+u*(1+(k-1)*inner))*(1-(ward?.045*broHill(y,.845,.09):HI*broHill(y,.905,.075))*meStep(.09,.16,a))-.048*Math.min(1,(.95-y)/.87),LZ=az+(z-az)*k;const b=meStep(.0,.06,az-z),f=meStep(.0,.06,z-az);
    LZ-=B.ham*broHill(y,.70,.105)*b+B.calfB*broHill(y,.385,.085)*b;LZ+=B.quad*broHill(y,.74,.12)*f;LX+=(B.calfB*.35*broHill(y,.39,.09)+B.ham*.22*broHill(y,.70,.12))*Math.sign(u)*Math.min(1,Math.abs(u)/.05);
    X+=(s*LX-X)*q;Z+=(LZ-Z)*q}
   if(arm>0){const [ax,az]=axis(armP,y),up=meStep(1.20,1.29,y),fo=(1-up)*meStep(.985,1.06,y),k=1+(B.up-1)*up*(.72+.28*broHill(y,1.36,.07))+(B.fore-1)*fo*(.55+.45*broHill(y,1.17,.07)),u=a-ax;
-   let AX=ax+armX+u*k,AZ=az+(z-az)*k;AX+=B.delt*broHill(y,1.455,.05)*meStep(-.02,.05,u);AZ+=(B.bi||0)*broHill(y,1.345,.048)*meStep(-.005,.035,z-az)-(B.bi||0)*.6*broHill(y,1.375,.06)*meStep(-.005,.035,az-z);X+=(s*AX-X)*arm;Z+=(AZ-Z)*arm}
+   let AX=ax+armX-.022*Math.min(1,Math.max(0,1.46-y)/.45)+u*k,AZ=az+(z-az)*k;AX+=B.delt*broHill(y,1.455,.05)*meStep(-.02,.05,u);AZ+=(B.bi||0)*broHill(y,1.345,.048)*meStep(-.005,.035,z-az)-(B.bi||0)*.6*broHill(y,1.375,.06)*meStep(-.005,.035,az-z);X+=(s*AX-X)*arm;Z+=(AZ-Z)*arm}
   return[X,y,Z]}}
-function broShape(geo,id,rest=MARK3D.meta.bones){const shirtN=rest===MARK3D.meta.bones?MARK3D.meta.body[0].n:0;const B=BODIES[id];if(!B)return null;const p=geo.attributes.position,si=geo.attributes.skinIndex.array,sw=geo.attributes.skinWeight.array,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=broMove(B);
+function broShape(geo,id,rest=MARK3D.meta.bones){const shirtN=rest===MARK3D.meta.bones?MARK3D.meta.body[0].n:0;const B=BODIES[id];if(!B)return null;const p=geo.attributes.position,si=geo.attributes.skinIndex.array,sw=geo.attributes.skinWeight.array,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=broMove(B,rest!==MARK3D.meta.bones);
  for(let i=0;i<p.count;i++){let arm=0;for(let k=0;k<4;k++)arm+=sw[i*4+k]*isArm[si[i*4+k]];const q=move(p.getX(i),p.getY(i),p.getZ(i),Math.min(1,arm),i<shirtN);p.setXYZ(i,q[0],q[1],q[2])}
  const bones={};for(const k in rest){const [x,y,z]=rest[k];bones[k]=/^(neck|head|hips|spine|chest)$/.test(k)?[x,y,z]:move(x,y,z,/^(arm|elbow|palm)/.test(k)?1:0)}geo.computeVertexNormals();return bones}
 /* ---------- Марк: зубробройлер. A muscled broiler with the hump, wool and horns of a bison (broiler/make.py). He flies, lashes and presses the rival flat ---------- */
@@ -3137,6 +3139,7 @@ function crKnn(key,n,at,ok,K=3){   // which places of the body lie nearest; foun
 const crGive=(m,v,D,o)=>{o[0]=o[1]=o[2]=0;for(let i=0;i<m.K;i++){const e=m.I[v*m.K+i];if(e<0)continue;const w=m.Q[v*m.K+i];o[0]+=D[e*3]*w;o[1]+=D[e*3+1]*w;o[2]+=D[e*3+2]*w}return o};
 const crPrints=new Map();
 function crPrint(txt){if(!txt)return null;let t=crPrints.get(txt);if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=512;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,256,512);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+ if(txt.includes('|')){g.font='700 34px Golos,system-ui,sans-serif';txt.split('|').forEach((l,i)=>g.fillText(l,128,36+i*42))}else
  for(const [y,h] of [[128,150],[384,210]]){let s=h;do{g.font=`900 ${s}px Golos,system-ui,sans-serif`;s-=6}while(g.measureText(txt).width>236&&s>30);g.fillText(txt,128,y+6)}
  t=new T.CanvasTexture(c);t.anisotropy=4;t.colorSpace=T.NoColorSpace??'';if(crPrints.size>12){const k=crPrints.keys().next().value;crPrints.get(k).dispose();crPrints.delete(k)}crPrints.set(txt,t);return t}
 const crLum=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255};
@@ -7087,12 +7090,15 @@ function crPortrait(){
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* The wardrobe of the brotherhood: any cloth and any thing on a hero with a photographed head and his own body (bodies.js).
    What is chosen lies on the device and goes to friends by a letter 'bw'. */
-const BW={on:{},edit:-1,was:null,busy:false,more:false,n:0},BW_DEF=[['#1c1f24','#6d6762'],['#26272b','#4d596b'],['#31493c','#2c3d58'],['#1f2c45','#3a3a40'],['#57232b','#202024'],['#c9c7c0','#33353b'],['#191c22','#2a2d35']];
-try{const o=JSON.parse(localStorage.getItem('bratva-bro-wear')||'{}');for(const k in o)if(+k>=0&&+k<7&&o[k]?.w)BW.on[+k]={w:crWear(o[k].w,{}),t:String(o[k].t||'').slice(0,12)}}catch{}
-const bwSave=()=>{try{localStorage.setItem('bratva-bro-wear',JSON.stringify(BW.on))}catch{}},bwFirst=id=>crWear({top:[id===6?'shirt':'tee',BW_DEF[id][0],'#f1eee6',0],bot:['jeans',BW_DEF[id][1],'#1c1f24',0],shoe:['sneakers','#1c1f24','#f1eee6',0]},{}),
- bwOf=(p,h)=>h>=0&&h<7&&p?.bw?.[h]?.ready&&heroAssets[p.bw[h].k]?p.bw[h].k:h;
+const BW={on:{},edit:-1,was:null,busy:false,more:false,n:0},BW_DEF=[['#1c1f24','#66676a'],['#26272b','#4d596b'],['#31493c','#2c3d58'],['#1f2c45','#3a3a40'],['#57232b','#202024'],['#c9c7c0','#33353b'],['#191c22','#2a2d35']];
+try{const o=JSON.parse(localStorage.getItem('bratva-bro-wear')||'{}');for(const k in o)if(+k>=0&&+k<7&&o[k]?.w)BW.on[+k]={w:crWear(o[k].w,{}),t:String(o[k].t||'').slice(0,24)}}catch{}
+const bwSave=()=>{try{localStorage.setItem('bratva-bro-wear',JSON.stringify(BW.on))}catch{}},bwFirst=id=>crWear({top:[id===6?'shirt':'tee',BW_DEF[id][0],'#f1eee6',0],bot:[id===0||id===5||id===6||id===3?'classic':'jeans',BW_DEF[id][1],'#1c1f24',0],shoe:['sneakers','#1c1f24','#f1eee6',0]},{}),
+ bwOf=(p,h)=>h>=0&&h<7&&p?.bw?.[h]?.ready&&heroAssets[p.bw[h].k]?p.bw[h].k:bwPlainOf(h);
 // my own body: who is dressed anew is built once, before that he stands in his usual things
-function bwMine(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;if(heroAssets[900+id])return 900+id;if(BW.on[id]&&!BW.on[id].asked){BW.on[id].asked=1;bwBuild(id,BW.on[id],900+id).catch(e=>console.warn('bw',e))}return id}
+function bwMine(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;if(heroAssets[900+id])return 900+id;if(BW.on[id]&&!BW.on[id].asked){BW.on[id].asked=1;bwBuild(id,BW.on[id],900+id).catch(e=>console.warn('bw',e))}return bwPlainOf(id)}
+// the usual clothes of each: also cut by the wardrobe, so that trousers and shirt sit as on a living man
+const BW_TXT={0:'I SPEAK|FLUENT|SARKSM'},bwAsked={};
+function bwPlainOf(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;const k=950+id;if(heroAssets[k])return k;if(!bwAsked[id]){bwAsked[id]=1;bwBuild(id,{w:bwFirst(id),t:BW_TXT[id]||''},k).catch(e=>console.warn('bw',e))}return id}
 function bwData(id,rec){
  const base=markData(id),meta=MARK3D.meta,hero=meta.heroes[id],raw=heroShared.raw,B=WARD.body,cfg=meClean({arms:0,fat:-.1});cfg.sex=0;cfg.wear=crWear(rec.w,cfg);cfg.txt=rec.t||'';cfg.wig=0;
  const S=WARD.shape(cfg,1),wearing=crDress(cfg,S),H=wearing.H,cov=wearing.cov,h=headsUnpack(raw,meta.hands,hero.head),nh=meta.hands.n,P=h.pos;
@@ -7120,27 +7126,27 @@ function bwData(id,rec){
  return{hair:null,geo,materials:[ward,ward,ward,head],sole,solid:I.length,bones,collar:false,tall:broTall(id)}}
 async function bwBuild(id,rec,k){if(!WARD.ready)await WARD.load();const was=heroAssets[k],d=bwData(id,rec);heroAssets[k]=d;bwSwap(id,k);was?.geo.dispose();return true}
 function bwSwap(id,k){const q=kits[k];delete kits[k];if(k<1000&&actors.get(body)&&(choosing?candidate:selected)===id&&!duel){const a=actors.get(body);wear(body,skins,id);if(a&&a!==q&&!a.kit)a.model.geometry.dispose()}if(q){q.model.geometry.dispose();q.model.skeleton.dispose()}
- if(NET.on)for(const p of NET.players.values())if(p.hero===id&&p.bw?.[id]?.k===k)netUndress(p)}
+ if(NET.on)for(const p of NET.players.values())if(p.hero===id&&(p.bw?.[id]?.k===k||k>=950&&k<1000&&!p.bw?.[id]?.ready))netUndress(p)}
 function bwDrop(id){const d=heroAssets[900+id];delete heroAssets[900+id];const q=kits[900+id];delete kits[900+id];if(actors.get(body)&&(choosing?candidate:selected)===id&&!duel)wear(body,skins,id);if(q){q.model.geometry.dispose();q.model.skeleton.dispose()}d?.geo.dispose()}
 /* ---- friends ---- */
 function bwSend(only,h){if(!NET.on)return;for(const p of only?[only]:NET.players.keys())for(const k of h===undefined?Object.keys(BW.on):[h])NET.bus.send(p,{k:'bw',h:+k,w:BW.on[k]?.w||null,t:BW.on[k]?.t||''})}
 function bwGot(p,m){const h=m.h|0;if(!(h>=0&&h<7))return;p.bw??={};if(!m.w){const o=p.bw[h];delete p.bw[h];if(p.hero===h)netUndress(p);if(o){heroAssets[o.k]?.geo.dispose();delete heroAssets[o.k]}return}
- const o=p.bw[h]??={k:1000+BW.n++};o.w=crWear(m.w,{});o.t=typeof m.t==='string'?m.t.slice(0,12):'';clearTimeout(o.wait);o.wait=setTimeout(()=>bwBuild(h,o,o.k).then(()=>{o.ready=true;if(p.hero===h)netUndress(p)}).catch(e=>console.warn('bw',e)),200)}
+ const o=p.bw[h]??={k:1000+BW.n++};o.w=crWear(m.w,{});o.t=typeof m.t==='string'?m.t.slice(0,24):'';clearTimeout(o.wait);o.wait=setTimeout(()=>bwBuild(h,o,o.k).then(()=>{o.ready=true;if(p.hero===h)netUndress(p)}).catch(e=>console.warn('bw',e)),200)}
 function bwGone(p){for(const o of Object.values(p.bw||{})){clearTimeout(o.wait);heroAssets[o.k]?.geo.dispose();delete heroAssets[o.k]}p.bw=null}
 /* ---- the editor: the same one, with clothes and things only ---- */
 {const refresh=meRefresh,close=meClose,page=crPage;
  meRefresh=async function(){if(BW.edit<0)return refresh();if(BW.busy){BW.more=true;return}BW.busy=true;do{BW.more=false;const id=BW.edit,d=meDraft;if(id>=0&&d)await bwBuild(id,{w:d.wear,t:d.txt},900+id).catch(e=>console.warn('bw',e))}while(BW.more&&meDraft);BW.busy=false};
  crPage=mePage=function(){if(BW.edit>=0&&crCat!==3&&crCat!==4){crCat=3;crTab=0}page();if(BW.edit>=0)meBox.querySelectorAll('.rail button').forEach((b,i)=>b.hidden=i!==3&&i!==4)};
  meClose=function(save){if(BW.edit<0)return close(save);const id=BW.edit,d=meDraft;clearTimeout(meTimer);BW.edit=-1;meBox.hidden=true;document.body.classList.remove('making','bro-wear');closeView=false;$('detail').textContent='Крупный план';meDraft=null;
-  if(save&&d){BW.on[id]={w:crWear(d.wear,{}),t:String(d.txt||'').slice(0,12),asked:1};bwSave();bwSend(null,id);haptic('good')}else if(BW.was){BW.on[id]=BW.was;BW.was.asked=1;bwBuild(id,BW.was,900+id).catch(()=>{})}else{delete BW.on[id];bwDrop(id)}showCandidate(id)}}
-function bwOpen(){if(!choosing||candidate>6)return;const id=candidate,r=BW.on[id];BW.was=r?JSON.parse(JSON.stringify(r)):null;BW.edit=id;crUndo=[];crNow=null;crZoom=1;crCat=3;crTab=0;crScroll={};meDraft=meClean({});meDraft.sex=0;meDraft.wear=r?JSON.parse(JSON.stringify(r.w)):bwFirst(id);meDraft.txt=r?.t||'';closeView=true;$('detail').textContent='В полный рост';meBox.hidden=false;document.body.classList.add('making','bro-wear');spin=0;crTurn=0;crPage();meRefresh()}
+  if(save&&d){BW.on[id]={w:crWear(d.wear,{}),t:String(d.txt||'').slice(0,24),asked:1};bwSave();bwSend(null,id);haptic('good')}else if(BW.was){BW.on[id]=BW.was;BW.was.asked=1;bwBuild(id,BW.was,900+id).catch(()=>{})}else{delete BW.on[id];bwDrop(id)}showCandidate(id)}}
+function bwOpen(){if(!choosing||candidate>6)return;const id=candidate,r=BW.on[id];BW.was=r?JSON.parse(JSON.stringify(r)):null;BW.edit=id;crUndo=[];crNow=null;crZoom=1;crCat=3;crTab=0;crScroll={};meDraft=meClean({});meDraft.sex=0;meDraft.wear=r?JSON.parse(JSON.stringify(r.w)):bwFirst(id);meDraft.txt=r?r.t:BW_TXT[id]||'';closeView=true;$('detail').textContent='В полный рост';meBox.hidden=false;document.body.classList.add('making','bro-wear');spin=0;crTurn=0;crPage();meRefresh()}
 function bwPlain(){const id=BW.edit;if(id<0)return;BW.was=null;delete BW.on[id];bwSave();bwSend(null,id);meClose(false)}
 {const b=document.createElement('button');b.type='button';b.id='bwOpen';b.hidden=true;b.innerHTML=crI('wear')+'<span>Одежда</span>';$('makeMe').after(b);b.onclick=bwOpen;const q=document.createElement('button');q.id='bwPlain';q.type='button';q.innerHTML=crI('reset')+'<span>Своя обычная</span>';q.onclick=bwPlain;meBox.querySelector('.tools').append(q);
  const was=showCandidate;showCandidate=function(id){was(id);b.hidden=!(candidate<=6&&renderer.isWebGLRenderer)}}
 // a fight with a friend: on each side stand the clothes of the one who fights there
 function bwDuel(){const n=duel?.net;if(!n||typeof echoBody==='undefined')return;const mine=id=>bwMine(id),his=id=>bwOf(NET.players.get(n.peer),id);BW.pair=n.watch?[his,id=>id]:n.side?[his,mine]:[mine,his];if(!renderer.isWebGLRenderer)return;dress(body,skins,picks[0],true);dress(echoBody,echoSkins,picks[1],true)}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=108;
+const UI_VERSION=109;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
