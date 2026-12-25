@@ -4632,7 +4632,7 @@ addEventListener('keydown',e=>{if(e.repeat||!NET.on||choosing||!started||/INPUT|
  // a real picture of the car in the chosen colour, taken with the game's own renderer
  const photo=(k,tint,fresh)=>{const paint_=tint||paint,key=k+paint_;if(!fresh&&shots.has(key))return shots.get(key);const W=288,H=162;
   if(!studio){const s=new T.Scene();s.add(new T.HemisphereLight('#dcebff','#8a8078',1.5));const d=new T.DirectionalLight('#fff3df',3);d.position.set(5,8,7);s.add(d);const cam=new T.PerspectiveCamera(24,W/H,.1,60);studio={s,cam,rt:new T.WebGLRenderTarget(W,H,{samples:PHONE?0:4}),buf:new Uint8Array(W*H*4)}}
-  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=CARS.NEW.includes(k)?(()=>{const o=new T.InstancedMesh(CARS.parked(k),CARS.material(),1),q=new T.Group();o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(paint_));q.add(o);return q})():mech.model(k+':'+paint_.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
+  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=CARS.NEW.includes(k)&&k!=='klaus'?(()=>{const o=new T.InstancedMesh(CARS.parked(k),CARS.material(),1),q=new T.Group();o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(paint_));q.add(o);return q})():mech.model(k+':'+paint_.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
   const was=renderer.getRenderTarget(),al=renderer.getClearAlpha(),dim=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;renderer.setClearAlpha(0);renderer.setRenderTarget(rt);renderer.clear();renderer.render(s,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);renderer.setRenderTarget(was);renderer.setClearAlpha(al);renderer.shadowMap.needsUpdate=dim;s.remove(g);
   const c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d'),im=q.createImageData(W,H),lin=v=>Math.round(255*Math.pow(Math.min(1,v/255*.95),1/2.2));for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,j=((H-1-y)*W+x)*4;im.data[i]=lin(buf[j]);im.data[i+1]=lin(buf[j+1]);im.data[i+2]=lin(buf[j+2]);im.data[i+3]=buf[j+3]}q.putImageData(im,0,0);if(shots.size>90)shots.clear();const url=c.toDataURL();shots.set(key,url);return url};
  const paints=['#123a86','#c48a16','#8f1622','#e6e8ea','#17191e','#7d868d','#1f5c3c','#d9641e','#6b3f9a','#1d8f9a','#d88aa6','#6b4a2c'],box=document.createElement('div');box.id='garage';box.hidden=true;document.body.append(box);let paint=phoneCfg.paint||paints[2];
@@ -5477,7 +5477,7 @@ const RC_BASE={wheelbase:2.8,grip:12,lat:15,low:.55,high:.155,roll:.009,yaw:8,dr
 const rcTracks={},rcAngle=a=>Math.atan2(Math.sin(a),Math.cos(a)),rcClamp=T.MathUtils.clamp;
 let RC=null,rcAsk=null,rcAsked=null,rcPick={t:'hosp',c:'sedan',solo:3,to:null,m:'race',d:'d1'},rcHeld=new Set(),rcLoaded=null;
 try{Object.assign(rcPick,JSON.parse(localStorage.getItem('bratva-race')||'{}'),{to:null})}catch{}
-const rcKinds=()=>[...CARS.NEW,...mech.KINDS.filter(k=>k!=='cross'&&!CARS.NEW.includes(k))],rcDrift=()=>RC?.o.m==='drift';   // the ZURUS does not race
+const rcAll_=()=>[...CARS.NEW,...mech.KINDS.filter(k=>k!=='cross'&&!CARS.NEW.includes(k))],rcKinds=()=>rcAll_().filter(k=>k!=='klaus'||!regNeed||REG.acc?.m===1||ownerIs()),rcDrift=()=>RC?.o.m==='drift';   // the ZURUS does not race
 if(rcPick.m!=='drift')rcPick.m='race';if(!RC_DEFS.some(d=>d.id===rcPick.t&&!d.arena))rcPick.t='hosp';if(!RC_DEFS.some(d=>d.id===rcPick.d&&d.arena))rcPick.d='d1';const rcTrackNow=()=>rcPick.m==='drift'?rcPick.d:rcPick.t;
 let rcBest={};try{rcBest=JSON.parse(localStorage.getItem('bratva-race-best')||'{}')||{}}catch{}
 const rcTime=t=>t==null||!isFinite(t)?'—':Math.floor(t/60)+':'+(t%60<10?'0':'')+(Math.floor(t%60*10)/10).toFixed(1);
@@ -5619,7 +5619,7 @@ function rcStart(o){   // {t,c,paint,grid,peer,host,bots}
  if(o.m==='drift'){mech.setDrift(true);RC.dr={pts:0,run:0,mul:1,held:0,calm:0,side:0,clip:0,limit:Math.round(t.len/9.5),sent:0}}
  RC.car=car;RC.i=rcAt(t,x,z,Math.round(RC_START/RC_STEP),30);
  for(const [id,color,g] of o.all||[])RC.rivals.push({id,name:NET.players.get(id)?.name||'Соперник',color,i:RC.i,s:RC_START-Math.floor(g/2)*7,fin:null});const seats=(o.all||[]).map(q=>q[2]).concat(o.grid),worn=(o.all||[]).map(q=>q[1]).concat(o.paint);
- const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>!worn.includes(p)),kinds=rcKinds().filter(k=>k!=='bus'&&k!=='van');let grid=0;
+ const other=['#c48a16','#123a86','#e6e8ea','#1f5c3c','#6b3f9a'].filter(p=>!worn.includes(p)),kinds=rcKinds().filter(k=>k!=='klaus'&&k!=='bus'&&k!=='van');let grid=0;
  for(let n=0;n<(o.bots||0);n++){while(seats.includes(grid))grid++;const id=(selected+2+n*2)%7;RC.rivals.push({bot:1,id:'racebot'+n,name:names[id]||'Соперник '+(n+1),color:other[n],car0:`${kinds[(kinds.indexOf(o.c)+1+n*5+(RC_START*7+t.n)%7+kinds.length)%kinds.length]}:${other[n].slice(1)}~bot${n}`,s:RC_START-Math.floor(grid/2)*7,lane:grid%2?-1.75:1.75,aim:0,u:0,skill:RC_SKILL[o.level??1][n],far:!!o.peer&&!o.host,i:RC.i,fin:null});grid++}
  for(const b of RC.rivals)if(b.bot)rcBotDraw(b,.001);
  {const c=new T.ConeGeometry(.13,1.1,10,1,true);c.rotateX(-Math.PI/2);c.translate(0,0,-.55);RC.flames=[-.45,.45].map(q=>{const f=new T.Mesh(c,rcMats().flame);f.position.set(q,.33,-car.spec.half+.05);f.visible=false;f.userData.noCast=true;car.root.add(f);return f});RC.flameG=c;
@@ -5799,7 +5799,7 @@ function rcMenu(to=null){
 const rcShots={};function rcPhoto(k){const key=k+rcPaint();if(rcShots[key])return rcShots[key];try{return rcShots[key]=NET.carPhoto(k)}catch{return ''}}
 
 /* ---- with a friend ---- */
-const rcOk=m=>RC_DEFS.some(d=>d.id===m.t)&&rcKinds().includes(m.c),rcHex=(v,d='#123a86')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
+const rcOk=m=>RC_DEFS.some(d=>d.id===m.t)&&rcAll_().includes(m.c),rcHex=(v,d='#123a86')=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 function rcInvite(list){const ids=[].concat(list).filter(id=>{const p=NET.players.get(id);if(p?.busy)notify(p.name+' сейчас занят');return p&&!p.busy}).slice(0,RC_MAX);if(!ids.length||RC||duel)return;
  const now=performance.now();rcAsked={id:ids[0],ids,all:ids.length,gotBy:new Set(),yes:new Map(),m:rcPick.m,t:rcTrackNow(),c:rcPick.c,bots:rcPick.bots||0,level:rcPick.level??1,from:now,sent:now,until:now+41000};for(const id of ids)NET.bus.send(id,rcLetter(rcAsked));askLook()}
 const rcLetter=r=>({k:'race',m:r.m,t:r.t,c:r.c,p:rcPaint(),n:r.bots,w:r.all});
@@ -6224,7 +6224,7 @@ function ownFit(M,o){
 const ownBase=()=>new Promise((yes,no)=>{const q=indexedDB.open('bratva-cars',1);q.onupgradeneeded=()=>q.result.createObjectStore('glb');q.onsuccess=()=>yes(q.result);q.onerror=()=>no(q.error)}),ownDbDo=async(mode,f)=>{const d=await ownBase();return new Promise((yes,no)=>{const t=d.transaction('glb',mode),r=f(t.objectStore('glb'));t.oncomplete=()=>{yes(r?.result);d.close()};t.onerror=()=>{no(t.error);d.close()}})};
 const ownSave=()=>{try{localStorage.setItem('bratva-cars',JSON.stringify(OWNC.list));return true}catch{return false}};
 function ownPut(id,c){const p=ownPace(c);mech.own(id,{title:c.name,K:c.K,seat:c.seat,engine:c.engine,paint:c.paint,...p})}
-async function ownPutFile(id,o,buf){let M=OWNC.glb.get(id);if(!M){M=await ownGlb(buf);OWNC.glb.set(id,M)}const f=ownFit(M,o);mech.own(id,{title:o.name,K:f.K,glb:f.glb,engine:({v8:'cross',v6:'jeep',four:'sedan',diesel:'van',electric:'blue'})[o.engine]||'cross',paint:'#7d868d',...ownPace(o)});return{...f,tris:M.tris}}
+async function ownPutFile(id,o,buf){let M=OWNC.glb.get(id);if(!M){M=await ownGlb(buf);OWNC.glb.set(id,M)}const f=ownFit(M,o);mech.own(id,{title:o.name,K:f.K,glb:f.glb,seat:[-Math.max(.28,Math.min(.42,f.wide*.19)),Math.max(.3,Math.min(.95,f.high-.98)),(f.K.axles[0]+f.K.axles[1])/2-.04,(f.K.axles[0]+f.K.axles[1])/2-.95,.16,[.2,.2,.2]],engine:({v8:'cross',v6:'jeep',four:'sedan',diesel:'van',electric:'blue'})[o.engine]||'cross',paint:'#7d868d',...ownPace(o)});return{...f,tris:M.tris}}
 setTimeout(async()=>{try{OWNC.list=JSON.parse(localStorage.getItem('bratva-cars')||'[]').filter(o=>o&&/^own[a-z0-9]{6}$/.test(o.id))}catch{OWNC.list=[]}for(const o of OWNC.list)try{if(o.raw)ownPut(o.id,ownClean(o.raw));else{const b=await ownDbDo('readonly',s=>s.get(o.id));if(!b)throw 0;await ownPutFile(o.id,o,b)}o.ok=true}catch(e){console.warn('own car',o.id,e)}},0);
 
 /* ---- friends see it too: the text goes at once, a file only over a direct line and up to 3 MB ---- */
@@ -7049,7 +7049,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=104;
+const UI_VERSION=105;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -7242,7 +7242,7 @@ const mech=mechInit({mine:()=>!regNeed||ownerIs(),fallen:()=>HIT.down>0,tumble:(
  get jump(){return jump},set jump(v){jump=v},get vert(){return vert},set vert(v){vert=v},jumpReset(){jump=vert=0},
  get stride(){return stride},get dragging(){return !!drag},focus:()=>renderer.domElement.focus(),
  netId:()=>NET.on,myNet:()=>NET.bus?.id||'',onPark:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'park',v})},
- onHurt:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'hurt',v})},onDrop:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'rmcar',v})},solid:(x,z)=>campus.blocked(x,z),nameOf:id=>NET.players.get(id)?.name||'друг',riders:id=>netRiders(id),
+ onHurt:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'hurt',v})},onDrop:v=>{if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'rmcar',v})},solid:(x,z)=>campus.blocked(x,z),nameOf:id=>NET.players.get(id)?.name||'друг',riders:id=>netRiders(id),mayKlaus:()=>!regNeed||REG.acc?.m===1||ownerIs(),
  active:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden});
 worldInit({T,scene,renderer,sun,sky,camera,campus,player,mech,$,notify,grassMesh,glass:dark,free:()=>started&&!duel&&!choosing&&$('choose').hidden&&$('intro').hidden,jump:()=>jump,yaw:()=>yaw,heading:()=>mark.rotation.y,skip:()=>[mark,...mech.cars.map(o=>o.root)],
  halt:()=>{keys.clear();drag=null;touches.clear();phoneStick.x=phoneStick.y=phoneStick.wheel=0;phoneStick.on=false},back:()=>renderer.domElement.focus(),friends:()=>NET.on?[...NET.players.values()].filter(p=>p.buf.length&&!p.away).map(p=>{const b=p.buf.at(-1);return{x:b[1],z:b[2],h:b[3],name:p.name}}):[]});
