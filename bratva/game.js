@@ -4996,6 +4996,8 @@ window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{i
  host.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0&&e.button!==2||PHONE)return;at=null;if(fight()){movesTap(e.button===2?'KeyK':'KeyJ');return}at={x:e.clientX,y:e.clientY,t:performance.now(),b:e.button}});
  host.addEventListener('pointerup',e=>{const a=at;at=null;if(!a||e.pointerType!=='mouse'||a.b!==0||performance.now()-a.t>320||Math.hypot(e.clientX-a.x,e.clientY-a.y)>7||!lifeRoam()||mechAnim?.swim)return;streetHit()});
  host.addEventListener('contextmenu',e=>{if(duel)e.preventDefault()})}
+// the Sabbath (subbota.js): a word beforehand, and everything is saved before the page closes
+addEventListener('subbota-soon',e=>notify(e.detail));addEventListener('subbota',()=>{lifeKeep();try{if(ST.on)studyKeep(false);regCloudPut();topPut()}catch{}});
 /* ---------- rooms with a password, voice, the owner's tools ---------- */
 const hex256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(v=>v.toString(16).padStart(2,'0')).join('');
 // Rooms. The common one is "bratva"; a room of the players lives at an address made of its name (o…) or of its name and password (x…),
@@ -7188,7 +7190,7 @@ function bwPlain(){const id=BW.edit;if(id<0)return;BW.was=null;delete BW.on[id];
 // a fight with a friend: on each side stand the clothes of the one who fights there
 function bwDuel(){const n=duel?.net;if(!n||typeof echoBody==='undefined')return;const mine=id=>bwMine(id),his=id=>bwOf(NET.players.get(n.peer),id);BW.pair=n.watch?[his,id=>id]:n.side?[his,mine]:[mine,his];if(!renderer.isWebGLRenderer)return;dress(body,skins,picks[0],true);dress(echoBody,echoSkins,picks[1],true)}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=111;
+const UI_VERSION=112;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

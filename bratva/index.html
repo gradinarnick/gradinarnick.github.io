@@ -812,11 +812,52 @@ body:has(#studyBar:not([hidden])) #studyPill{bottom:64px}
 #load div{width:min(70vw,340px);height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}#load i{display:block;height:100%;width:2%;background:#f3f4f6;transition:width .3s}</style>
 <div id="load"><b>БРАТВА</b><div><i id="loadBar"></i></div><p id="loadText">Загружаю кампус и героев</p></div>
 <script>
-const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 33046, "f68c84fb"], ["music.js", 4893, "d4195778"], ["netbus.js", 8425, "40280be6"], ["heads.js", 13513, "85528fe4"], ["wardrobe.js", 49159, "f2317423"], ["facebase.js", 33621, "7d158001"], ["cars.js", 38544, "8320bf09"], ["retro.js", 32200, "c9ac8d3a"], ["newcars.js", 12600, "2c160b83"], ["bike.js", 12368, "f1e85f52"], ["wreck.js", 12579, "e42a88ab"], ["engines.js", 6319, "66972bf9"], ["world.js", 46521, "23a6cea8"], ["reliefdata.js", 64356, "4b616c92"], ["relief.js", 9543, "360dfdd0"], ["bath.js", 38891, "a4c68d49"], ["mfk.js", 5161, "9078f729"], ["samarkand.js", 21793, "ed8ab098"], ["mesta.js", 7173, "b982713d"], ["stol.js", 1082, "c420ba77"], ["malahovo.js", 14519, "7b461b90"], ["mech.js", 92748, "4028c061"], ["town.js", 296227, "e637ca2d"], ["north.js", 97202, "58ad19a0"], ["campus.js", 48198, "45a414ae"], ["game.js", 1586353, "3427d64e"]];
+/* ---------- the Sabbath: from the sunset of Friday to the sunset of Saturday in Moscow the game is closed for everybody ----------
+   Goes into the page itself, before all other files: while it is closed the game is not even loaded.
+   The sunset is counted from the date, so nobody has to change it from week to week. The hour is asked from the site: the clock of the phone may lie.
+   In play it says beforehand ('subbota-soon'), then asks the game to save ('subbota'), covers the screen and opens the page anew. */
+(()=>{
+ const MIN=6e4,DAY=864e5,MSK=3*36e5,LAT=55.7558,LON=37.6173,rad=Math.PI/180,sin=Math.sin,cos=Math.cos;
+ // sunset in Moscow (Sun's centre at -0.833 degrees) for the day which has the number d since 1970, in ms of UTC
+ const sunset=d=>{let t=d*DAY+15*36e5;for(let i=0;i<4;i++){const c=(t/DAY-10957.5)/36525,L=280.46646+c*(36000.76983+c*.0003032),M=(357.52911+c*(35999.05029-c*.0001537))*rad,
+   C=(1.914602-c*.004817)*sin(M)+(.019993-c*.000101)*sin(2*M)+.000289*sin(3*M),o=(125.04-1934.136*c)*rad,l=(L+C-.00569-.00478*sin(o))*rad,e=(23.439291-c*.0130042+.00256*cos(o))*rad,
+   dec=Math.asin(sin(e)*sin(l)),ra=Math.atan2(cos(e)*sin(l),cos(l))/rad,eq=((L-.0057183-ra+180)%360+360)%360-180,H=Math.acos((sin(-.833*rad)-sin(LAT*rad)*sin(dec))/(cos(LAT*rad)*cos(dec)))/rad;
+   t=d*DAY+(12-LON/15-eq/15+H/15)*36e5}return t};
+ // the Sabbath which is now or the next one: [closes, opens]
+ const week=now=>{const d=Math.floor((now+MSK)/DAY),w=(d+4)%7;let f=d+(w===6?-1:5-w),s=[sunset(f),sunset(f+1)];if(now>=s[1])s=[sunset(f+7),sunset(f+8)];return s};
+ let off=0;try{off=+sessionStorage.getItem('bratva-clock')||0}catch{}
+ const now=()=>Date.now()+off,closed=(t=now())=>{const [a,b]=week(t);return t>=a&&t<b};
+ const at=(t,o)=>new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',...o}).format(t+30e3),msk=t=>at(t,{timeZone:'Europe/Moscow'});
+ const left=ms=>{const m=Math.max(1,Math.ceil(ms/MIN)),h=Math.floor(m/60);return(h?h+' ч ':'')+m%60+' мин'};
+ let box=null,keep=false,told=1e9;
+ const css=`#subbota{position:fixed;inset:0;z-index:2147483647;background:linear-gradient(#0b1720,#13222c 76%,#0a1218 76%);color:#f3f4f6;font:16px/1.5 Golos,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#subbota svg{position:absolute;left:0;right:0;bottom:24%;width:100%;height:52%}#subbota .t{position:absolute;left:max(6vw,env(safe-area-inset-left));top:50%;transform:translateY(-50%);width:min(88vw,520px)}
+#subbota h1{margin:0 0 10px;font-size:clamp(32px,6vw,60px);line-height:1.05;letter-spacing:-.03em}#subbota p{margin:0 0 16px;color:#c3ccd3;max-width:44ch}#subbota dl{margin:0;display:flex;gap:14px 34px;flex-wrap:wrap}#subbota dt{font-size:13px;color:#a4abb5}#subbota dd{margin:0;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}`;
+ function show(){if(box)return;const st=document.createElement('style');st.textContent=css;box=document.createElement('section');box.id='subbota';box.setAttribute('role','dialog');
+  box.innerHTML='<svg viewBox="0 0 800 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle cx="600" cy="200" r="76" fill="#f3e9cf"/><path d="M492 200a108 108 0 0 1 216 0M456 200a144 144 0 0 1 288 0" fill="none" stroke="#f3e9cf" stroke-opacity=".16" stroke-width="1.500"/></svg><div class="t"><h1>Суббота</h1><p>Игра закрыта для всех от захода солнца в пятницу до захода в субботу. Всё, что ты накопил, сохранено.</p><dl><div><dt>Откроется</dt><dd></dd></div><div><dt>Осталось ждать</dt><dd></dd></div></dl></div>';
+  document.head.append(st);document.body.append(box);tell()}
+ function tell(){const t=now(),b=week(t)[1],q=box.querySelectorAll('dd'),mine=at(b),m=msk(b);q[0].textContent='в субботу в '+m+(mine===m?'':' по Москве, у тебя в '+mine);q[1].textContent=left(b-t)}
+ // nothing of the game answers while the screen is closed
+ for(const n of ['keydown','keyup','pointerdown','pointerup','click','touchstart','wheel'])addEventListener(n,e=>{if(box){e.stopImmediatePropagation();if(n==='keydown'&&!/^F\d/.test(e.key)&&!e.ctrlKey&&!e.metaKey)e.preventDefault()}},{capture:true,passive:false});
+ function again(){if(keep)location.reload()}
+ function look(){const t=now(),shut=closed(t);
+  if(box){if(!shut)again();else tell();return}
+  if(shut){dispatchEvent(new Event('subbota'));document.exitPointerLock?.();show();setTimeout(again,4000);return}
+  const m=Math.ceil((week(t)[0]-t)/MIN);if(m<=30){const k=[1,5,15,30].find(k=>m<=k);if(k<told){told=k;dispatchEvent(new CustomEvent('subbota-soon',{detail:'Через '+left(week(t)[0]-t)+' заход солнца. Игра закроется до вечера субботы'}))}}else told=1e9}
+ let asked=0;
+ async function ask(){if(Date.now()-asked<5000)return;asked=Date.now();try{const a=Date.now(),r=await fetch('version.json?'+a,{method:'HEAD',cache:'no-store'}),d=Date.parse(r.headers.get('date')||''),b=Date.now();if(!d||b-a>2e4)return;set(d+500-(a+b)/2)}catch{}}
+ function set(v){if(!Number.isFinite(v))return;off=Math.abs(v)<3e4?0:Math.round(v);try{sessionStorage.setItem('bratva-clock',off)}catch{}look()}
+ try{sessionStorage.setItem('bratva-clock',off);keep=true}catch{}
+ window.SUBBOTA={sunset,week,closed,clock:set,now};
+ if(closed())show();ask();setInterval(look,1000);setInterval(ask,10*MIN);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ask()});
+})();
+</script>
+<script>
+const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 33046, "f68c84fb"], ["music.js", 4893, "d4195778"], ["netbus.js", 8575, "fe9aa7e3"], ["heads.js", 13513, "85528fe4"], ["wardrobe.js", 49159, "f2317423"], ["facebase.js", 33621, "7d158001"], ["cars.js", 38544, "8320bf09"], ["retro.js", 32200, "c9ac8d3a"], ["newcars.js", 12600, "2c160b83"], ["bike.js", 12368, "f1e85f52"], ["wreck.js", 12579, "e42a88ab"], ["engines.js", 6319, "66972bf9"], ["world.js", 46521, "23a6cea8"], ["reliefdata.js", 64356, "4b616c92"], ["relief.js", 9543, "360dfdd0"], ["bath.js", 38891, "a4c68d49"], ["mfk.js", 5161, "9078f729"], ["samarkand.js", 21793, "ed8ab098"], ["mesta.js", 7173, "b982713d"], ["stol.js", 1082, "c420ba77"], ["malahovo.js", 14519, "7b461b90"], ["mech.js", 92748, "4028c061"], ["town.js", 296227, "e637ca2d"], ["north.js", 97202, "58ad19a0"], ["campus.js", 48198, "45a414ae"], ["game.js", 1586608, "f9ecb1ad"]];
 (()=>{const bar=document.getElementById('loadBar'),text=document.getElementById('loadText'),total=FILES.reduce((s,f)=>s+f[1],0);let got=0,failed=false;
 const fail=()=>{if(failed)return;failed=true;text.textContent='Не удалось загрузить игру. Проверь интернет и обнови страницу.'};
 addEventListener('error',e=>{if(e.message&&!document.getElementById('load').hidden)fail()});
-for(const [name,size,v] of FILES){const s=document.createElement('script');s.src=name+'?'+v;s.async=false;s.onerror=fail;
+if(!SUBBOTA.closed())for(const [name,size,v] of FILES){const s=document.createElement('script');s.src=name+'?'+v;s.async=false;s.onerror=fail;
  s.onload=()=>{got+=size;bar.style.width=Math.max(2,got/total*96)+'%';if(name==='heroes.js')document.querySelector('.face').style.backgroundImage='url('+MARK+')';if(name==='game.js'){text.textContent='Расставляю корпуса';ready()}};document.body.append(s)}
 function ready(){const start=document.getElementById('start'),done=()=>{if(start.disabled)return setTimeout(done,150);bar.style.width='100%';document.getElementById('load').remove()};done()}
 })();

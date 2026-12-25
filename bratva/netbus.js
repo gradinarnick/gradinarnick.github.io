@@ -22,6 +22,7 @@ async function netOpen(room,info,on){
  const id=uid+'_'+Math.random().toString(36).slice(2,7),db=netApp.database(),base=db.ref('rooms/'+room),stamp=firebase.database.ServerValue.TIMESTAMP;
  const here=await Promise.race([base.child('p').once('value'),timeout]);
  if(here.numChildren()>=NET_MAX)throw Object.assign(Error('В этой комнате уже '+NET_MAX+' игроков'),{full:true});
+ if(!NET_CONFIG.test)db.ref('.info/serverTimeOffset').once('value',v=>window.SUBBOTA?.clock(+v.val()));   // the app has no site to ask the hour from
  const peers=new Map(),offs=[];let closed=false,lastState=0,stateText='',slow=null;
  const listen=(ref,event,fn)=>{ref.on(event,fn);offs.push(()=>ref.off(event,fn))};
  const parse=text=>{try{return JSON.parse(text)}catch{return null}};
