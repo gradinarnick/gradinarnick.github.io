@@ -317,17 +317,17 @@ function dials(shell,k){  // two round instruments with moving needles behind th
 }
 function helmOf(shell,k){const d=CARS.dashOf(k),[x,y,z]=CARS.SEAT[k],column=new T.Group();column.position.set(-x,y+.43,z+.50);column.rotation.x=.42;shell.add(column);part(new T.CylinderGeometry(.03,.035,.2,10),black,0,0,.1,column).rotation.x=Math.PI/2;
  const w=new T.Group();column.add(w);part(new T.TorusGeometry(.172,.017,8,28),rubber,0,0,0,w);part(new T.CylinderGeometry(.052,.058,.03,16),black,0,0,0,w).rotation.x=Math.PI/2;for(const [a,l] of [[0,.13],[Math.PI,.13],[-Math.PI/2,.13]]){const s=box(l,.03,.014,black,Math.cos(a)*.105,Math.sin(a)*.105,0,w);s.rotation.z=a}return w}
-const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(k==='klaus'?CARS.klaus(PHONE,SPECS[k].paint).rest:CARS.full(k,PHONE),CARS.material(),1);if(k==='klaus'){const q=CARS.klaus(PHONE,SPECS[k].paint),w=new T.Mesh(q.skin,q.mat);w.castShadow=w.receiveShadow=true;w.position.y=-.016;shell.add(w)}o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(hex||SPECS[k].paint||'#8d9296'));o.castShadow=o.receiveShadow=true;o.position.y=-.016;shell.add(o);
- const p=new T.Mesh(k==='klaus'?CARS.klaus(PHONE,SPECS[k].paint).pane:CARS.glass(k,PHONE),CARS.glassMat(k));p.position.y=-.016;p.renderOrder=3;shell.add(p);return {wheel:helmOf(shell,k),needles:dials(shell,k)}},
+const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(k==='klaus'?CARS.klaus(PHONE,SPECS[k].paint).rest:CARS.full(k,PHONE),CARS.material(),1);if(k==='klaus'){const q=CARS.klaus(PHONE,SPECS[k].paint),w=new T.Mesh(q.skin,q.mat);w.castShadow=w.receiveShadow=true;w.position.y=-.016;shell.add(w)}o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(CARS.tint(k,hex||SPECS[k].paint||'#8d9296')));o.castShadow=o.receiveShadow=true;o.position.y=-.016;shell.add(o);
+ const p=new T.Mesh(k==='klaus'?CARS.klaus(PHONE,SPECS[k].paint).pane:CARS.glass(k,PHONE),CARS.glassMat(k));p.position.y=-.016;p.renderOrder=3;shell.add(p);CARS.pops(shell,k,hex||SPECS[k].paint);return {wheel:helmOf(shell,k),needles:dials(shell,k)}},
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:4.4,vmax:33.7,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:4.3},cross:{...common,title:'ЗУРУС',half:2.4,axles:[1.47,-1.47],wheelbase:2.94,drive:8.8,vmax:70.4,brake:19,grip:12,lat:14,roll:.0085,yaw:8,color:'#aeb6c0'},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:4.3,vmax:33.5,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013}});
 const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus',...CARS.NEW],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','klaus','bike'];
-for(const k of CARS.NEW){const D=CARS.K[k],big=D.half>2.5;SPECS[k]={...common,title:D.title,wheelbase:D.axles[0]-D.axles[1],engine:D.engine||'sedan',paint:CARS.COLOR[k],...({bison:{drive:6.4,vmax:46,grip:9},bull:{drive:6.9,vmax:48,grip:8.6},comet:{drive:9.6,vmax:66,brake:20,lat:15},wedge:{drive:7.4,vmax:56,brake:17,lat:14},slide:{drive:6,vmax:45,grip:10},rally:{drive:6.4,vmax:42,lat:14.5},rod:{drive:6.2,vmax:41,grip:9},fins:{drive:3.9,vmax:36,roll:.014,yaw:6},pick:{drive:3.7,vmax:33,roll:.013},bug:{drive:3.4,vmax:30},lada:{drive:3.8,vmax:36},klaus:{drive:4.6,vmax:47,roll:.012}})[k]}}
+for(const k of CARS.NEW){const D=CARS.K[k],big=D.half>2.5;SPECS[k]={...common,title:D.title,wheelbase:D.axles[0]-D.axles[1],engine:D.engine||'sedan',paint:CARS.COLOR[k],...({bison:{drive:6.4,vmax:46,grip:9},bull:{drive:6.9,vmax:48,grip:8.6},comet:{drive:9.6,vmax:66,brake:20,lat:15},wedge:{drive:7.4,vmax:56,brake:17,lat:14},slide:{drive:6,vmax:45,grip:10},rally:{drive:6.4,vmax:42,lat:14.5},rod:{drive:6.2,vmax:41,grip:9},fins:{drive:3.9,vmax:36,roll:.014,yaw:6},pick:{drive:3.7,vmax:33,roll:.013},bug:{drive:3.4,vmax:30},lada:{drive:3.8,vmax:36},klaus:{drive:4.6,vmax:47,roll:.012}})[k],...D.go}}
 Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96',cross:'#1a1c1f'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
-const CALLED=/^(blue|yellow|cross|sedan|wagon|jeep|van|bus|rod|pick|fins|bug|bison|bull|lada|wedge|slide|rally|comet|klaus|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$/;
+const CALLED=new RegExp(`^(blue|yellow|cross|sedan|wagon|jeep|van|bus|${CARS.NEW.join('|')}|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$`);
 function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=SPECS[q[1]]?q[1]:'cross',s={...SPECS[k],color:hex};if(s.glb)return s;
  if(k==='blue'){const a=new T.Color(hex),b=a.clone().lerp(new T.Color('#ffffff'),.16),d=a.clone().multiplyScalar(.09);s.title='Альфа';s.build=shell=>blueBody(shell,['#'+a.getHexString(),'#'+b.getHexString(),'#'+d.getHexString()])}
  else s.build=shapeCar(k,hex);
@@ -584,7 +584,7 @@ function toggle(){
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
   if(next.spec.bike){if(!c.mine()){notify('Это личный велосипед Клауса');return}if(!BIKE.can(c.actor()?.joints)){notify('Этот герой на велосипеде не умеет');return}next.roll=next.lie=0}
   if(barred(next))return;const u=coast.has(next)?next.u:0;coast.delete(next);car=next;car.vx=Math.sin(car.h)*u;car.vz=Math.cos(car.h)*u;car.u=u;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
-  notify(car.spec.bike?car.spec.title+(PHONE?'':' · W крутить педали · S тормоз · F слезть'):'«'+car.spec.title+'» · '+(matchMedia('(pointer:coarse)').matches?'стрелка вверх — газ, вниз — тормоз':'WASD · Пробел ручник · C дрифт · F выйти'));
+  notify(car.spec.bike?car.spec.title+(PHONE?'':' · W педали, S тормоз'):'«'+car.spec.title+'»'+(PHONE?'':' · W газ, S тормоз, пробел ручник'));
  }
 }
 button.onclick=()=>{toggle();c.focus()};
@@ -643,8 +643,9 @@ function body(){mark.rotation.x=pitchLean+crouch*.05;mark.rotation.z=lean;}
 
 // ---------- Camera ----------
 function camSolid(x,y,z){
+ if(player.x<-2600&&(!STOL.where(x,z)||y>STOL.H-.12))return true;
  {const g=MFK.ground(player.x,player.z);if(g){y+=g;}if(MFK.where(player.x,player.z)&&MFK.where(x,z)&&(y>MFK.ceil(x,z)-.12||y<MFK.ground(x,z)+.12))return true}
- if(player.x>1500&&player.x<2400)y+=BATH.ground(player.x,player.z);   // the picture is lifted together with the floor
+ if(SAMA.now&&y>SAMA.TOP-.32)return true;if(player.x>1500&&player.x<2400)y+=BATH.ground(player.x,player.z);   // the picture is lifted together with the floor
  if(x>1500&&x<2400){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15))return true}
  for(const [a,b,d,e] of collide){
   if(x<a-.24||x>b+.24||z<d-.24||z>e+.24)continue;

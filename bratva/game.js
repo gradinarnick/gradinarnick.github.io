@@ -67,12 +67,13 @@ const reflected=tex(192,320,(g,w,h)=>{
  for(let i=0;i<8;i++){g.fillStyle='#fff4d010';g.fillRect(i*26,0,1+rand()*5,h)}
 });
 dark.map=reflected;dark.color.set('#d3e0e6');dark.metalness=.08;
-const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(6500,6500),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*16.25,u.getY(i)*16.25);return g})(),mat('#afae98',{map:grass}),-450,0,-350);grassMesh.rotation.x=-Math.PI/2;
+const grassMesh=mesh((()=>{const g=new T.PlaneGeometry(6500,6500,26,26),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*16.25,u.getY(i)*16.25);return g})(),mat('#afae98',{map:grass}),-450,0,-350);grassMesh.rotation.x=-Math.PI/2;
+REL.flat(0,0,150,70);if(renderer.isWebGLRenderer){const draw=renderer.render;renderer.render=(s,c)=>{if(s!==scene)REL.view(renderer,false,c);else if(c===camera){REL.step(c);REL.view(renderer,true,c)}draw.call(renderer,s,c)}}   // relief.js
 
 // Campus world lives in campus.js; the ground plane above stays here.
 const iron=mat('#28332e');
 const campus=campusBuild({T,scene,renderer,mat,tex,batch,paving,unit,rand,cream,trim,edge,iron,dark,roofMat,grass,trunk,onGrass:t=>groundReady.then(()=>{t.dispose();t.needsUpdate=true})});
-const {roads,collide,metas,pins,readyTrees}=campus;
+const {roads,collide,metas,pins,readyTrees}=campus;REL.ready(renderer);if(REL.on)REL.grass(grassMesh,1/.285);
 groundReady.then(()=>{if(renderer.texCache){renderer.texCache=new WeakMap();renderer.paints=new WeakMap();}}); // no-WebGL renderer: resample surfaces once loaded
 if(typeof mechTrees!=='undefined')mechTrees.push(...campus.trees); // [x,z,height,kind] for car and camera collision
 camera.far=520;camera.updateProjectionMatrix();
@@ -754,7 +755,7 @@ $('musicBtn').onclick=()=>{const L=[0,.25,.45,.75],n=(L.findIndex(v=>v>=(phoneCf
 $('musicBtn').textContent=(phoneCfg.music>.6?'Громко':phoneCfg.music>.3?'Средне':phoneCfg.music>0?'Тихо':'Выкл')+' · N';
 addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!/INPUT/.test(e.target.tagName))$('musicBtn').click()});
 journal();$('score').textContent='Места • 0 / '+metas.length;
-function notify(msg){$('note').hidden=false;$('note').textContent=msg;noticeUntil=performance.now()+2550;}
+function notify(msg){$('note').hidden=false;$('note').textContent=msg;$('note').classList.remove('near');noticeUntil=performance.now()+2550;}
 function inspect(){if(!started)return;if(Math.abs(player.x)<4&&Math.abs(player.z)<5.9){notify('Вестибюль · Выход через арку к площади');return}if(!near){notify('Подойди к золотому указателю');return;}if(!seen.has(near.id))seen.add(near.id);journal();$('score').textContent='Места • '+seen.size+' / '+metas.length;notify(seen.size===metas.length?'Все места кампуса открыты!':near.hint);}
 const interactive=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','ShiftLeft','ShiftRight','KeyE','KeyM','KeyC'];
 addEventListener('keydown',e=>{if(!started)return;if(interactive.includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat){if(e.code==='Space'&&jump===0)vert=(Math.abs(player.x)<4&&player.z<8&&player.z>-6)?4.6:5.9;if(e.code==='KeyE')inspect();if(e.code==='KeyM')$('placesOpen').click();if(e.code==='KeyR'&&!mechApi.onIce)spin=Math.round(spin*4/Math.PI-1)*Math.PI/4;
@@ -988,26 +989,6 @@ function dress(group,parts,id,fresh=false){
  group.scale.set(1,1,1);
 }
 let cup=null,level=1;
-const ranks=['Легко','Нормально','Жёстко'];
-function startStage(){
- picks=[cup.hero,cup.order[cup.stage]];
- enterDuel(false);
- $('opponent').textContent=names[picks[1]]+' · '+ranks[level];
- $('progressCup').hidden=false;
- $('progressCup').textContent='КУБОК ЗАОКСКОГО　'+(cup.stage+1)+' / 6　·　'+ranks[level];
-}
-function cupEnd(w){
- if(!cup)return;
- if(w===1){$('again').textContent='Повторить бой';return}
- $('again').textContent='Дальше · '+(names[cup.order[cup.stage+1]]||'Кубок');
- if(cup.stage===5){
- $('again').hidden=true;$('champion').textContent=names[cup.hero]+' — чемпион!';
- $('results20').textContent='Кубок Заокского · 6 побед из 6 · '+ranks[level];$('champ').hidden=false;
- [392,494,587,784].forEach((f,i)=>movesNote(f,i*.17,.42,.1,'sine',f))
- }
-}
-$('cupHome').onclick=()=>leaveDuel();
-$('cupNew').onclick=()=>{leaveDuel();$('menuBack').click();$('cup').click()};
 $('difficulty').querySelectorAll('button').forEach(b=>b.onclick=()=>{level=+b.dataset.level;for(const e of $('difficulty').querySelectorAll('button'))e.classList.toggle('chosen',b===e)});
 function choose(i,id){
  if(!heroOk(picks[0]))picks[0]=ME_ID;if(!i&&!heroOk(id))id=ME_ID;if(i&&!heroOk(picks[1])&&id===ME_ID)return;
@@ -1024,14 +1005,13 @@ function choose(i,id){
  }
 }
 let pendingMode=false;
-function selection(two,tournament=false){
+function selection(two){
  if(heroNeeded())return;if(!heroOk(picks[0])||!regMember())picks[0]=selected;if(picks[1]===picks[0])picks[1]=picks[0]?0:1;
- cup=tournament?{stage:0}:null;
- $('choose').classList.toggle('cupMode',tournament);
- $('difficulty').hidden=two;$('begin').textContent=tournament?'Начать турнир':'Начать бой';
- arenaTiles($('arenaPick'));pendingMode=two;$('vs').textContent=tournament?'Кубок Заокского':two?'Вдвоём':'Против компьютера';$('choose').hidden=false;choose(0,picks[0])}
-$('cancel').onclick=()=>{cup=null;$('choose').hidden=true};$('cup').onclick=()=>selection(false,true);
-$('begin').onclick=()=>{$('choose').hidden=true;if(cup){cup.hero=picks[0];cup.order=names.slice(0,7).map((_,i)=>i).filter(i=>i!==cup.hero);startStage()}else enterDuel(pendingMode)};
+ cup=null;
+ $('difficulty').hidden=two;$('begin').textContent='Начать бой';
+ arenaTiles($('arenaPick'));pendingMode=two;$('vs').textContent=two?'Вдвоём':'Против компьютера';$('choose').hidden=false;choose(0,picks[0])}
+$('cancel').onclick=()=>{$('choose').hidden=true};
+$('begin').onclick=()=>{$('choose').hidden=true;enterDuel(pendingMode)};
 $('menuBack').onclick=()=>{if(!NET.busy)netStop();reset();started=false;keys.clear();drag=null;near=null;$('journal').hidden=true;$('note').hidden=true;noticeUntil=0;$('intro').hidden=false};
 
 let duel=null,echo,echoBody,echoSkins,echoShadow,sound;
@@ -1068,14 +1048,14 @@ function enterDuel(two){
  arenaJoin();duel={two,round:1,wins:[0,0],time:0,kinds:[supWant(),null]};newRound();for(const i of [0,1])$('label'+i).textContent=nickFight(i);if(nickMe.tag)nickMe.tag.visible=false;for(const p of pins)p.pin.visible=false;duel.camPos=null;movesTick(0);tone(360,760,.28);
 }
 function leaveDuel(){
- cup=null;$('progressCup').hidden=$('champ').hidden=true;$('again').textContent='Реванш';
+ cup=null;cupShut();$('progressCup').hidden=$('champ').hidden=true;$('again').textContent='Реванш';
  netLeft();movesReset();$('moveHelp').hidden=true;BW.pair=null;dress(body,skins,selected);duel=null;arenaHome();keys.clear();heldFight.clear();echo.visible=echoShadow.visible=false;
  $('ring').hidden=true;document.body.classList.remove('fighting');
  mark.rotation.z=0;mark.rotation.y=Math.PI;shadow.position.y=.104+floorY;camera.fov=53;camera.updateProjectionMatrix();reset();if(netPlace!==null){player.x=netPlace;netPlace=null}if(ARENA!==ARENAS[0]&&!NET.back){const q=arenaPoint(NET.on&&window.bratvaSide?1.2:-1.2);player.set(q[0],0,q[1]);yaw=ARENA.a;mark.rotation.y=ARENA.a+Math.PI;mechApi.go(q[0],q[1])}netBack()
 }
 $('helpBtn').onclick=$('helpClose').onclick=()=>{$('moveHelp').hidden=!$('moveHelp').hidden};
 $('duel').onclick=()=>selection(false);$('double').onclick=()=>selection(true);
-$('exitRing').onclick=()=>{if(duel?.net?.watch&&NET.show){NET.show.mute=true;NET.show.want=false}leaveDuel()};$('again').onclick=()=>{if(!duel?.done)return;if(duel.net){if(duel.net.side)NET.bus.send(duel.net.peer,{k:'again'});else netBegin(duel.net.peer,duel.net.mid+1);return}if(cup){if(duel.winner===0)cup.stage++;startStage()}else enterDuel(duel.two)};
+$('exitRing').onclick=()=>{if(duel?.net?.watch&&NET.show){NET.show.mute=true;NET.show.want=false}leaveDuel()};$('again').onclick=()=>{if(!duel?.done)return;if(duel.net){if(duel.net.side)NET.bus.send(duel.net.peer,{k:'again'});else netBegin(duel.net.peer,duel.net.mid+1);return}if(cup){if(duel.winner===0)cupOpen();else startStage()}else enterDuel(duel.two)};
 for(const event of ['keydown','keyup'])addEventListener(event,e=>{
  if(!duel)return;
  e.stopImmediatePropagation();if(event==='keydown'){if(e.code==='Escape'){$('exitRing').click();return}if(!e.repeat)movesTap(e.code);heldFight.add(movesCode(e.code))}else heldFight.delete(movesCode(e.code));
@@ -1303,7 +1283,7 @@ function movesInput(i,dt){
  return {held,tap};
 }
 function movesAI(dt){
- const skill=[.58,1,1.53][level]*(cup?.stage!=null?.72+.137*cup.stage:1);
+ const skill=cup?cupSkill():[.58,1,1.53][level];
  dt*=skill;
  const d=duel,me=d.f[1],you=d.f[0],gap=me.x-you.x;
  const ai=d.ai||(d.ai={held:{},think:0,superWait:0});
@@ -4477,6 +4457,7 @@ function netMessage(id,m){
  else if(m.k==='heard')voiceHeard(p,m);
  else if(/^(call|callyes|callend|callring|callhi|callhold|callin|calladd|tel)$/.test(m.k))callGot(p,m);
  else if(m.k==='life')lifeGot(p,m);
+ else if(m.k==='pal')studyPalGot(p);
  else if(m.k==='hit')lifeHurt(p,m);
  else if(m.k==='dog')petGot(id,m);
  else if(m.k==='nip')petBite(m);
@@ -4671,7 +4652,7 @@ addEventListener('keydown',e=>{if(e.repeat||!NET.on||choosing||!started||/INPUT|
  // a real picture of the car in the chosen colour, taken with the game's own renderer
  const photo=(k,tint,fresh)=>{const paint_=tint||paint,key=k+paint_;if(!fresh&&shots.has(key))return shots.get(key);const W=288,H=162;
   if(!studio){const s=new T.Scene();s.add(new T.HemisphereLight('#dcebff','#8a8078',1.5));const d=new T.DirectionalLight('#fff3df',3);d.position.set(5,8,7);s.add(d);const cam=new T.PerspectiveCamera(24,W/H,.1,60);studio={s,cam,rt:new T.WebGLRenderTarget(W,H,{samples:PHONE?0:4}),buf:new Uint8Array(W*H*4)}}
-  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=CARS.NEW.includes(k)&&k!=='klaus'?(()=>{const o=new T.InstancedMesh(CARS.parked(k),CARS.material(),1),q=new T.Group();o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(paint_));q.add(o);return q})():mech.model(k+':'+paint_.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
+  const {s,cam,rt,buf}=studio,big=k==='van'||k==='bus',g=CARS.NEW.includes(k)&&k!=='klaus'?(()=>{const o=new T.InstancedMesh(CARS.parked(k),CARS.material(),1),q=new T.Group();o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(CARS.tint(k,paint_)));q.add(o);CARS.pops(q,k,paint_,1);return q})():mech.model(k+':'+paint_.slice(1)+'~pic').group;g.position.set(0,0,0);g.rotation.set(0,.72,0);s.add(g);cam.position.set(0,1.75,big?9.6:7.9);cam.lookAt(0,big?1.02:.66,0);
   const was=renderer.getRenderTarget(),al=renderer.getClearAlpha(),dim=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;renderer.setClearAlpha(0);renderer.setRenderTarget(rt);renderer.clear();renderer.render(s,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);renderer.setRenderTarget(was);renderer.setClearAlpha(al);renderer.shadowMap.needsUpdate=dim;s.remove(g);
   const c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d'),im=q.createImageData(W,H),lin=v=>Math.round(255*Math.pow(Math.min(1,v/255*.95),1/2.2));for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,j=((H-1-y)*W+x)*4;im.data[i]=lin(buf[j]);im.data[i+1]=lin(buf[j+1]);im.data[i+2]=lin(buf[j+2]);im.data[i+3]=buf[j+3]}q.putImageData(im,0,0);if(shots.size>90)shots.clear();const url=c.toDataURL();shots.set(key,url);return url};
  const paints=['#123a86','#c48a16','#8f1622','#e6e8ea','#17191e','#7d868d','#1f5c3c','#d9641e','#6b3f9a','#1d8f9a','#d88aa6','#6b4a2c'],box=document.createElement('div');box.id='garage';box.hidden=true;document.body.append(box);let paint=phoneCfg.paint||paints[2];
@@ -4756,15 +4737,15 @@ const LIFE={r:0,m:0,c:'',own:[],n:0,s:0,f:0,w:0};window.LIFE=LIFE;
 function lifeTake(o){LIFE.r=Math.round(netNum(+o.r,-500,1e6));LIFE.m=Math.round(netNum(+o.m,0,1e7));LIFE.n=Math.round(netNum(+o.n,0,1e6));LIFE.s=Math.round(netNum(+o.s,0,1e8));LIFE.f=Math.round(netNum(+o.f,0,1e6));LIFE.w=Math.round(netNum(+o.w,0,1e6));LIFE.own=Array.isArray(o.own)?o.own.filter(k=>LIFE_TAGS[k]).slice(0,20):[];LIFE.c=LIFE.own.includes(o.c)?o.c:''}
 var LIFE_TAGS;function lifeRank(r){let n='Хулиган';for(const [k,t] of [[-10,'Новичок'],[30,'Свой человек'],[100,'Помощник'],[250,'Хозяин двора'],[600,'Гордость кампуса']])if(r>=k)n=t;return n}
 const lifeAll=()=>({r:LIFE.r,m:LIFE.m,n:LIFE.n,c:LIFE.c,own:LIFE.own,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w});
-const lifeSelf=()=>({k:'life',r:LIFE.r,c:LIFE.c,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w});
+const lifeSelf=()=>({k:'life',r:LIFE.r,c:LIFE.c,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w,st:studySelf()});
 const lifeEl={};
 {const d=document.createElement('div');d.id='lifeUI';d.innerHTML='<button id="lifeChip" hidden><i class="ico star"></i><b></b><i class="ico coin"></i><b></b></button><button id="jobPill" hidden></button><button id="jobEnd" hidden></button><section class="win" id="lifeWin" hidden></section>';document.body.append(d);for(const k of ['lifeChip','jobPill','jobEnd','lifeWin'])lifeEl[k]=$(k);document.querySelector('.mini').append(lifeEl.lifeChip)}
 let lifeSaved=0,lifeShown=0;
 function lifeKeep(){try{localStorage.setItem('bratva-life',JSON.stringify(lifeAll()))}catch{}clearTimeout(lifeSaved);lifeSaved=setTimeout(()=>{regCloudPut();topPut()},4000);if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,lifeSelf());lifeChipSet()}
-function lifeChipSet(){const [a,b]=lifeEl.lifeChip.querySelectorAll('b');a.textContent=LIFE.r;b.textContent=LIFE.m+' ₽'}
+function lifeChipSet(){const [a,b]=lifeEl.lifeChip.querySelectorAll('b');a.textContent=LIFE.r;b.textContent=LIFE.m+' ₽'}
 function lifeAdd(r,m,why){const was=lifeRank(LIFE.r);LIFE.r=Math.max(-500,LIFE.r+r);LIFE.m=Math.max(0,LIFE.m+m);lifeShown=performance.now()+7000;lifeKeep();const now=lifeRank(LIFE.r);
- notify(why+': '+[r?'рейтинг '+(r>0?'+':'−')+Math.abs(r):'',m?'+'+m+' ₽':''].filter(Boolean).join(', ')+(now!==was?'. Теперь ты «'+now+'»':''))}
-function lifeGot(p,m){p.score={r:Math.round(netNum(+m.r,-500,1e6)),s:netNum(+m.s,0,1e8),f:netNum(+m.f,0,1e6),w:netNum(+m.w,0,1e6)};p.rating=Math.round(netNum(+m.r,-500,1e6));const c=LIFE_TAGS[m.c]?m.c:'';if(c!==p.tagColor){p.tagColor=c;if(p.tag)p.tag.userData.text='';netTag(p)}}
+ notify(why+': '+[r?'рейтинг '+(r>0?'+':'−')+Math.abs(r):'',m?'+'+m+' ₽':''].filter(Boolean).join(', ')+(now!==was?'. Теперь ты «'+now+'»':''))}
+function lifeGot(p,m){p.score={r:Math.round(netNum(+m.r,-500,1e6)),s:netNum(+m.s,0,1e8),f:netNum(+m.f,0,1e6),w:netNum(+m.w,0,1e6)};p.rating=Math.round(netNum(+m.r,-500,1e6));studyGot(p,m.st);const c=LIFE_TAGS[m.c]?m.c:'';if(c!==p.tagColor){p.tagColor=c;if(p.tag)p.tag.userData.text='';netTag(p)}}
 
 /* ---- poses shared by the own hero and by friends: what the arms do while the legs walk ---- */
 const lifeCart=movesPose({sx:.16,hx:-.1,aR:-.5,aRz:.06,eR:-.3,aL:-.5,aLz:.06,eL:-.3,in:-.12}),lifeSweepA=movesPose({sx:.26,sy:.42,hx:.24,aR:-.62,aRz:-.12,eR:-1.95,aL:-.62,aLz:-.12,eL:-.38,in:.34}),lifeSweepB=movesPose({sx:.3,sy:-.38,hx:.24,aR:-.5,aRz:.05,eR:-1.9,aL:-.82,aLz:.12,eL:-.3,in:.18});
@@ -4832,7 +4813,7 @@ addEventListener('keyup',e=>{if(e.code==='KeyR'&&mech.onIce&&lifeRoam()&&!/INPUT
 addEventListener('keydown',e=>{const m=/^Digit(\d)$/.exec(e.code);if(!m||trickEl.hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){const b=trickEl.querySelector(`[data-key="${m[1]}"]`);if(b)trickGo(b.dataset.k)}},true);
 // o keeps the smoothed pose; returns {shape,k,legs} for animateActor
 function lifePose(o,act,dt,time){
- let goal=null,legs=0;if(!TRICKS[act])o.tk='';if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(act==='sit'){goal=SIT.pose;legs=1}else if(TRICKS[act]){if(o.tk!==act){o.tk=act;o.at=0}else o.at+=dt;const q=TRICKS[act].p;goal=typeof q==='function'?q(o.at):q;legs=1}else if(act==='hurt')goal=movesP.hurt;else if(act)goal=movesAttacks[act]?.peak;
+ let goal=null,legs=0;if(!TRICKS[act])o.tk='';if(act==='cart')goal=lifeCart;else if(act==='sweep'){const k=.5+.5*Math.sin(time*6.4);goal=o.mix??={};for(const i in lifeSweepA)goal[i]=lifeSweepA[i]+(lifeSweepB[i]-lifeSweepA[i])*k}else if(act==='down'){goal=movesP.down;legs=1}else if(act==='sit'){goal=SIT.pose;legs=1}else if(TRICKS[act]){if(o.tk!==act){o.tk=act;o.at=0}else o.at+=dt;const q=TRICKS[act].p;goal=typeof q==='function'?q(o.at):q;legs=1}else if(act==='hurt')goal=movesP.hurt;else if(STUDY_POSE[act]){goal=STUDY_POSE[act](time);legs=act==='pick'||act==='hide'?1:0}else if(act)goal=movesAttacks[act]?.peak;
  o.shape??=movesPose({});if(goal){if(!o.k)for(const i in goal)o.shape[i]=goal[i]*.4+o.shape[i]*.6;const m=1-Math.exp(-(act==='down'?12:act==='sweep'||act==='cart'?14:30)*dt);for(const i in o.shape)o.shape[i]+=((goal[i]??0)-o.shape[i])*m}
  o.k=mix(o.k||0,goal?1:0,1-Math.exp(-(goal?24:9)*dt));if(o.k<.02&&!goal){o.k=0;return null}o.legs=mix(o.legs||0,legs,1-Math.exp(-12*dt));return{shape:o.shape,k:o.k,legs:o.legs,trick:!!TRICKS[act]}}
 const lifeUpper=['spine','chest','neck','head','clav1','clav-1','arm1','arm-1','elbow1','elbow-1','palm1','palm-1'],lifeLower=['hips','leg1','leg-1','knee1','knee-1','foot1','foot-1'],lifeQ=new Map(),lifeTmp=new T.Quaternion();
@@ -4895,15 +4876,15 @@ function siteSigns(){   // a small board on two legs at every place of work
   const map=tex(640,320,(c,W,H)=>{c.fillStyle='#1f4a34';c.fillRect(0,0,W,H);c.strokeStyle='#ffffffd0';c.lineWidth=8;c.strokeRect(14,14,W-28,H-28);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='800 76px Golos,system-ui';c.fillText('ОТРАБОТКА',W/2,104);c.font='600 44px Golos,system-ui';const w=s[0].split(' '),L=[''];for(const q of w)if((L.at(-1)+' '+q).length>20&&L.at(-1))L.push(q);else L[L.length-1]+=(L.at(-1)?' ':'')+q;L.forEach((q,i)=>c.fillText(q,W/2,(L.length>1?186:212)+i*56))});
   movesBox(g,post,0,1.12,-.012,1.16,.6,.02);for(const k of [1,-1])movesPart(g,new T.PlaneGeometry(1.12,.56),new T.MeshStandardMaterial({map,roughness:.7}),0,1.12,k>0?.004:-.028,0,k>0?0:Math.PI);
   g.position.set(x,campus.north.ground(x,z)+.05,z);g.rotation.y=Math.atan2(mid[0]-x,mid[1]-z)+Math.PI*(Math.hypot(mid[0]-x,mid[1]-z)<.5?0:0);scene.add(g);s.sign=g;s.mid=mid}}
-function siteStart(i){lifeAudio();if(!JOB.on){JOB.on=true;JOB.load=0}const own=JOB.piles.map((p,n)=>[p,n]).filter(([p])=>p.site===i);let at=[player.x,player.z];const path=[];while(own.length){own.sort((a,b)=>Math.hypot(a[0].x-at[0],a[0].z-at[1])-Math.hypot(b[0].x-at[0],b[0].z-at[1]));const q=own.shift();path.push(q[1]);at=[q[0].x,q[0].z]}
- for(const n of path){JOB.piles[n].gone=false;JOB.piles[n].k=1}SITE.now={i,path,n:0,t:0,go:true,stuck:0};lifeDraw();haptic('good');notify('Отработка началась. Две минуты, без перерыва')}
-function siteStop(done){const s=SITE.now;if(!s)return;SITE.now=null;if(done){for(const n of s.path)JOB.piles[n].gone=true;lifeDraw();haptic('good');LIFE.n+=8;if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'cleaned',v:s.path,s:JOB.slot});JOB.on=false;lifeTools(JOB.tools,'',mark,body,0,0,0);lifeAdd(10,120,'Отработка сдана')}else{for(const n of s.path){JOB.piles[n].gone=false;JOB.piles[n].k=1}lifeDraw();lifeEnd('Отработка прервана, придётся начать сначала')}}
+function siteStart(i,need=120){SITE.need=need;const many={20:1,30:2,60:4}[need]||8;lifeAudio();if(!JOB.on){JOB.on=true;JOB.load=0}const own=JOB.piles.map((p,n)=>[p,n]).filter(([p])=>p.site===i);if(own.some(([p])=>p.gone)&&own.filter(([p])=>!p.gone).length>=many)for(let k=own.length;k--;)if(own[k][0].gone)own.splice(k,1);let at=[player.x,player.z];const path=[];while(own.length&&path.length<many){own.sort((a,b)=>Math.hypot(a[0].x-at[0],a[0].z-at[1])-Math.hypot(b[0].x-at[0],b[0].z-at[1]));const q=own.shift();path.push(q[1]);at=[q[0].x,q[0].z]}
+ for(const n of path){JOB.piles[n].gone=false;JOB.piles[n].k=1}SITE.now={i,path,n:0,t:0,go:true,stuck:0};lifeDraw();haptic('good');notify('Отработка началась: '+(need<60?need+' секунд':need/60+' мин'))}
+function siteStop(done){const s=SITE.now;if(!s)return;SITE.now=null;if(done){for(const n of s.path)JOB.piles[n].gone=true;lifeDraw();haptic('good');LIFE.n+=s.path.length;if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,{k:'cleaned',v:s.path,s:JOB.slot});JOB.on=false;lifeTools(JOB.tools,'',mark,body,0,0,0);{const [r,m]=sitePay(SITE.need);lifeAdd(r,m,'Отработка сдана, +'+stH(SITE.need/60)+' ч')}}else{for(const n of s.path){JOB.piles[n].gone=false;JOB.piles[n].k=1}lifeDraw();lifeEnd('Отработка прервана. Время засчитано, но без оплаты')}}
 // where he goes now; called with the wish of the player, which does not count during this work
 function siteWalk(d){const s=SITE.now;if(!s)return;d.set(0,0,0);if(!s.go||HIT.down)return;const p=JOB.piles[s.path[s.n]],x=p.x-player.x,z=p.z-player.z,q=Math.hypot(x,z);if(q>1.05){d.set(x/q,0,z/q);if(s.turn){const c=Math.cos(s.turn),n=Math.sin(s.turn);d.set(d.x*c-d.z*n,0,d.x*n+d.z*c)}}}
-function siteStep(dt,now){const s=SITE.now;if(!s)return;if(HIT.down)return;s.t+=dt;const p=JOB.piles[s.path[s.n]],q=Math.hypot(p.x-player.x,p.z-player.z),part=SITE.need/8;
+function siteStep(dt,now){const s=SITE.now;if(!s)return;if(HIT.down)return;s.t+=dt;const p=JOB.piles[s.path[s.n]],q=Math.hypot(p.x-player.x,p.z-player.z),part=SITE.need/s.path.length;
  if(s.go){if(vel.length()<.3){if((s.stuck+=dt)>.8){s.stuck=0;s.tries=(s.tries||0)+1;s.turn=s.tries%2?1.1:-1.1;s.back=now+900}}if(s.back&&now>s.back){s.back=0;s.turn=0}if(q<1.2||s.tries>7){s.go=false;s.tries=0;s.turn=0;s.from=s.t;vel.set(0,0,0)}}
  else{const end=(s.n+1)*part,k=Math.max(0,Math.min(1,(end-s.t)/Math.max(1,end-s.from))),a=Math.atan2(p.x-player.x,p.z-player.z)+.45*Math.sin(now*.0011);mark.rotation.y+=Math.atan2(Math.sin(a-mark.rotation.y),Math.cos(a-mark.rotation.y))*Math.min(1,dt*4);if((s.rub=(s.rub||0)-dt)<0){s.rub=.49;movesNoise(0,.3,.1,3200,.8,'bandpass',1700);if(Math.random()<.5)movesPuff(p.x,.2,p.z,'dust',2,.6,.04,1,.4);p.k=.2+.8*k;lifeDraw(s.path[s.n])}
-  if(s.t>=end){p.gone=true;p.k=1;lifeDraw(s.path[s.n]);s.n++;if(s.n>=8){siteStop(true);return}s.go=true;s.stuck=0}}}
+  if(s.t>=end){p.gone=true;p.k=1;lifeDraw(s.path[s.n]);s.n++;if(s.n>=s.path.length){siteStop(true);return}s.go=true;s.stuck=0}}}
 function lifeSlot(now=Date.now()){return Math.floor(now/6e5)}
 function lifeNew(slot){const rnd=lifeRand(slot*7919+13),l=[...lifePlaces()];JOB.slot=slot;JOB.piles=[];while(JOB.piles.length<LIFE_SMALL&&l.length){const [x,z]=l.splice(Math.floor(rnd()*l.length),1)[0];if(JOB.piles.some(p=>Math.hypot(p.x-x,p.z-z)<9)||SITES.some(s=>s[2].some(q=>Math.hypot(q[0]-x,q[1]-z)<7)))continue;JOB.piles.push({x,z,k:1,gone:false})}while(JOB.piles.length<LIFE_SMALL)JOB.piles.push({x:0,z:-400,k:0,gone:true,off:1});
  SITES.forEach((s,i)=>{for(const [x,z] of s.spots??=s[2].map(q=>siteFree(...q)))JOB.piles.push({x,z,k:1,gone:false,site:i})});lifeDraw()}
@@ -4919,7 +4900,7 @@ WORLD.jobs=()=>!JOB.stand?[]:[...(JOB.on?JOB.piles.filter(p=>!p.gone&&(p.site===
 function lifeStart(){if(JOB.on)return;JOB.on=true;JOB.load=0;haptic('pick');lifeAudio();movesNoise(0,.1,.2,1800,2);notify(JOB.piles.every(p=>p.gone)?'Сейчас чисто. Скоро нападает снова':'Убирай кучи, они отмечены на карте. Полную тачку вези сюда')}
 function lifeEnd(text='Смена закончена'){if(SITE.now){siteStop(false);return}if(!JOB.on)return;JOB.on=false;JOB.sweep=0;JOB.load=0;lifeKeep();lifeTools(JOB.tools,'',mark,body,0,0,0);notify(text)}
 function lifeAudio(){try{sound??=new AudioContext();sound.resume()}catch{}}
-function lifeJob(){const s=JOB.spot;if(s===null)return;if(typeof s==='string'&&s.startsWith('site')){siteStart(+s.slice(4));return}if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
+function lifeJob(){const s=JOB.spot;if(s===null)return;if(typeof s==='string'&&s.startsWith('site')){siteAsk(+s.slice(4));return}if(s==='take')lifeStart();else if(s==='dump'){const n=JOB.load;JOB.load=0;lifeAudio();movesSfx.rustle(0,.7,.2);haptic('good');lifeAdd(n>=5?5:n,n*12,'Тачка пустая')}else if(s==='end')lifeEnd();else if(typeof s==='number'){if(JOB.load>=5){notify('Тачка полная. Отвези её к контейнеру');return}JOB.sweep=2.3;JOB.at=s;lifeAudio();vel.set(0,0,0)}}
 lifeEl.jobPill.onclick=()=>{lifeJob();PHONE||renderer.domElement.focus()};lifeEl.jobEnd.onclick=()=>{lifeEnd();PHONE||renderer.domElement.focus()};
 
 /* ---- blows ---- */
@@ -4944,9 +4925,9 @@ function lifeHurt(p,m){
 addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName)||!lifeRoam())return;if(e.code==='KeyJ'){e.preventDefault();streetHit()}else if(e.code==='KeyQ'&&JOB.spot!==null){e.preventDefault();lifeJob()}});
 
 /* ---- every frame ---- */
-const lifeHold=()=>!!HIT.down||!!SIT.at||JOB.sweep>0||!!SITE.now&&!SITE.now.go;   // the hero stays where he is
+const lifeHold=()=>!!HIT.down||!!SIT.at||JOB.sweep>0||!!SITE.now&&!SITE.now.go||studyHold();   // the hero stays where he is
 const lifeSlow=()=>JOB.on;
-const lifeAct=()=>HIT.down?'down':SIT.at?'sit':TRICK.k?TRICK.k:performance.now()<HIT.until?HIT.act:JOB.sweep>0||SITE.now&&!SITE.now.go?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
+const lifeAct=()=>HIT.down?'down':SIT.at?'sit':TRICK.k?TRICK.k:performance.now()<HIT.until?HIT.act:CH.act?CH.act:studyAct()?studyAct():JOB.sweep>0||SITE.now&&!SITE.now.go?'sweep':JOB.on&&lifeRoam()&&!mechAnim?.swim?'cart':'';
 let lifeWait=0,lifePrize=null;
 function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
@@ -4969,7 +4950,7 @@ function lifeStep(dt){   // before the pose of the own hero
  if((lifeWait-=dt)<0){lifeWait=.2;const s=lifeSlot();if(s!==JOB.slot&&JOB.sweep<=0&&!SITE.now)lifeNew(s);if(JOB.look!==phoneCfg.season)lifeDraw();
   let spot=null,text='';if(roam&&!SITE.now&&!lifeHold()&&!NET.ask){const q=Math.hypot(player.x-JOB.stand[0],player.z-JOB.stand[1]);if(q<2.9){spot=!JOB.on?'take':JOB.load?'dump':'end';text={take:'Взять метлу и тачку',dump:'Высыпать в контейнер',end:'Вернуть метлу и тачку'}[spot]}
    else if(JOB.on){let b=2.1;JOB.piles.forEach((p,i)=>{const d=Math.hypot(p.x-player.x,p.z-player.z);if(!p.gone&&p.site===undefined&&d<b){b=d;spot=i}});if(spot!==null)text=JOB.load>=5?'Тачка полная':phoneCfg.season==='winter'?'Убрать снег':'Подмести'}
-   if(spot===null){let b=5;SITES.forEach((s,i)=>{const d=Math.min(...(s.spots||[]).map(q=>Math.hypot(q[0]-player.x,q[1]-player.z)));if(d<b&&!siteClean(i)){b=d;spot='site'+i;text='Отработать 2 минуты'}})}}
+   if(spot===null){let b=5;SITES.forEach((s,i)=>{const d=Math.min(...(s.spots||[]).map(q=>Math.hypot(q[0]-player.x,q[1]-player.z)));if(d<b&&!siteClean(i)){b=d;spot='site'+i;text='Отработать'}})}}
   JOB.spot=spot;const on=spot!==null;if(lifeEl.jobPill.hidden===on)lifeEl.jobPill.hidden=!on;if(on){const l=text+(PHONE?'':' · Q');if(lifeEl.jobPill.textContent!==l)lifeEl.jobPill.textContent=l}
   const work=JOB.on&&roam;if(lifeEl.jobEnd.hidden===work)lifeEl.jobEnd.hidden=!work;if(work){const S=SITE.now,left=S?Math.max(0,Math.ceil(SITE.need-S.t)):0;lifeEl.jobEnd.style.setProperty('--part',S?S.t/SITE.need*100+'%':'0%');const l=S?SITES[S.i][0]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · Прервать':'В тачке '+JOB.load+' из 5 · Закончить';if(lifeEl.jobEnd.textContent!==l)lifeEl.jobEnd.textContent=l}
   const chip=roam&&(JOB.on||now<lifeShown);if(lifeEl.lifeChip.hidden===chip)lifeEl.lifeChip.hidden=!chip;
@@ -4987,26 +4968,28 @@ function lifeFriend(p,act,dt,floor){   // the same for a friend; his body has ju
 /* ---- the window: rating, money, what they are for ---- */
 LIFE_TAGS={sky:['Небесный',200,'#8fd0ff'],mint:['Мятный',200,'#9be8bd'],rose:['Розовый',300,'#ffb3c7'],lilac:['Сиреневый',300,'#cdb4ff'],gold:['Золотой',800,'#ffd766'],red:['Красный',800,'#ff8379']};
 try{const o=JSON.parse(localStorage.getItem('bratva-life')||'null');if(o)lifeTake(o)}catch{}lifeChipSet();
-const lifeHead=on=>`<header><nav><button data-l="me" class="${on?'':'on'}">Мой счёт</button><button data-l="top" class="${on?'on':''}">Лучшие игроки</button></nav><button data-x class="main">Закрыть</button></header>`;
-function lifeOpen(){const w=lifeEl.lifeWin;w.innerHTML=`<div class="box">${lifeHead(false)}<div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p><p><span>Отработано</span><b>${topTime(LIFE.s)}</b><small>С метлой и тачкой</small></p><p><span>Победы</span><b>${LIFE.f+LIFE.w}</b><small>Бои: ${LIFE.f}, гонки: ${LIFE.w}</small></p></div>
- <dl><div><dt>Отработка, 2 минуты</dt><dd>рейтинг +10, 120 ₽</dd></div><div><dt>Подмести кучу</dt><dd>рейтинг +2, 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>рейтинг +5, 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>рейтинг +3, 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>рейтинг +1, 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>рейтинг +3, 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>рейтинг −5</dd></div></dl>
- <h3>Места отработки</h3><div class="sites"></div><p>Маленькие кучи можно убирать самому, метла и тачка стоят у контейнера рядом с главным входом.</p><h3>Цвет имени над головой</h3><div class="tags"></div></div>`;
- w.querySelector('.sites').replaceChildren(...SITES.map((s,i)=>{const b=document.createElement('button'),t=document.createElement('b'),e=document.createElement('small'),q=s.mid||s[1];t.textContent=s[0];e.textContent=siteClean(i)?'Чисто':started?Math.round(Math.hypot(q[0]-player.x,q[1]-player.z))+' м':'';b.append(t,e);b.onclick=()=>{WORLD.setTarget(q[0],q[1],s[0]);w.hidden=true;notify('Метка поставлена: '+s[0])};return b}));
- const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
- add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c);w.hidden=false}
+const LIFE_TABS=[['me','Мой счёт','coin'],['earn','Заработать','broom'],['look','Цвет имени','user'],['top','Лучшие','cup']];let lifeTab='me';
+const lifeHead=on=>`<header><nav>${LIFE_TABS.map(([k,n,i])=>`<button data-l="${k}" class="${k===on?'on':''}"><i class="bi s-${i}"></i>${n}</button>`).join('')}</nav><button data-x class="main">Закрыть</button></header>`;
+function lifeOpen(tab=lifeTab){if(!['me','earn','look'].includes(tab))tab='me';lifeTab=tab;const w=lifeEl.lifeWin;w.hidden=false;
+ if(tab==='me'){w.innerHTML=`<div class="box">${lifeHead('me')}<div class="sums"><p><span>Рейтинг</span><b>${LIFE.r}</b><small>${lifeRank(LIFE.r)}</small></p><p><span>Деньги</span><b>${LIFE.m} ₽</b><small>Убрано мест: ${LIFE.n}</small></p><p><span>Отработано</span><b>${topTime(LIFE.s)}</b><small>С метлой и тачкой</small></p><p><span>Победы</span><b>${LIFE.f+LIFE.w}</b><small>Бои: ${LIFE.f}, гонки: ${LIFE.w}</small></p></div><p>Рейтинг и деньги дают за отработку, бои и гонки. На деньги можно купить цвет имени над головой.</p></div>`;return}
+ if(tab==='earn'){w.innerHTML=`<div class="box">${lifeHead('earn')}<p>Нажми на место, и на карте появится метка. Метла и тачка стоят у контейнера возле главного входа.</p><div class="sites"></div><h3>Сколько дают: рейтинг и деньги</h3><dl><div><dt>Отработка, 1 минута</dt><dd>+5 и 60 ₽</dd></div><div><dt>Подмести кучу</dt><dd>+2 и 15 ₽</dd></div><div><dt>Отвезти полную тачку</dt><dd>+5 и 60 ₽</dd></div><div><dt>Победить друга в бою</dt><dd>+3 и 60 ₽</dd></div><div><dt>Победить компьютер</dt><dd>+1 и 30 ₽</dd></div><div><dt>Выиграть гонку</dt><dd>+3 и 100 ₽</dd></div><div><dt>Ударить прохожего</dt><dd>−5</dd></div></dl></div>`;
+ w.querySelector('.sites').replaceChildren(...SITES.map((s,i)=>{const b=document.createElement('button'),i0=document.createElement('i'),x=document.createElement('span'),t=document.createElement('b'),e=document.createElement('small'),q=s.mid||s[1];i0.className='bi s-broom';t.textContent=s[0];e.textContent=siteClean(i)?'Чисто':started?Math.round(Math.hypot(q[0]-player.x,q[1]-player.z))+' м':'';x.append(t,e);b.append(i0,x);b.onclick=()=>{WORLD.setTarget(q[0],q[1],s[0]);w.hidden=true;notify('Метка поставлена: '+s[0])};return b}));return}
+ w.innerHTML=`<div class="box">${lifeHead('look')}<p>Этим цветом твоё имя видят все игроки. У тебя ${LIFE.m} ₽.</p><div class="tags"></div></div>`;
+ const box=w.querySelector('.tags'),add=(k,name,price,color)=>{const own=!k||LIFE.own.includes(k),b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.querySelector('i').style.background=color;b.querySelector('b').textContent=name;b.querySelector('small').textContent=LIFE.c===k?'Выбран':own?'Есть':price+' ₽';b.className=LIFE.c===k?'on':'';b.disabled=!own&&LIFE.m<price;b.onclick=()=>{if(!own){LIFE.m-=price;LIFE.own.push(k)}LIFE.c=k;lifeKeep();haptic('pick');lifeOpen()};box.append(b)};
+ add('','Обычный',0,'#ffe0a6');for(const [k,[n,p,c]] of Object.entries(LIFE_TAGS))add(k,n,p,c)}
 /* the best players in four lists; kept in the database, without it the lists hold those who are in the room */
 const TOPS=[['r','Рейтинг',v=>String(v)],['s','Часы работы',v=>topTime(v)],['f','Бои',v=>v+' '+topWord(v)],['w','Гонки',v=>v+' '+topWord(v)]];
 function topWord(n){const a=n%10,b=n%100;return a===1&&b!==11?'победа':a>1&&a<5&&(b<12||b>14)?'победы':'побед'}
 function topTime(s){const m=Math.floor(s/60),h=Math.floor(m/60);return h?h+' ч '+m%60+' мин':m+' мин'}
 function topPut(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||!NET.name)return;netApp.database().ref('top/'+u.uid).set({n:NET.name,r:LIFE.r,s:Math.round(LIFE.s),f:LIFE.f,w:LIFE.w}).catch(()=>{})}
 let topKey='r';
-async function topOpen(k=topKey){topKey=k;const w=lifeEl.lifeWin,def=TOPS.find(t=>t[0]===k),mine=REG.acc?.u||'me';w.innerHTML=`<div class="box">${lifeHead(true)}<nav class="kinds">${TOPS.map(t=>`<button data-k="${t[0]}" class="${t[0]===k?'on':''}">${t[1]}</button>`).join('')}</nav><ol class="top"><li><span>Загружаю…</span></li></ol><p></p></div>`;w.hidden=false;
+async function topOpen(k=topKey){topKey=k;const w=lifeEl.lifeWin,def=TOPS.find(t=>t[0]===k),mine=REG.acc?.u||'me';w.innerHTML=`<div class="box">${lifeHead('top')}<nav class="kinds">${TOPS.map(t=>`<button data-k="${t[0]}" class="${t[0]===k?'on':''}">${t[1]}</button>`).join('')}</nav><ol class="top"><li><span>Загружаю…</span></li></ol><p></p></div>`;w.hidden=false;
  const all={};for(const p of NET.players.values())if(p.score)all[uidOf(p.id)]={n:p.name,...p.score};let far=false;
  try{const db=netApp?.database();if(db&&!NET_CONFIG.test){const v=await Promise.race([db.ref('top').orderByChild(k).limitToLast(50).get(),new Promise((_,no)=>setTimeout(no,4000))]);v.forEach(s=>{const o=s.val();if(o&&typeof o.n==='string')all[s.key]??=o});far=true}}catch{}
  if(topKey!==k||w.hidden||!w.querySelector('.top'))return;all[mine]={n:NET.name||REG.me?.n||'Ты',r:LIFE.r,s:LIFE.s,f:LIFE.f,w:LIFE.w};
  const list=Object.entries(all).map(([id,o])=>({id,n:nickShow(o.n)||'Player',v:Math.round(+o[k]||0)})).sort((a,b)=>b.v-a.v),row=(o,i)=>{const li=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span'),e=document.createElement('em');b.textContent=i+1;s.textContent=o.n;e.textContent=def[2](o.v);li.append(b,s,e);if(o.id===mine)li.className='me';return li},at=list.findIndex(o=>o.id===mine),L=list.slice(0,20).map(row);if(at>=20)L.push(row(list[at],at));
- w.querySelector('.top').replaceChildren(...L);w.querySelector('.box>p').textContent=(k==='s'?'Время идёт, пока ты с метлой и тачкой и не стоишь без дела. ':k==='f'?'Считаются победы над друзьями и над компьютером. ':k==='w'?'Считаются первые места, с друзьями и с компьютером. ':'')+(far?'':'Здесь те, кто сейчас с тобой в комнате.')}
-window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]')){lifeEl.lifeWin.hidden=true;return}const l=e.target.closest('[data-l]')?.dataset.l,k=e.target.closest('[data-k]')?.dataset.k;if(l==='me')lifeOpen();else if(l==='top')topOpen();else if(k)topOpen(k)};lifeEl.lifeChip.onclick=lifeOpen;
+ w.querySelector('.top').replaceChildren(...L);w.querySelector('.box>p').textContent=(k==='s'?'Время идёт, пока ты с метлой и тачкой и не стоишь без дела. ':k==='f'?'Считаются победы над друзьями и над компьютером. ':k==='w'?'Считаются первые места, с друзьями и с компьютером. ':'')+(far?'':NET.on?'Здесь те, кто сейчас с тобой в комнате.':'Общий список не загрузился, проверь интернет.')}
+window.lifeOpen=lifeOpen;window.streetHit=streetHit;lifeEl.lifeWin.onclick=e=>{if(e.target===lifeEl.lifeWin||e.target.closest('[data-x]')){lifeEl.lifeWin.hidden=true;return}const l=e.target.closest('[data-l]')?.dataset.l,k=e.target.closest('[data-k]')?.dataset.k;if(l&&l!=='top')lifeOpen(l);else if(l==='top')topOpen();else if(k)topOpen(k)};lifeEl.lifeChip.onclick=()=>lifeOpen('me');
 
 // the mouse: a click strikes, holding and moving still turns the camera; in a fight left is the hand, right is the leg
 {let at=null;const fight=()=>duel&&!duel.end&&!duel.cine&&!duel.wait;
@@ -5427,7 +5410,7 @@ regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||regBusy)return;const 
 const nickRead=async uid=>{try{return(await netApp.database().ref('names/'+uid).get()).val()||''}catch(e){if(/permission/i.test(e?.message||e?.code||''))return'';throw{code:'network'}}};
 async function regEnter(user){   // the account is known: from now on this device stays signed in
  REG.acc={u:user.uid,p:NET_CONFIG.projectId,h:await regPrint(user.email||''),m:0,a:0};regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([Promise.race([regCloudGet(user.uid),new Promise(r=>setTimeout(r,3500))]),Promise.race([nickRead(user.uid),new Promise((_,r)=>setTimeout(r,9000,{code:'network'}))])]);
- await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:0,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old){regKeep(REG.me);if(!named)nickTake(old).then(r=>{if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})})}
+ await regList();const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&!LIFE.r&&!LIFE.m){lifeTake(saved.life);lifeChipSet()}studyLogin(saved,user.uid);REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:0,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old){regKeep(REG.me);if(!named)nickTake(old).then(r=>{if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})})}
  if(saved?.me&&!ME.cfg){ME.cfg=meClean(saved.me);meSave();meMake(ME_ID,ME.cfg).then(()=>{mePortrait();meNames()})}
  const then=regThen;if(old){regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);setTimeout(()=>regSeen(),1500);if(then)then();else if(!ME.cfg&&!regMember())meOpen()}else{regBox.classList.add('first');regOpen(then)}}
 const regWhy=e=>{const c=e?.code||'';return /popup-closed|cancelled-popup/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Нет интернета. Для первого входа он нужен.':'Не получилось войти. Нажми ещё раз.'};
@@ -5445,7 +5428,7 @@ async function regOut(){if(NET.on)netStop();OWNER.off?.();REG.acc=null;regAccKee
 window.regUser=async()=>{if(!regNeed)return null;const app=await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(u&&!u.isAnonymous)return u;REG.acc=null;regAccKeep();regOpen(netStart);throw Error('Войди через Google')};
 // the profile in the account: works when the database allows it, otherwise everything stays on the device
 async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
-function regCloudPut(){if(nickGuess(REG.me)||regBox.classList.contains('first'))return;const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg,life:lifeAll()})).catch(()=>{})}
+function regCloudPut(){if(nickGuess(REG.me)||regBox.classList.contains('first'))return;const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set(JSON.stringify({id:REG.me,me:ME.cfg,life:lifeAll(),study:studyAll()})).catch(()=>{})}
 regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle();if(k==='out')regOut();
  if(k==='chrome'){const u=location.host+location.pathname+location.search;if(/Android/.test(navigator.userAgent))location.href='intent://'+u+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';else{navigator.clipboard?.writeText('https://'+u).catch(()=>{});regBad('Ссылка скопирована. Вставь её в Safari или Chrome.')}}};
 for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me?.n&&regIn()&&!regBox.classList.contains('first'))regBox.hidden=true});
@@ -5495,6 +5478,11 @@ if(!PHONE){
 /* ---------- opened inside another app: a way out to the browser ---------- */
 {const alone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches,own=new URLSearchParams(location.search).has('app')||/BratvaApp/.test(navigator.userAgent),guest=document.referrer.startsWith('android-app://')||alone&&!own&&!document.fullscreenElement;
  if(guest&&/Android/.test(navigator.userAgent)&&!own){const a=document.createElement('a');a.id='outBtn';a.textContent='Открыть в Chrome';a.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';$('netBtn').after(a)}}
+/* ---------- short drift tracks: half a minute each. The long ones are laid in race.js, which takes this list ---------- */
+const RC_SHORT=(()=>{const at=(z,p)=>p.split(' ').map(q=>{const [x,y]=q.split(',').map(Number);return '@'+(1800+x)+','+(z+y)}).join(' ');return[
+ {id:'s1',t:'Шпилька',p:at(-6500,'-80,0 0,0 70,0 112,14 122,48 104,80 60,92 0,92 -90,92')},
+ {id:'s2',t:'Волна',p:at(-7400,'-80,0 -10,0 44,14 74,54 62,98 74,142 120,160 164,138 178,92 214,60 264,60 340,60')},
+ {id:'s3',t:'Улитка',p:at(-8300,'-90,0 60,0 130,8 176,48 184,108 148,160 86,172 34,148 18,104 42,68 80,66 104,92 100,112')}]})().map(d=>({...d,arena:1,short:1,w:14}));
 
 /* ---------- races: closed tracks on the real streets, equal cars, turbo, damage, bots and friends ---------- */
 // mech.js asks `mechRace` for the walls, the shared performance of the cars, damage and the clock. Everything else is here.
@@ -5509,15 +5497,15 @@ const RC_DEFS=[
  // the drift ground: a place of its own, far from the streets. A track is laid in rows, there and back, joined by hairpins
  const L=t=>t.split(' ').map(q=>q.split(',').map(Number)),A=[L('0,0 40,0 72,38 32,80 68,128 126,120 146,68 196,46 238,92 196,142 228,196 300,200'),200,70],B=[L('0,0 90,0 124,32 90,64 40,64 6,96 40,128 140,128 176,160 140,192 100,192 66,226 100,260 206,260 256,218 236,152 262,92 320,72'),290,44],C=[L('0,0 60,0 156,30 186,112 126,184 34,194 -18,254 22,324 120,334 196,288 282,306 330,306'),334,70];
  const lay=(x,z,rows)=>{const o=[[-70,0]];let y=0;rows.forEach(([pts,h,gap],n)=>{const back=n%2,at=u=>back?320-u:u;for(const [u,v] of pts)o.push([at(u),y+v]);const [,v]=pts.at(-1),next=y+h+gap;if(n<rows.length-1)o.push([at(372),y+v],[at(408),y+v+36],[at(408),next-36],[at(372),next]);else o.push([at(400),y+v],[at(470),y+v]);y=next});return o.map(([u,v])=>'@'+(x+u)+','+(z+v)).join(' ')};
- RC_DEFS.push({id:'d1',arena:1,w:13,t:'Змейка',p:lay(1800,-1500,[A,A,A,A])},{id:'d2',arena:1,w:13,t:'Серпантин',p:lay(1800,-3300,[B,B,B])},{id:'d3',arena:1,w:14,t:'Подкова',p:lay(1800,-5000,[C,A,C])})}
+ RC_DEFS.push(...RC_SHORT,{id:'d1',arena:1,w:13,t:'Змейка',p:lay(1800,-1500,[A,A,A,A])},{id:'d2',arena:1,w:13,t:'Серпантин',p:lay(1800,-3300,[B,B,B])},{id:'d3',arena:1,w:14,t:'Подкова',p:lay(1800,-5000,[C,A,C])})}
 
 const RC_STEP=2,RC_START=26,RC_RUNOUT=56,RC_R=.93,RC_LIGHTS=[-3.6,-2.4,-1.2,0];
 const RC_BASE={wheelbase:2.8,grip:12,lat:15,low:.55,high:.155,roll:.009,yaw:8,drive:7,vmax:31,brake:15,reverse:6};   // the same for every car
 const rcTracks={},rcAngle=a=>Math.atan2(Math.sin(a),Math.cos(a)),rcClamp=T.MathUtils.clamp;
-let RC=null,rcAsk=null,rcAsked=null,rcPick={t:'hosp',c:'sedan',solo:3,to:null,m:'race',d:'d1'},rcHeld=new Set(),rcLoaded=null;
+let RC=null,rcAsk=null,rcAsked=null,rcPick={t:'hosp',c:'sedan',solo:3,to:null,m:'race',d:'s1'},rcHeld=new Set(),rcLoaded=null;
 try{Object.assign(rcPick,JSON.parse(localStorage.getItem('bratva-race')||'{}'),{to:null})}catch{}
 const rcAll_=()=>[...CARS.NEW,...mech.KINDS.filter(k=>k!=='cross'&&!CARS.NEW.includes(k))],rcKinds=()=>rcAll_().filter(k=>k!=='klaus'||!regNeed||REG.acc?.m===1||ownerIs()),rcDrift=()=>RC?.o.m==='drift';   // the ZURUS does not race
-if(rcPick.m!=='drift')rcPick.m='race';if(!RC_DEFS.some(d=>d.id===rcPick.t&&!d.arena))rcPick.t='hosp';if(!RC_DEFS.some(d=>d.id===rcPick.d&&d.arena))rcPick.d='d1';const rcTrackNow=()=>rcPick.m==='drift'?rcPick.d:rcPick.t;
+if(rcPick.m!=='drift')rcPick.m='race';if(!RC_DEFS.some(d=>d.id===rcPick.t&&!d.arena))rcPick.t='hosp';if(!RC_DEFS.some(d=>d.id===rcPick.d&&d.arena))rcPick.d='s1';const rcTrackNow=()=>rcPick.m==='drift'?rcPick.d:rcPick.t;
 let rcBest={};try{rcBest=JSON.parse(localStorage.getItem('bratva-race-best')||'{}')||{}}catch{}
 const rcTime=t=>t==null||!isFinite(t)?'—':Math.floor(t/60)+':'+(t%60<10?'0':'')+(Math.floor(t%60*10)/10).toFixed(1);
 const rcPaint=()=>/^#[0-9a-f]{6}$/i.test(phoneCfg.paint||'')?phoneCfg.paint.toLowerCase():'#8f1622';
@@ -5811,7 +5799,7 @@ function rcResult(){
  <ol>${l.map((q,i)=>`<li class="${q.me?'me':''}"><b>${i+1}</b><i style="background:${q.color}"></i><span>${rcEsc(q.name)}</span><em>${r.dr?q.out?'сошёл':rcNum(q.p)+(q.fin==null&&!q.me?' …':''):q.fin!=null?rcTime(q.fin):q.out?'сошёл':q.me?'—':'едет'}</em></li>`).join('')}</ol>
  <div class="btns"><button data-e="again" class="main">${net?(r.wantMe?'Жду остальных…':r.rivals.some(b=>b.again)?'Реванш! Тебя ждут':'Реванш'):'Ещё раз'}</button>${net?'':'<button data-e="menu">Другая трасса</button>'}<button data-e="leave">Выйти</button></div>`;
  rcEl.end.hidden=false;rcEl.msg.hidden=true;
- if(!r.paid&&r.fin!=null&&p===1&&l.length>1&&(!r.dr||l.every(q=>q.fin!=null||q.out))){r.paid=true;LIFE.w++;lifeAdd(3,100,r.dr?'Победа в дрифте':'Победа в гонке')}
+ if(!r.paid&&r.fin!=null&&p===1&&l.length>1&&(!r.dr||l.every(q=>q.fin!=null||q.out))){r.paid=true;LIFE.w++;lifeAdd(...r.t.len<800?[2,50]:[3,100],r.dr?'Победа в дрифте':'Победа в гонке')}
 }
 setInterval(()=>{if(RC&&!rcEl.end.hidden&&RC.rivals.some(b=>b.fin==null&&!b.out)&&!phonePaused){const b=rcEl.end.querySelectorAll('li').length;if(b)rcResult()}},1000);
 rcEl.end.onclick=e=>{const k=e.target.closest('[data-e]')?.dataset.e;if(!k||!RC)return;const o=RC.o;haptic('tap');
@@ -5910,6 +5898,42 @@ rcEl.near.onclick=()=>{if(!rcAsked)rcMenu(rcEl.near.to)};
  $('menuBack').addEventListener('click',()=>rcFinish(true),true);
 }
 window.__race={start:rcStart,track:rcTrack,defs:RC_DEFS,menu:rcMenu,result:()=>rcResult(),leave:()=>rcFinish(),get now(){return RC},pilot(v=true){if(RC)RC.pilot=v}};   // for the tests
+/* ---------- the tournament: only your own hero against the guys, one fight after another, at the end a secret rival ----------
+   Win a fight and the next card opens; lose and you repeat the same fight. What is won is kept on this device. */
+// The secret rival. When Kolya names him: {hero:<number of the hero>, name:'…', skill:1.9, arena:'rail'}. While it is null the last card stays closed.
+const CUP_BOSS=null;
+const CUP_ORDER=[2,3,4,5,0,1,6],CUP_PLACES=['square','fountain','nuk','mfk','pond','shore','station'];
+let cupWon=[];try{const q=JSON.parse(localStorage.getItem('bratva-cup')||'[]');if(Array.isArray(q))cupWon=q.filter(v=>CUP_ORDER.includes(v))}catch{}
+const cupKeep=()=>{try{localStorage.setItem('bratva-cup',JSON.stringify(cupWon))}catch{}};
+const cupHero=()=>ME.cfg?ME_ID:selected,cupRivals=()=>CUP_ORDER.filter(i=>i!==cupHero()),cupNext=()=>cupRivals().findIndex(i=>!cupWon.includes(i));
+// how quick the machine is: the first rival is like a usual fight, the last one is much sharper
+const cupSkill=()=>cup.boss?CUP_BOSS.skill||1.9:1+.65*cup.stage/Math.max(1,cup.all-1);
+const cupEl=document.createElement('div');cupEl.id='cupBox';cupEl.className='rcwin';cupEl.hidden=true;cupEl.innerHTML='<div class="box"></div>';document.body.append(cupEl);
+function cupShut(){cupEl.hidden=true}
+function cupOpen(){
+ if($('start').disabled||heroNeeded()||duel&&!(cup&&duel.done))return;keys.clear();if(cupNext()<0&&!duel){cupWon=[];cupKeep()}
+ const l=cupRivals(),at=cupNext(),box=cupEl.firstElementChild,left=l.length-l.filter(i=>cupWon.includes(i)).length,mark=k=>`<i class="bi s-${k}"></i>`;
+ box.innerHTML=`<header><div class="you"><span class="pic"></span><div><small>Ты играешь за</small><h3></h3></div></div><button data-c="close">${duel?mark('home')+'Выйти':mark('close')+'Закрыть'}</button></header>
+ <p>Победи всех по очереди. Бой идёт до двух побед. Если проиграл, повтори тот же бой: пройденное не пропадёт.</p>
+ <div class="ladder">${l.map((i,n)=>`<div data-i="${i}" class="${cupWon.includes(i)?'won':n===at?'now':'shut'}"><span class="pic"></span><b>${names[i]}</b><small>${cupWon.includes(i)?mark('check')+'Побеждён':n===at?'Сейчас':'Бой '+(n+1)}</small></div>`).join('')}<div class="boss shut"><span class="pic">${mark('lock')}</span><b>Секрет</b><small>${CUP_BOSS?'Последний бой':'Скоро'}</small></div></div>
+ <footer>${cupWon.length?`<button data-c="new">${mark('again')}Начать заново</button>`:''}<span>${left?'Осталось боёв: '+left:''}</span><button data-c="go" class="main">${mark('fist')}В бой: ${names[l[at]]}</button></footer>`;
+ box.querySelector('h3').textContent=nickMe.name||names[cupHero()];const pic=(to,i)=>{const p=portraits[i];if(!p)return;const c=document.createElement('canvas');c.width=c.height=144;c.getContext('2d').drawImage(p,0,0);to.append(c)};
+ pic(box.querySelector('.you .pic'),cupHero());for(const e of box.querySelectorAll('[data-i]'))pic(e.firstElementChild,+e.dataset.i);
+ cupEl.hidden=false;box.querySelector('.now')?.scrollIntoView({block:'nearest',inline:'center'})}
+cupEl.onclick=e=>{const k=e.target.closest('[data-c]')?.dataset.c;if(!k)return;haptic('tap');if(k==='new'){cupWon=[];cupKeep();cupOpen()}else if(k==='go')startStage();else{cupShut();if(duel)leaveDuel()}};
+addEventListener('keydown',e=>{if(cupEl.hidden||duel||!/^(Enter|Escape)$/.test(e.code))return;e.preventDefault();e.stopImmediatePropagation();cupEl.querySelector(e.code==='Enter'?'[data-c=go]':'[data-c=close]').click()},true);
+function startStage(){
+ const l=cupRivals(),at=cupNext(),boss=at<0;if(boss&&!CUP_BOSS)return;cupShut();cup={hero:cupHero(),stage:boss?l.length:at,all:l.length,boss};
+ picks=[cup.hero,boss?CUP_BOSS.hero:l[at]];arenaNext=arenaOf(boss?CUP_BOSS.arena:CUP_PLACES[at%CUP_PLACES.length]);enterDuel(false);
+ $('opponent').textContent='КОМПЬЮТЕР';if(boss)$('label1').textContent=CUP_BOSS.name;$('progressCup').hidden=false;$('progressCup').textContent=boss?'Турнир · секретный бой':'Турнир · бой '+(at+1)+' из '+l.length}
+// called by the fight when one side has two rounds
+function cupEnd(w){
+ if(!cup)return;if(w){$('again').textContent='Повторить бой';return}
+ if(!cup.boss&&!cupWon.includes(picks[1])){cupWon.push(picks[1]);cupKeep()}
+ $('again').textContent=cupNext()<0&&!cup.boss&&CUP_BOSS?'Секретный бой':'Дальше';if(cupNext()>=0||!cup.boss&&CUP_BOSS)return;
+ const n=cup.all+(cup.boss?1:0);$('again').hidden=true;$('champion').textContent=(nickMe.name||names[cup.hero])+' — чемпион!';$('results20').textContent='Турнир пройден, побед: '+n+(CUP_BOSS?'':'. Секретный соперник появится позже');$('champ').hidden=false;cupWon=[];cupKeep();lifeAdd(10,300,'Победа в турнире');
+ [392,494,587,784].forEach((f,i)=>movesNote(f,i*.17,.42,.1,'sine',f))}
+$('cup').onclick=cupOpen;$('cupHome').onclick=()=>leaveDuel();$('cupNew').onclick=()=>{leaveDuel();cupOpen()};
 /* ---------- МФК inside: the lobby, the sports hall and Skydom, after the photographs and the words of Kolya ---------- */
 MFK.now='';MFK.lamp={bulb:1,hall:.55};try{Object.assign(MFK.lamp,JSON.parse(localStorage['bratva-sky']||'{}'))}catch(e){}
 const mfkU={hall:{value:1},bulb:{value:1}},mfkOwn={low:null,high:null,doors:[],led:null,win:[],bulbs:null,fan:null};window.MFK=MFK;
@@ -6107,7 +6131,7 @@ skyLamp.innerHTML='<label><svg viewBox="0 0 20 20"><path d="M7.500 14.500h5M8 17
 document.body.append(skyLamp);for(const i of skyLamp.querySelectorAll('input')){i.value=MFK.lamp[i.name];i.oninput=()=>{MFK.lamp[i.name]=+i.value;try{localStorage['bratva-sky']=JSON.stringify(MFK.lamp)}catch(e){}};i.onchange=()=>{PHONE||i.blur()}}for(const n of ['pointerdown','touchstart','keydown'])skyLamp.addEventListener(n,e=>e.stopPropagation());
 
 let mfkWas=null,mfkT=0;
-function mfkLight(){const on=!!MFK.now&&!duel;   // inside there is no sun, the hero is lit by the lamps
+function mfkLight(){const on=(!!MFK.now||STOL.has(player.x))&&!duel;   // inside there is no sun, the hero is lit by the lamps
  if(!on){if(mfkWas){sun.intensity=mfkWas[0];hemiLight.intensity=mfkWas[1];mfkWas=null}return}
  const sky=MFK.now==='sky',a=sky?.5+.9*MFK.lamp.hall+.35*MFK.lamp.bulb:1.9;if(!mfkWas||sun.intensity!==mfkWas[2]||hemiLight.intensity!==mfkWas[3])mfkWas=[sun.intensity,hemiLight.intensity];sun.intensity=mfkWas[2]=sky?.12:.35;hemiLight.intensity=mfkWas[3]=a}
 const hemiLight=scene.children.find(o=>o.isHemisphereLight);
@@ -6839,7 +6863,7 @@ function guestStep(dt){const S=SPORT,b=S.ball,v=S.last,me=S.me,now=performance.n
  if(S.game==='turn'){const [su,sq]=threeAt(turnPlace());spThings.spot.position.set(su,.014,-sq)}
  S.sendT=(S.sendT||0)-dt;if(S.sendT<=0){S.sendT=.034;const n=S.inN=(S.inN||0)+1;(S.trail??=[]).push([n,me.u,me.q]);if(S.trail.length>60)S.trail.shift();NET.bus?.fast(S.guest,{sp:2,id:S.mid2,q:n,w:[spN(me.want[0]),spN(me.want[1]),me.want[2]&&!me.tired?1:0],o:S.ords||[]})}}
 /* ---------- radio: stations with own music and a station with the files of the player (they stay on his device) ---------- */
-const RD=[['fm','Заокский FM','Меняется по ходу игры'],['night','Ночная трасса','Синтвейв'],['yard','Двор 82','Лоу-фай'],['disco','Дискотека','Танцевальная'],['garage','Гараж','Рок'],['pond','Тихий пруд','Фортепиано'],['my','Моя музыка','Твои песни'],['off','Выключено','']],RD_ICON={fm:'tower',night:'moon',yard:'home',disco:'star',garage:'car',pond:'ar_pond',my:'plus',off:'mute'};
+const RD=[['fm','Заокский FM','Всё понемногу'],['night','Ночная трасса','Синтвейв'],['yard','Двор 82','Лоу-фай'],['disco','Дискотека','Танцевальная'],['garage','Гараж','Рок'],['pond','Тихий пруд','Фортепиано'],['my','Моя музыка','Твои песни'],['off','Выключено','']],RD_ICON={fm:'tower',night:'moon',yard:'home',disco:'star',garage:'car',pond:'ar_pond',my:'plus',off:'mute'};
 const RAD={s:'fm',i:0,all:1,songs:[],ride:null,now:'',tok:0,want:''};try{const o=JSON.parse(localStorage['bratva-radio']||'{}');if(RD.some(r=>r[0]===o.s))RAD.s=o.s;RAD.i=+o.i||0;RAD.all=o.all===0?0:1}catch{}
 const rdKeep=()=>{try{localStorage['bratva-radio']=JSON.stringify({s:RAD.s,i:RAD.i,all:RAD.all})}catch{}},rdOf=k=>RD.find(r=>r[0]===k),rdCar=()=>started&&(mech.driving||!!mech.riding)&&!duel,rdEsc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rdSong=()=>RAD.songs.find(s=>s.id===RAD.i)||RAD.songs[0];
@@ -6896,7 +6920,7 @@ function tripHome(){const N=campus.north,n=2196-tripSlot()*15,[x,z]=N.conv(1426.
 // from the map: a place in the other town
 WORLD.trip=(m,x,z)=>{const there=BATH.has(m.x,m.z);if(there===BATH.has(player.x,player.z))return false;if(there){if(mech.driving)tripBath();else{const [a,b]=BATH.at(1,-7);tripMove(a,b,Math.PI,'Серпухов','Баня №1, посёлок Пограничный')}}else tripMove(x,z,undefined,'Заокский',m.title);return true};
 function tripStep(dt){
- mfkStep(dt);bathStep(dt);sportStep(dt);
+ placesStep(dt);mfkStep(dt);bathStep(dt);sportStep(dt);
  if(!started||duel||RC||choosing)return;const N=campus.north,here=BATH.has(player.x,player.z);
  // a passenger goes where the driver's last word says, behind the same dark screen
  if(mech.riding){const b=NET.players.get(mech.riding.id)?.buf.at(-1),there=b&&Number.isFinite(b[8])?b[8]>1500:here;if(there!==(TRIP.town??here))tripVeil(there?'Серпухов':'Заокский',there?'Баня №1, посёлок Пограничный':'Малахово',1300);TRIP.town=there}else TRIP.town=here;
@@ -6940,7 +6964,7 @@ const SIT={at:null,k:0,low:-.05,near:null,back:null,pose:movesPose({sx:-.02,hx:.
 {const b=document.createElement('button');SIT.el.id='sitMeet';SIT.el.className='meet';SIT.el.hidden=true;capBtn(b,'sit','Сесть','U');SIT.btn=b;b.onclick=()=>{SIT.at?sitUp():sitDown();PHONE||renderer.domElement.focus()};SIT.el.append(b);document.body.append(SIT.el);for(const n of ['pointerdown','touchstart'])SIT.el.addEventListener(n,e=>e.stopPropagation());
  addEventListener('keydown',e=>{if(e.repeat||e.code!=='KeyU'||/INPUT|TEXTAREA/.test(e.target.tagName)||!lifeRoam()||!SIT.near&&!SIT.at)return;e.preventDefault();SIT.at?sitUp():sitDown()})}
 function sitDown(){const s=SIT.near;if(!s||HIT.down)return;const [x,z]=s.w||BATH.at(s[0],s[1]);SIT.back=[player.x,player.z];SIT.at=[x,z,s[2]];player.x=x;player.z=z;mark.rotation.y=s[2];haptic('tap');movesNoise(0,.12,.12,300,1,'lowpass')}
-function sitUp(){const s=SIT.at;if(!s)return;SIT.at=null;SIT.near=null;player.x=s[0]+Math.sin(s[2])*.75;player.z=s[1]+Math.cos(s[2])*.75;if(blocked(player.x,player.z)&&SIT.back){player.x=SIT.back[0];player.z=SIT.back[1]}}
+function sitUp(){const s=SIT.at;if(!s||studyHold())return;SIT.at=null;SIT.near=null;player.x=s[0]+Math.sin(s[2])*.75;player.z=s[1]+Math.cos(s[2])*.75;if(blocked(player.x,player.z)&&SIT.back){player.x=SIT.back[0];player.z=SIT.back[1]}}
 
 /* ---- doors which open before a guest: into the bath, into the washing room, into the steam room ---- */
 function bathDoors(){
@@ -6964,12 +6988,30 @@ function bathStep(dt){
  const here=started&&player.x>1500&&player.x<2400;if(TRIP.doors)for(const d of TRIP.doors)for(const [g] of d.leaf)g.visible=here;
  const wet=here&&!mech.driving&&!mech.riding&&bathIn(player.x,player.z);
  if(!duel&&!choosing&&!!body.userData.bath!==wet){body.userData.bath=wet;if(selected!==DOG_ID)wear(body,skins,selected)}
- if(!here){if(MFK.now)return;if(SIT.at)SIT.at=null;if(!SIT.el.hidden)SIT.el.hidden=true;return}
+ if(!here){if(MFK.now||SAMAS.sit||STOL.has(player.x))return;if(SIT.at)SIT.at=null;if(!SIT.el.hidden)SIT.el.hidden=true;return}
  TRIP.doors??=bathDoors();const L=[[player.x,player.z]];if(NET.on)for(const p of NET.players.values())if(p.x>1500&&!p.away)L.push([p.x,p.z]);
  for(const d of TRIP.doors){let near=99;for(const [x,z] of L)near=Math.min(near,Math.hypot(x-BATH.X-d.u,z-BATH.Z-d.v));const was=d.open;d.open=near<(was?4.2:2.4);if(was!==d.open&&Math.hypot(player.x-BATH.X-d.u,player.z-BATH.Z-d.v)<9)movesNoise(0,.35,.10,420,3,'bandpass',d.open?760:260);d.k+=((d.open?1:0)-d.k)*(1-Math.exp(-6*dt));for(const [g,s] of d.leaf)g.rotation.y=s*1.5*d.k}
  if(SIT.at){player.x=SIT.at[0];player.z=SIT.at[1];mark.rotation.y=SIT.at[2];if(HIT.down||duel)SIT.at=null}
  else if(wet&&lifeRoam()&&!HIT.down){const [u,v]=BATH.to(player.x,player.z),busy=NET.on?[...NET.players.values()].filter(p=>p.x>1500).map(p=>BATH.to(p.x,p.z)):[];let best=1.5,at=null;for(const s of BATH.seats){const d=Math.hypot(s[0]-u,s[1]-v);if(d<best&&!busy.some(b=>Math.hypot(b[0]-s[0],b[1]-s[1])<.6)){best=d;at=s}}SIT.near=at}else SIT.near=null;
  const on=!!(SIT.at||SIT.near)&&!duel&&!choosing;if(SIT.el.hidden===on)SIT.el.hidden=!on;const t=SIT.at?'Встать':'Сесть';if(SIT.btn.dataset.t!==t)capBtn(SIT.btn,'sit',t,'U')}
+/* ---------- places of the map with a life of their own: doors, seats, words. Buildings are in samarkand.js ---------- */
+// The menu of the cafe: money and hunger live in the branch "ucheba". Fill the function there and set SAMA.open=true, then the button appears at the counter.
+function samarkandMenu(){const f=window.samarkandMenu;if(f&&f!==samarkandMenu)f()}
+const SAMAS={door:null,k:0,el:document.createElement('div'),told:false};
+{const b=document.createElement('button');SAMAS.el.id='samaMeet';SAMAS.el.className='meet';SAMAS.el.hidden=true;capBtn(b,'eat','Меню','E');b.onclick=()=>{samarkandMenu();PHONE||renderer.domElement.focus()};SAMAS.el.append(b);document.body.append(SAMAS.el);for(const n of['pointerdown','touchstart'])SAMAS.el.addEventListener(n,e=>e.stopPropagation());
+ addEventListener('keydown',e=>{if(e.repeat||e.code!=='KeyE'||SAMAS.el.hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();samarkandMenu()})}
+function placesStep(dt){
+ const near=started&&Math.hypot(player.x-SAMA.X,player.z-SAMA.Z)<60;if(SAMAS.door)SAMAS.door.visible=near;if(!near){if(SAMA.now){SAMA.now='';WORLD.roof=false}if(!SAMAS.el.hidden)SAMAS.el.hidden=true;if(SAMAS.sit){SAMAS.sit=false;SIT.at=SIT.near=null;SIT.el.hidden=true}return}
+ if(!SAMAS.door){const g=SAMAS.door=new T.Group(),w=movesMat(0xf3f3ee,{roughness:.6,emissive:0x2a2a28}),gl=movesMat(0x9fc0cc,{roughness:.2,emissive:0x1c2a30}),box=(m,x,y,z,a,b,c)=>{const o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(x,y,z);g.add(o)};box(w,.6,1.1,0,1.2,2.16,.06);box(gl,.6,1.55,0,.7,.9,.07);for(const z of[-.06,.06])box(movesMat(0x8b9094,{metalness:.7,roughness:.3}),1.08,1.05,z,.04,.2,.05);const[x,z]=SAMA.at(SAMA.DOOR-.6,SAMA.D/2-.12);g.position.set(x,0,z);scene.add(g)}
+ const list=[[player.x,player.z]];if(NET.on)for(const p of NET.players.values())if(!p.away)list.push([p.x,p.z]);let d=99;for(const q of list){const[x,z]=SAMA.to(...q);d=Math.min(d,Math.hypot(x-SAMA.DOOR,z-SAMA.D/2))}
+ const was=SAMAS.on;SAMAS.on=d<(was?2.9:2);if(was!==SAMAS.on&&was!==undefined)movesNoise(0,.3,.08,420,3,'bandpass',SAMAS.on?760:260);SAMAS.k+=((SAMAS.on?1:0)-SAMAS.k)*(1-Math.exp(-6*dt));SAMAS.door.rotation.y=SAMA.RY-1.7*SAMAS.k;
+ const room=mech.driving||mech.riding?'':SAMA.room(player.x,player.z);if(room!==SAMA.now){SAMA.now=room;WORLD.roof=!!room;if(room&&!SAMAS.told){SAMAS.told=true;notify('Кафе «Самарканд». Проходи, садись')}}
+ const[u,v]=SAMA.to(player.x,player.z),counter=room&&Math.abs(u-4.6)<2.4&&v<SAMA.HALL+2.7,free=!duel&&!choosing;
+ if(SIT.at){player.x=SIT.at[0];player.z=SIT.at[1];mark.rotation.y=SIT.at[2];if(HIT.down||duel)SIT.at=null}
+ else if(lifeRoam()&&!HIT.down&&!mech.driving&&!mech.riding){const men=NET.on?[...NET.players.values()].map(p=>SAMA.to(p.x,p.z)):[];let best=1.05,at=null;for(const s of SAMA.seats){const q=Math.hypot(s[0]-u,s[1]-v);if(q<best&&!men.some(m=>Math.hypot(m[0]-s[0],m[1]-s[1])<.45)){best=q;at=s}}SIT.near=at&&{w:SAMA.at(at[0],at[1]),2:at[2]+SAMA.RY}}else SIT.near=null;
+ SAMAS.sit=true;const on=!!(SIT.at||SIT.near)&&free;if(SIT.el.hidden===on)SIT.el.hidden=!on;const t=SIT.at?'Встать':'Сесть';if(SIT.btn.dataset.t!==t)capBtn(SIT.btn,'sit',t,'U');
+ const menu=!!SAMA.open&&free&&(counter||!!SIT.at&&!!room);if(SAMAS.el.hidden===menu)SAMAS.el.hidden=!menu;
+}
 window.CR_SPRITE={"face.1":[0.0,0.0],"face.2":[6.667,0.0],"face.3":[13.333,0.0],"face.4":[20.0,0.0],"face.5":[26.667,0.0],"face.6":[33.333,0.0],"face.7":[40.0,0.0],"face.8":[46.667,0.0],"face.9":[53.333,0.0],"face.10":[60.0,0.0],"face.11":[66.667,0.0],"face.12":[73.333,0.0],"face.13":[80.0,0.0],"face.14":[86.667,0.0],"face.15":[93.333,0.0],"face.16":[100.0,0.0],"cut.0.4":[0.0,8.333],"cut.0.3":[6.667,8.333],"cut.34.4":[13.333,8.333],"cut.37.4":[20.0,8.333],"cut.36.4":[26.667,8.333],"cut.35.4":[33.333,8.333],"cut.38.4":[40.0,8.333],"cut.39.4":[46.667,8.333],"cut.0.0":[53.333,8.333],"cut.0.5":[60.0,8.333],"cut.0.2":[66.667,8.333],"cut.41.4":[73.333,8.333],"cut.0.1":[80.0,8.333],"cut.0.6":[86.667,8.333],"cut.33.4":[93.333,8.333],"cut.31.4":[100.0,8.333],"cut.32.4":[0.0,16.667],"cut.1.4":[6.667,16.667],"cut.2.4":[13.333,16.667],"cut.19.4":[20.0,16.667],"cut.23.4":[26.667,16.667],"cut.12.4":[33.333,16.667],"cut.24.4":[40.0,16.667],"cut.26.4":[46.667,16.667],"cut.4.4":[53.333,16.667],"cut.16.4":[60.0,16.667],"cut.22.4":[66.667,16.667],"cut.25.4":[73.333,16.667],"cut.20.4":[80.0,16.667],"cut.3.4":[86.667,16.667],"cut.21.4":[93.333,16.667],"cut.17.4":[100.0,16.667],"cut.40.4":[0.0,25.0],"cut.18.4":[6.667,25.0],"cut.5.4":[13.333,25.0],"cut.13.4":[20.0,25.0],"cut.28.4":[26.667,25.0],"cut.14.4":[33.333,25.0],"cut.9.4":[40.0,25.0],"cut.27.4":[46.667,25.0],"cut.11.4":[53.333,25.0],"cut.29.4":[60.0,25.0],"cut.10.4":[66.667,25.0],"cut.6.4":[73.333,25.0],"cut.7.4":[80.0,25.0],"cut.15.4":[86.667,25.0],"cut.8.4":[93.333,25.0],"brow.1":[100.0,25.0],"brow.2":[0.0,33.333],"brow.3":[6.667,33.333],"brow.4":[13.333,33.333],"brow.5":[20.0,33.333],"brow.6":[26.667,33.333],"beard.1":[33.333,33.333],"beard.2":[40.0,33.333],"beard.3":[46.667,33.333],"beard.4":[53.333,33.333],"beard.5":[60.0,33.333],"beard.6":[66.667,33.333],"beard.7":[73.333,33.333],"beard.8":[80.0,33.333],"beard.9":[86.667,33.333],"top.tee":[93.333,33.333],"top.longsleeve":[100.0,33.333],"top.tank":[0.0,41.667],"top.crop":[6.667,41.667],"top.polo":[13.333,41.667],"top.shirt":[20.0,41.667],"top.shirtshort":[26.667,41.667],"top.blouse":[33.333,41.667],"top.sweater":[40.0,41.667],"top.turtleneck":[46.667,41.667],"top.hoodie":[53.333,41.667],"top.croptee":[60.0,41.667],"top.oversize":[66.667,41.667],"top.topsport":[73.333,41.667],"top.threequarter":[80.0,41.667],"top.sleeveless":[86.667,41.667],"top.knitvest":[93.333,41.667],"top.cropsweater":[100.0,41.667],"top.shortblouse":[0.0,50.0],"top.crophoodie":[6.667,50.0],"top.bighoodie":[13.333,50.0],"top.dress":[20.0,50.0],"top.sundress":[26.667,50.0],"top.longdress":[33.333,50.0],"top.knitdress":[40.0,50.0],"top.minidress":[46.667,50.0],"top.mididress":[53.333,50.0],"top.summerdress":[60.0,50.0],"top.bodycon":[66.667,50.0],"top.knitmini":[73.333,50.0],"outer.denimjacket":[80.0,50.0],"outer.leatherjacket":[86.667,50.0],"outer.bomber":[93.333,50.0],"outer.blazer":[100.0,50.0],"outer.cardigan":[0.0,58.333],"outer.vest":[6.667,58.333],"outer.puffer":[13.333,58.333],"outer.coat":[20.0,58.333],"outer.parka":[26.667,58.333],"outer.cropdenim":[33.333,58.333],"outer.cropleather":[40.0,58.333],"outer.croppuffer":[46.667,58.333],"outer.denimvest":[53.333,58.333],"outer.shortcoat":[60.0,58.333],"outer.longvest":[66.667,58.333],"bot.jeans":[73.333,58.333],"bot.slim":[80.0,58.333],"bot.wide":[86.667,58.333],"bot.classic":[93.333,58.333],"bot.joggers":[100.0,58.333],"bot.cargo":[0.0,66.667],"bot.shorts":[6.667,66.667],"bot.sportshorts":[13.333,66.667],"bot.leggings":[20.0,66.667],"bot.skirt":[26.667,66.667],"bot.pleated":[33.333,66.667],"bot.pencil":[40.0,66.667],"bot.longskirt":[46.667,66.667],"bot.flare":[53.333,66.667],"bot.baggy":[60.0,66.667],"bot.anklejeans":[66.667,66.667],"bot.capri":[73.333,66.667],"bot.palazzo":[80.0,66.667],"bot.bermudashorts":[86.667,66.667],"bot.minishorts":[93.333,66.667],"bot.cycleshorts":[100.0,66.667],"bot.miniskirt":[0.0,75.0],"bot.tennis":[6.667,75.0],"bot.midiskirt":[13.333,75.0],"shoe.sneakers":[20.0,75.0],"shoe.hightops":[26.667,75.0],"shoe.boots":[33.333,75.0],"shoe.classicshoes":[40.0,75.0],"shoe.loafers":[46.667,75.0],"shoe.heels":[53.333,75.0],"shoe.flats":[60.0,75.0],"shoe.highboots":[66.667,75.0],"shoe.winterboots":[73.333,75.0],"shoe.sandals":[80.0,75.0],"shoe.ankleboots":[86.667,75.0],"hat.cap":[93.333,75.0],"hat.capback":[100.0,75.0],"hat.beanie":[0.0,83.333],"hat.pompom":[6.667,83.333],"hat.earflap":[13.333,83.333],"hat.fedora":[20.0,83.333],"hat.straw":[26.667,83.333],"hat.bandana":[33.333,83.333],"hat.headscarf":[40.0,83.333],"hat.headband":[46.667,83.333],"hat.hood":[53.333,83.333],"hat.phones":[60.0,83.333],"eye.round":[66.667,83.333],"eye.square":[73.333,83.333],"eye.thin":[80.0,83.333],"eye.sun":[86.667,83.333],"eye.drops":[93.333,83.333],"eye.sport":[100.0,83.333],"neck.scarf":[0.0,91.667],"neck.tie":[6.667,91.667],"neck.bow":[13.333,91.667],"neck.chain":[20.0,91.667],"neck.cross":[26.667,91.667],"neck.beads":[33.333,91.667],"ear.studs":[40.0,91.667],"ear.rings":[46.667,91.667],"ear.pend":[53.333,91.667],"wrist.watch":[60.0,91.667],"wrist.band":[66.667,91.667],"wrist.both":[73.333,91.667],"back.pack":[80.0,91.667],"back.sling":[86.667,91.667],"hand.gloves":[93.333,91.667],"hand.mitts":[100.0,91.667],"waist.belt":[0.0,100.0],"fit.0":[6.667,100.0],"fit.1":[13.333,100.0],"fit.2":[20.0,100.0],"fit.3":[26.667,100.0],"fit.4":[33.333,100.0],"fit.5":[40.0,100.0],"fit.6":[46.667,100.0],"fit.7":[53.333,100.0],"fit.8":[60.0,100.0],"fit.9":[66.667,100.0],"fit.10":[73.333,100.0],"fit.11":[80.0,100.0]};
 /* ---------- own hero, part three: the editor ---------- */
 NET.look=()=>meDraft;NET.first=(s,k)=>crFirst(s,k);NET.face=i=>{crTakeFace(i);meTouch();crPage()};NET.fit=i=>{meDraft.wear=crWear(JSON.parse(JSON.stringify(CR_FITS[i][1])))};NET.view=v=>{crView=v;crNow=null};let crView=null;NET.cam=(c,t,z)=>{crCat=c;crTab=t;crZoom=z||1;crNow=null;crPage()};   // used by the tests
@@ -7146,7 +7188,7 @@ function bwPlain(){const id=BW.edit;if(id<0)return;BW.was=null;delete BW.on[id];
 // a fight with a friend: on each side stand the clothes of the one who fights there
 function bwDuel(){const n=duel?.net;if(!n||typeof echoBody==='undefined')return;const mine=id=>bwMine(id),his=id=>bwOf(NET.players.get(n.peer),id);BW.pair=n.watch?[his,id=>id]:n.side?[his,mine]:[mine,his];if(!renderer.isWebGLRenderer)return;dress(body,skins,picks[0],true);dress(echoBody,echoSkins,picks[1],true)}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=110;
+const UI_VERSION=111;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -7171,9 +7213,9 @@ function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',pho
  for(const [id,name,key] of [['padGear','Меню и настройки','O'],['garageOpen','Гараж','B'],['placesOpen','Карта','M'],['engineBtn','Звук мотора','X'],['radioBtn','Радио','N']]){if(id==='radioBtn'&&!$(id)){const r=document.createElement('button');r.id=id;r.onclick=()=>radioOpen();document.body.append(r)}const b=$(id);if(!b)continue;b.title=name+(key&&!PHONE?' · '+key:'');b.setAttribute('aria-label',name);dock.append(b)}
  for(const [id,name,key] of [['mechCar','Сесть в машину или выйти','F'],['mechDrift','Дрифт','C'],['inspect','Осмотреть','E'],['atlas','Посмотреть с высоты','']]){const b=$(id);b.title=name;b.setAttribute('aria-label',name);if(key)b.dataset.key=key}
  {const talk=document.createElement('div');talk.id='talk';document.body.append(talk);for(const [b,n,k] of [[micBtn,'Микрофон','Y'],[$('sayOpen'),'Чат','T']]){b.title=n+' · '+k;b.setAttribute('aria-label',n);b.dataset.key=k;talk.append(b)}const v=$('viewBtn');v.title='Вид камеры · V';v.setAttribute('aria-label','Вид камеры');v.dataset.key='V';document.querySelector('.actions').append(v);const h=document.createElement('button');h.id='hitBtn';h.title='Удар · J';h.setAttribute('aria-label','Удар');h.dataset.key='J';h.onclick=()=>{streetHit();renderer.domElement.focus()};document.querySelector('.actions').prepend(h);document.querySelector('.actions').prepend(PET.btn);setInterval(()=>{const on=jackieMay();if(PET.btn.hidden===on)PET.btn.hidden=!on},500)}
- document.querySelector('.mini').append($('place'));$('place').after(lifeEl.lifeChip);
+ document.querySelector('.mini').append($('place'));
  // names under the round buttons for the first three minutes of play, and whenever the upper row is open
- let named=0;try{named=+localStorage.getItem('bratva-named')||0}catch{}if(PHONE)setInterval(()=>{const play=started&&!duel&&$('intro').hidden;if(play&&named<180&&++named%15===0)try{localStorage.setItem('bratva-named',named)}catch{}document.body.classList.toggle('named',play&&(named<180||dock.classList.contains('open')));document.querySelectorAll('.padbtn:not([data-name])').forEach(b=>b.dataset.name=(b.title||b.getAttribute('aria-label')||'').replace(', взять!','').replace(/ · .*/,''))},1000);
+ let named=0;try{named=+localStorage.getItem('bratva-named')||0}catch{}if(PHONE)setInterval(()=>{const play=started&&$('intro').hidden;if(play&&named<180&&++named%15===0)try{localStorage.setItem('bratva-named',named)}catch{}document.body.classList.toggle('named',play&&(named<180||dock.classList.contains('open')));document.querySelectorAll('.padbtn:not([data-name])').forEach(b=>b.dataset.name=(b.title||b.getAttribute('aria-label')||'').replace(', взять!','').replace(/ · .*/,''))},1000);
  let face='';setInterval(()=>{const gear=$('padGear');if(gear&&gear.parentElement!==dock){gear.title='Меню и настройки';$('dockMore').after(gear)}const u=portraitUrl[selected]||$('disc').querySelectorAll('img')[selected]?.src;if(u&&u!==face){face=u;hero.style.setProperty('background-image','url('+u+')','important')}},400);
  const v=document.createElement('div');v.id='version';v.textContent='Версия '+UI_VERSION;document.body.append(v);
  // a new version: asked for at the start, every hour and on coming back to the page. In an idle main menu the page takes it by itself, in play a small notice waits for a tap
@@ -7215,6 +7257,534 @@ addEventListener('keydown',e=>{if(homeEl.hidden)return;e.stopImmediatePropagatio
   const {w,h}=phoneView,d=Math.round(Math.min(150,Math.max(74,Math.min(w,h)*.225))*k),map=document.querySelector('.mini'),right=map&&map.offsetWidth?map.offsetLeft:w-150,x=Math.max(8,right-d-10-((document.getElementById('people')?.offsetWidth||0)+8)),y=10;
   put('place',x+' '+y+' '+d,()=>{el.style.cssText=`left:${x}px;top:${y}px;width:${d}px;height:${d}px`})}
 }
+/* ---------- the words of the study: sermons, questions of the exams, talks with the bratva ---------- */
+// SERMONS_OK: 0 until the owner of the game (a pastor) has read the texts. Without his word they are heard only in a test build.
+const SERMONS_OK=0;
+const SERMONS=[
+ {t:'Тишина вместо ленты',k:'Цифровой аскетизм',v:'Пс. 45:11',x:[
+  'Добрый день, друзья. Давайте начнём с простого вопроса: что ты сделал сегодня первым, когда открыл глаза?',
+  'Многие из нас, ещё не встав с постели, взяли в руки телефон. Ещё не сказали Богу «доброе утро», а уже увидели сорок чужих новостей.',
+  'В сорок пятом псалме Бог говорит: «Остановитесь и познайте, что Я Бог». Сначала остановитесь. Потом познайте. Порядок здесь важен.',
+  'Познать Бога на бегу трудно. И дело не в том, что Он молчит. Просто мы редко бываем там, где тихо.',
+  'Вспомните пророка Илию. Был сильный ветер, потом землетрясение, потом огонь. Но Господа не было ни в ветре, ни в землетрясении, ни в огне.',
+  'А после огня пришло веяние тихого ветра. И Илия закрыл лицо плащом, потому что понял, Кто с ним говорит.',
+  'Наш телефон умеет всё, что было до этого: он шумит, он трясёт, он горит. Одного он не умеет. Он не умеет быть тихим ветром.',
+  'Христиане во все времена знали пост. Человек на время отказывается от хорошей вещи, чтобы вспомнить о лучшей.',
+  'Хлеб не грех, но мы постимся. И телефон не грех. Но от него тоже можно поститься.',
+  'Попробуй на этой неделе одно простое правило: первые полчаса дня без экрана. Библия, молитва, окно, чай.',
+  'В первый день рука сама потянется к карману. Это нормально. Так ты узнаешь, к чему привык.',
+  'На третий день ты заметишь, что утро стало длиннее. А на седьмой, может быть, услышишь то, что Бог давно хотел тебе сказать.',
+  'Не нужно ненавидеть технику. Нужно просто вернуть ей её место. Телефон хороший слуга, но плохой господин.',
+  'Остановитесь и познайте. Пусть сегодня у каждого из нас будет хотя бы полчаса, когда мы доступны только для Него. Аминь.']},
+ {t:'Кто кем владеет',k:'Цифровой аскетизм',v:'1 Кор. 6:12',x:[
+  'Мир вам, друзья. Апостол Павел написал слова, которые как будто сказаны о наших карманах.',
+  '«Всё мне позволительно, но не всё полезно; всё мне позволительно, но ничто не должно обладать мною».',
+  'Заметьте, Павел не спрашивает: «Можно или нельзя?» Он спрашивает о другом: «Кто здесь хозяин?»',
+  'Есть простая проверка. Положи телефон в другую комнату на один вечер. Если стало спокойно, хозяин ты. Если тревожно, стоит задуматься.',
+  'Приложения делают умные люди. Они хорошо знают, как удержать наш взгляд ещё на минуту. Минута за минутой складывается в вечер, вечер за вечером в год.',
+  'Псалмопевец молился: «Отврати очи мои, чтобы не видеть суеты; животвори меня на пути Твоём».',
+  'Он не говорит: «Я сам справлюсь». Он просит. Свобода начинается не с силы воли, а с честной молитвы.',
+  'Аскетизм звучит строго. Но само это слово пришло из спорта и значит «упражнение». Спортсмен отказывается от лишнего не потому, что не любит жизнь, а потому, что хочет добежать.',
+  'Какие упражнения можно взять нам? Первое: убрать лишние уведомления. Пусть зовут люди, а не программы.',
+  'Второе: еда без экрана. Когда ты сидишь за столом с другом, посмотри на друга.',
+  'Третье: один день в неделю, когда телефон отдыхает. Суббота была дана человеку для покоя, и покой этот касается и пальцев, и глаз.',
+  'Возможно, кто-то подумает: «Я что-нибудь пропущу». Да, пропустишь. Пропустишь спор незнакомых людей и чужой обед.',
+  'Зато не пропустишь закат, разговор и тихую мысль, которую Бог положил тебе на сердце.',
+  'Ничто не должно обладать мною. Потому что я уже принадлежу Тому, Кто купил меня дорогой ценой. Аминь.']},
+ {t:'Рано утром, в пустынном месте',k:'Цифровой аскетизм',v:'Мк. 1:35',x:[
+  'Здравствуйте, друзья. Представьте самый загруженный день в жизни Иисуса.',
+  'Проповедь в синагоге, исцеления, вечером у двери собрался весь город. Каждому нужна помощь, каждый хочет поговорить.',
+  'А что было на следующий день? Марк пишет: «А утром, встав весьма рано, вышел и удалился в пустынное место, и там молился».',
+  'Ученики нашли Его и сказали: «Все ищут Тебя». Если перевести на наш язык: у Тебя сотни непрочитанных сообщений.',
+  'И Иисус не побежал отвечать всем. Он сначала поговорил с Отцом, а потом ясно знал, куда идти дальше.',
+  'Если Сын Божий нуждался в тишине, то неужели мы обойдёмся без неё?',
+  'У нас тоже есть пустынные места. Это дорожка у пруда, пустая аудитория, лавка возле общежития. Важно прийти туда одному.',
+  'Одному, то есть без телефона. Потому что с телефоном мы никогда не одни: с нами приходит целая толпа.',
+  'Когда мы убираем экран, поначалу бывает неуютно. Поднимаются мысли, от которых мы прятались. Это обида, страх, усталость.',
+  'Не пугайтесь. Именно с этим и надо идти к Богу. Экран помогает забыть боль на час, а Бог её лечит.',
+  'Попробуйте на этой неделе найти своё пустынное место. Десять минут в день. Без музыки, без новостей.',
+  'Скажите Богу одно предложение правды о себе. А потом помолчите. Молчание тоже молитва.',
+  'Все ищут тебя. И только Один ждёт тебя без спешки, рано утром, в тихом месте.',
+  'Давайте не заставим Его ждать. Аминь.']},
+ {t:'Он придёт снова',k:'Второе пришествие',v:'Ин. 14:1–3',x:[
+  'Дорогие друзья, сегодня мы говорим об обещании. О самом большом обещании, которое дано людям.',
+  'Был последний вечер перед крестом. Ученики чувствовали, что скоро расставание, и им было страшно.',
+  'И Иисус сказал им: «Да не смущается сердце ваше; веруйте в Бога, и в Меня веруйте. В доме Отца Моего обителей много».',
+  'И дальше: «Приду опять и возьму вас к Себе, чтобы и вы были, где Я».',
+  'Заметьте, ради чего Он возвращается. Не ради того, чтобы нас напугать. Он возвращается за нами, потому что хочет быть с нами.',
+  'Кто из вас жил далеко от дома, тот поймёт. Студент ждёт каникул. Мама ждёт студента. В окне горит свет, на столе ужин.',
+  'Вот так Бог говорит о нашем будущем: дом, где тебя ждут. И где для тебя уже есть место.',
+  'Когда Иисус поднялся на небо, ученики долго смотрели вверх. И ангелы сказали: Он придёт таким же образом, как вы видели Его восходящим.',
+  'Тот же самый Иисус. Который обнимал детей, плакал у гроба друга и жарил рыбу для уставших рыбаков.',
+  'Поэтому христианин ждёт не конца света. Он ждёт встречи.',
+  'А как живёт человек, который ждёт дорогого гостя? Он не сидит у окна сложа руки. Он убирает дом, печёт хлеб и зовёт соседей.',
+  'Так и мы. Ждать Христа значит помогать пожилому соседу, честно учиться, мириться с тем, с кем поссорился.',
+  'Если сегодня твоё сердце смущено, вспомни эти слова: «Да не смущается сердце ваше». Он обещал. А Он держит слово.',
+  'Ей, гряди, Господи Иисусе. Аминь.']},
+ {t:'Никто не знает часа',k:'Второе пришествие',v:'Мф. 24:42',x:[
+  'Мир вам, друзья. Каждые несколько лет кто-нибудь называет точную дату возвращения Христа. И каждый раз ошибается.',
+  'Удивляться нечему. Иисус сказал прямо: о дне том и часе никто не знает, ни ангелы небесные, а только Отец.',
+  'Зачем же Он вообще об этом говорил? Чтобы мы не вычисляли, а были готовы. «Итак бодрствуйте, потому что не знаете, в который час Господь ваш приидет».',
+  'Бодрствовать не значит не спать ночами. Это значит жить так, чтобы не было стыдно, если Он придёт сегодня.',
+  'Представьте двух студентов. Один открывает учебник только в ночь перед экзаменом. Другой занимается понемногу каждый день.',
+  'Второй тоже волнуется. Но он может спать спокойно. Готовность складывается из обычных дней.',
+  'Так и с верой. Она растёт не из страха перед датой, а из ежедневной дружбы с Христом.',
+  'Иногда спрашивают: почему Он медлит? Апостол Пётр отвечает: Господь не медлит, но долготерпит нас, не желая, чтобы кто погиб.',
+  'Каждый новый день не отсрочка по забывчивости. Это ещё одна открытая дверь для кого-то, кого мы любим.',
+  'Может быть, этот кто-то живёт с тобой в одной комнате. Может быть, это ты сам.',
+  'Что бы ты сделал, если бы знал, что Он придёт сегодня вечером? Кому бы позвонил? У кого попросил бы прощения?',
+  'Так сделай это сегодня. Не из страха, а потому, что это правильно в любой день.',
+  'Бодрствуйте. Пусть Он застанет нас за добрым делом, с чистым сердцем и с открытыми руками. Аминь.']},
+ {t:'Всякое око увидит',k:'Второе пришествие',v:'Откр. 1:7',x:[
+  'Добрый вечер, друзья. Мы живём во время, когда всё самое важное, кажется, происходит на экране.',
+  'Свадьбу мы смотрим через телефон, концерт через телефон, даже рассвет иногда через телефон.',
+  'Но будет одно событие, которое никому не придётся смотреть в записи. Иоанн пишет: «Се, грядет с облаками, и узрит Его всякое око».',
+  'Всякое око. Не подписчики. Не избранный круг. Каждый человек увидит Его своими глазами.',
+  'Апостол Павел добавляет, что мёртвые во Христе воскреснут. Подумайте об этом. Те, кого мы провожали со слезами, снова откроют глаза.',
+  'И в последней книге Библии сказано: «И отрёт Бог всякую слезу с очей их, и смерти не будет уже».',
+  'Обратите внимание: не просто слёзы высохнут. Сам Бог их отрёт. Так мама вытирает лицо ребёнку.',
+  'Когда человек знает, чем всё закончится, он иначе проходит середину пути. Ему бывает больно, но он не теряет надежды.',
+  'Иисус говорил о трудных временах и советовал не прятаться, а поднять голову: «Восклонитесь и поднимите головы ваши, потому что приближается избавление ваше».',
+  'Поднимите головы. Сегодня мы чаще их опускаем, к экрану. Может быть, пора вспомнить это движение.',
+  'Подними голову утром и поблагодари за день. Подними голову в столовой и заметь того, кто сидит один. Подними голову вечером и посмотри на небо.',
+  'Однажды мы посмотрим на него и увидим не звёзды, а Того, Кто их зажёг.',
+  'Пусть в этот день Он узнает нас, а мы узнаем Его. Аминь.']}];
+
+/* four exams in every session: [name, [question, the right answer, two or three wrong ones]...] */
+const EXAMS=[[
+ ['Введение в Библию',[
+  ['Сколько книг в Новом Завете?','27','39','66','22'],['Какая книга идёт в Библии первой?','Бытие','Исход','Псалтирь','Иов'],['На каком языке написан Новый Завет?','На греческом','На латыни','На славянском','На армянском'],['Кто вывел Израиль из Египта?','Моисей','Давид','Соломон','Илия'],['Сколько Евангелий в Новом Завете?','Четыре','Три','Пять','Двенадцать'],['Какой книгой завершается Библия?','Откровение','Послание Иуды','Малахия','Деяния']]],
+ ['Русский язык',[
+  ['Как правильно?','Звони́т','Зво́нит','Звонит, ударение любое'],['Где нет ошибки?','Прийти','Придти','Притти'],['Сколько падежей в школьной грамматике?','Шесть','Пять','Восемь','Четыре'],['Как пишется?','В течение часа','В течении часа','Втечение часа'],['Какое слово лишнее?','Бежать','Стол','Окно','Книга'],['Где нет ошибки?','Участвовать','Учавствовать','Участвывать']]],
+ ['История',[
+  ['В каком веке началась Реформация?','В XVI','В XII','В XIV','В XIX'],['Кто вывесил 95 тезисов?','Мартин Лютер','Жан Кальвин','Ян Гус','Эразм Роттердамский'],['В каком году крестили Русь?','988','862','1147','1380'],['Кто первым в России напечатал датированную книгу, «Апостол»?','Иван Фёдоров','Михаил Ломоносов','Кирилл и Мефодий','Пётр I'],['Чем знаменит Иоганн Гутенберг?','Печатным станком','Паровой машиной','Телескопом','Компасом'],['В каком году отменили крепостное право в России?','1861','1812','1905','1700']]],
+ ['Здоровый образ жизни',[
+  ['Сколько спать взрослому человеку?','7–9 часов','4–5 часов','11–12 часов'],['Что лучше сделать за час до сна?','Убрать телефон','Выпить кофе','Плотно поесть','Досмотреть сериал'],['Какой витамин кожа вырабатывает на солнце?','D','C','B12','K'],['Где больше всего клетчатки?','В бобовых','В масле','В сахаре','В молоке'],['Что полезнее для сердца?','Ходить каждый день','Лежать весь день','Не завтракать','Меньше пить воды'],['Чем лучше утолить жажду?','Водой','Газировкой','Энергетиком']]]],
+ [['Жизнь Христа',[
+  ['В каком городе родился Иисус?','В Вифлееме','В Назарете','В Иерусалиме','В Капернауме'],['Кто крестил Иисуса?','Иоанн Креститель','Пётр','Андрей','Никодим'],['Сколько было апостолов?','Двенадцать','Семь','Десять','Сорок'],['Какое чудо Иисус совершил первым, по Евангелию от Иоанна?','Превратил воду в вино','Исцелил слепого','Накормил пять тысяч','Прошёл по воде'],['Сколько дней Иисус постился в пустыне?','Сорок','Семь','Три','Двенадцать'],['Кто пришёл к Иисусу ночью?','Никодим','Закхей','Лазарь','Варфоломей']]],
+ ['Английский язык',[
+  ['Как перевести «library»?','Библиотека','Книжный магазин','Лаборатория','Свобода'],['He ___ to church every week.','goes','go','going','gone'],['Прошедшее время от «teach»?','taught','teached','tought','teach'],['Как сказать «Я согласен»?','I agree','I am agree','I agreed with','Me agree'],['Как перевести «faith»?','Вера','Лицо','Судьба','Факт'],['There ___ many students here.','are','is','be','was']]],
+ ['Логика',[
+  ['Все студенты учатся. Марк студент. Значит…','Марк учится','Марк отличник','Все учатся','Вывода нет'],['Продолжи ряд: 2, 4, 8, 16…','32','18','24','20'],['Что не так: «Все так делают, значит, это правильно»?','Довод к толпе','Ошибок нет','Мало слов','Довод верный'],['Что противоположно «все окна закрыты»?','Хотя бы одно открыто','Все открыты','Ни одного окна','Закрыто одно'],['Если дождь, то дорога мокрая. Дорога сухая. Значит…','Дождя нет','Дождь идёт','Скоро дождь','Ничего не известно'],['Сколько будет половина от четверти?','Одна восьмая','Одна шестая','Две четверти','Одна вторая']]],
+ ['Основы музыки',[
+  ['Сколько нот в гамме до мажор без повтора?','Семь','Восемь','Пять','Двенадцать'],['Сколько линий в нотном стане?','Пять','Четыре','Шесть','Семь'],['Кто написал «Страсти по Матфею»?','Бах','Моцарт','Чайковский','Верди'],['Что значит «форте»?','Громко','Тихо','Быстро','Плавно'],['Сколько струн у обычной гитары?','Шесть','Пять','Четыре','Восемь'],['Как называется пение без инструментов?','А капелла','Легато','Соло','Дуэт']]]]];
+
+/* talks with the bratva: what he says, two or three answers; the last figure is how much closer you become */
+const TALKS=[
+ ['Привет! Как первая неделя?',['Тяжеловато, но нравится. А ты как привык?',1,'Помню свою первую. Держись, дальше легче.'],['Нормально всё, некогда.',0,'Ладно, беги, поговорим потом.']],
+ ['Слушай, у меня экзамен, а я всё забыл.',['Давай вместе повторим вечером.',1,'Выручил! С меня чай.'],['Сам виноват.',0,'Ну да. Спасибо за честность.']],
+ ['Сегодня на отработке спину сорвал, наверное.',['Я завтра подменю тебя.',1,'Вот это по-братски.'],['Бывает.',0,'Бывает…']],
+ ['Ты был сегодня в Скайдоме?',['Пойдём вместе на вечернее?',1,'Пойдём, займу тебе место.'],['Не успел.',0,'Приходи, там хорошо.']],
+ ['Скучаю по дому немного.',['Понимаю. Расскажи про свой город.',1,'Спасибо, что спросил. Стало легче.'],['Привыкнешь.',0,'Наверное.']],
+ ['Поможешь донести стулья в зал?',['Конечно, пошли.',1,'Вдвоём за минуту управились!'],['Спешу, прости.',0,'Ничего, справлюсь.']],
+ ['Я третий день без телефона. Представляешь?',['Здорово! Как ощущения?',1,'Будто голова проветрилась. Попробуй.'],['Зачем это?',0,'Попробуешь, поймёшь.']],
+ ['Займёшь мне место в столовой?',['Займу, возле окна.',1,'Отлично, я возьму компот на двоих.'],['Там и так пусто.',0,'И то правда.']]];
+/* ---------- the study: four courses. Clock, money, hunger, faith, what to do next, the smartphone, who is who ----------
+   ST is all that is remembered. An hour of work or of volunteering is a minute of play. The clock runs only while one plays:
+   a day is six minutes (morning, day, evening), a month is five days. */
+const ST_DAY=360,ST_PART=120,ST_MONTH=5,ST_PAY=3000,ST_LOAN=1500,ST_PARTS=['Утро','День','Вечер'];
+const ST_NEW=()=>({on:0,u:'',t:0,c:1,w0:0,vol:0,hun:25,fa:0,debt:0,card:0,paid:-1,sv:0,svAt:-1,sm:0,don:0,meals:0,ate:-1,ex:{},exAt:-1,fr:{},pals:{},frAt:-1,vj:{},ord:[],own:[],run:0,got:0});
+const ST=ST_NEW();window.STUDY=ST;
+const stInt=(v,a,b,d=0)=>Math.round(netNum(+v,a,b,d));
+function studyTake(o){const n=ST_NEW();if(!o||typeof o!=='object')return;const I=(k,b,a=0)=>{n[k]=stInt(o[k],a,b,n[k])};I('on',1);I('c',4,1);I('w0',1e8);I('debt',1e5);I('card',1e6);I('paid',1e6,-1);I('sv',1e5);I('svAt',1e7,-1);I('sm',1e5);I('don',1e7);I('meals',1e6);I('ate',1e7,-1);I('exAt',1e7,-1);I('frAt',1e6,-1);I('run',1e5);I('got',1e5);
+ for(const [k,b] of [['t',1e8],['vol',1e8],['hun',100],['fa',1000]])n[k]=netNum(+o[k],0,b,n[k]);n.u=String(o.u||'').slice(0,64);
+ for(const [k,v] of Object.entries(o.ex||{}))if(/^\d-\d-\d$/.test(k))n.ex[k]=stInt(v,2,5,2);for(const [k,v] of Object.entries(o.fr||{}))if(+k>=0&&+k<7)n.fr[+k]=stInt(v,0,99);for(const [k,v] of Object.entries(o.vj||{}))if(ST_VOL[k])n.vj[k]=stInt(v,-1,1e6,-1);
+ for(const [k,v] of Object.entries(o.pals||{}).slice(0,60))n.pals[netTidy(k,64)]=netTidy(v,14);n.ord=(Array.isArray(o.ord)?o.ord:[]).filter(q=>Array.isArray(q)&&ST_SHOP[q[0]]).slice(0,20).map(q=>[q[0],stInt(q[1],0,1e7)]);n.own=(Array.isArray(o.own)?o.own:[]).filter(k=>ST_SHOP[k]);Object.assign(ST,n)}
+const studyAll=()=>({...ST,t:Math.round(ST.t),vol:Math.round(ST.vol),hun:Math.round(ST.hun*10)/10,fa:Math.round(ST.fa*10)/10});
+let stSaveAt=0;
+function studyKeep(cloud=true){try{localStorage.setItem('bratva-study',JSON.stringify(studyAll()))}catch{}if(cloud)lifeKeep()}
+// the account knows more than this device (or this device belongs to somebody else): called when one signs in
+function studyLogin(saved,uid){const o=saved?.study,other=ST.u&&ST.u!==uid;if(o&&(other||(+o.t||0)>ST.t))studyTake(o);else if(other)Object.assign(ST,ST_NEW());ST.u=uid;studyKeep(false);}
+
+/* ---- the clock ---- */
+const stDay=()=>Math.floor(ST.t/ST_DAY),stPart=()=>Math.floor(ST.t%ST_DAY/ST_PART),stSlot=()=>Math.floor(ST.t/ST_PART),stMonth=()=>Math.floor(stDay()/ST_MONTH),stHour=()=>{const h=7+ST.t%ST_DAY/ST_DAY*15;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*6)*10).padStart(2,'0')};
+const stWork=()=>Math.max(0,LIFE.s-ST.w0)/60,stVol=()=>ST.vol/60,stH=v=>v<10?String(Math.floor(v*10)/10).replace('.',','):String(Math.floor(v));
+const stHungry=()=>ST.hun>=85;   // too hungry to run
+const ST_FOOD=[['Завтрак',125,16],['Обед',270,32],['Ужин',125,16]];
+const stHun=()=>ST.hun<25?'сыт':ST.hun<55?'можно перекусить':ST.hun<85?'пора поесть':'сил нет бегать';
+function stTime(dt){
+ const was=stSlot(),wasM=stMonth();ST.t+=dt;ST.hun=Math.min(100,ST.hun+dt*(56/ST_DAY)*(ST.own.includes('thermos')?.85:1));
+ if(stSlot()!==was){const p=stPart(),n=ST_FOOD[p];if(p===0)notify('Новый день. '+n[0]+' в столовой, '+n[1]+' ₽');else notify(ST_PARTS[p]+'. '+n[0]+' в столовой, '+n[1]+' ₽');const ready=ST.ord.filter(o=>ST.t>=o[1]).length;if(ready>(stTime.ready||0))setTimeout(()=>notify('Заказ приехал в пункт выдачи'),3200);stTime.ready=ready;studyKeep()}
+ if(stMonth()!==wasM||ST.paid<stMonth())stPay()}
+function stPay(){const m=stMonth();if(ST.paid>=m)return;ST.paid=m;const back=Math.min(ST.debt,ST_PAY);ST.debt-=back;LIFE.m+=ST_PAY-back;haptic('good');setTimeout(()=>notify('Стипендия '+ST_PAY+' ₽'+(back?', из них '+back+' ₽ ушло на долг':'')),ST.paid?2700:0);studyKeep()}
+
+/* ---- what the first course asks for ---- */
+const stFriends=()=>Object.values(ST.fr).filter(v=>v>=3).length+Object.keys(ST.pals).length,stPassed=(c,s)=>[0,1,2,3].every(i=>ST.ex[c+'-'+s+'-'+i]>=3);
+const ST_GOALS=()=>[['work','Отработка',stWork(),200,'ч','broom'],['vol','Волонтёрство',stVol(),10,'ч','st-hands'],['sv','Богослужения',ST.sv,20,'','st-church'],['fr','Друзья',stFriends(),3,'','people'],['ex0','Зимняя сессия',[0,1,2,3].filter(i=>ST.ex['1-0-'+i]>=3).length,4,'экз.','st-book'],['ex1','Летняя сессия',[0,1,2,3].filter(i=>ST.ex['1-1-'+i]>=3).length,4,'экз.','st-book']];
+const stOpen=s=>s?stPassed(1,0)&&stWork()>=200&&ST.sv>=20&&stVol()>=10&&stFriends()>=3:stWork()>=100&&ST.sv>=8&&stVol()>=4;
+const stWhy=s=>s?'Откроется, когда сдана зимняя, а отработка, волонтёрство, служения и друзья выполнены':'Откроется после 100 часов отработки, 8 служений и 4 часов волонтёрства';
+const stSite=()=>{let b=1e9,i=0;SITES.forEach((s,k)=>{const q=s.mid||s[1],d=Math.hypot(q[0]-player.x,q[1]-player.z)+(siteClean(k)?1e5:0);if(d<b){b=d;i=k}});const s=SITES[i];return[...(s.mid||s[1]),s[0]]};
+const stAt=id=>{const m=campus.metas.find(m=>m.id===id);return[m.x,m.z+1.5,m.title]};
+const stWith=i=>['Марком','Полом','Кэрюссо','Сергеем','Сэмом','Тимом','Клаусом'][i]||names[i];
+// one line: what to do now. [text, icon, place or the page of the phone]
+function studyNext(){
+ if(!ST.on)return['Начать учёбу','st-cap','start'];const food=ST_FOOD[stPart()],can=stSlot()!==ST.ate;
+ if(MEAL.tray)return['Сядь за стол и поешь','st-food','home'];
+ if(!ST.meals&&ST.card<food[1])return['Пополни карточку столовой','coin','money'];
+ if((!ST.meals||ST.hun>60)&&can&&ST.card>=food[1])return[food[0]+' в столовой, '+food[1]+' ₽','st-food',[...STOL.DOOR,'Столовая']];
+ if(ST.hun>60&&can&&LIFE.m>=food[1])return['Проголодался. Пополни карточку','coin','money'];
+ if(ST.ord.some(o=>ST.t>=o[1]))return['Забери заказ','st-box',[...ST_PICK(),'Пункт выдачи']];
+ if(stWork()<1)return['Отработай первый час','broom',stSite()];
+ if(!ST.sv)return['Сходи на богослужение','st-church',stAt('skydom')];
+ if(!ST.vol)return['Помоги в центре посёлка','st-hands',[...stVolAt(),'Центр волонтёров']];
+ if(!stFriends()&&ST.frAt<stDay()&&stBro.at)return['Поговори с '+stWith(stBro.id),'people',[...stBro.at,names[stBro.id]]];
+ if(ST.c>1)return['Второй курс скоро откроется','st-cap','home'];
+ for(const s of [0,1])if(stOpen(s)&&!stPassed(1,s))return[(s?'Летняя':'Зимняя')+' сессия открыта','st-book',stAt('main')];
+ const g=ST_GOALS(),half=!stPassed(1,0),need={work:half?100:200,sv:half?8:20,vol:half?4:10,fr:half?1:3},l=g.filter(q=>need[q[0]]&&q[2]<need[q[0]]).sort((a,b)=>a[2]/need[a[0]]-b[2]/need[b[0]]);
+ for(const q of l){if(q[0]==='sv'&&ST.svAt===stSlot())continue;if(q[0]==='fr'&&ST.frAt>=stDay())continue;if(q[0]==='vol'&&!stVolLeft())continue;
+  return q[0]==='work'?['Отработка: '+stH(q[2])+' из '+need.work+' ч','broom',stSite()]:q[0]==='sv'?['Богослужение: '+q[2]+' из '+need.sv,'st-church',stAt('skydom')]:q[0]==='vol'?['Волонтёрство: '+stH(q[2])+' из '+need.vol+' ч','st-hands',[...stVolAt(),'Центр волонтёров']]:stBro.at?['Поговори с '+stWith(stBro.id),'people',[...stBro.at,names[stBro.id]]]:['Найди друзей','people','people']}
+ return['Отработка: '+stH(stWork())+' ч','broom',stSite()]}
+function studyGo(x,z,name,jump){stClose();if(jump){if(!lifeRoam()&&!mech.driving||SITE.now){notify('Сначала закончи дело');return}WORLD.setTarget(null);if(SIT.at)sitUp();const m={x,z,title:name};if(!WORLD.trip(m,x,z))tripMove(x,z,undefined,name,'');return}WORLD.setTarget(x,z,name);notify('Метка поставлена: '+name)}
+
+/* ---- own icons ---- */
+{const I={'st-cap':"M2.5 9.500L12 5l9.500 4.500L12 14zM6.500 11.500V16c3 2.500 8 2.500 11 0v-4.500M21.500 9.500V15",'st-food':"M7 3.500v6a2 2 0 0 1-4 0v-6M5 3.500V20.500M17 20.500v-7h-3c0-5 1-8.500 3-10zM10 3.500",'st-church':"M12 2.500v5M10 4.500h4M12 7.500l6 5v8H6v-8zM12 20.500v-4.500",'st-hands':"M12 11.500C8 8.500 7.500 7 7.500 5.700A2.300 2.300 0 0 1 12 5a2.300 2.300 0 0 1 4.500.7c0 1.300-.5 2.800-4.500 5.800zM3 14.500h4l4 2h4M3 20.500h9l8.500-5c-1-1.700-2.500-1.500-3.500-1l-3 1.500",'st-book':"M4 5c3-1.300 6-1.300 8 .5 2-1.800 5-1.800 8-.5v14c-3-1.300-6-1.300-8 .5-2-1.800-5-1.800-8-.5zM12 5.500v14",'st-box':"M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500M8 6l8 4",'st-phone':"M8 2.500h8a1.500 1.500 0 0 1 1.500 1.500v16a1.500 1.500 0 0 1-1.500 1.500H8A1.500 1.500 0 0 1 6.500 20V4A1.500 1.500 0 0 1 8 2.500zM10.500 18.500h3",'st-wallet':"M4 7.500h15.500v12H4zM4 7.500L15 4v3.500M15.500 13.500h.2",'st-card':"M3 6h18v12.500H3zM3 10h18M6 15h4",'st-plan':"M4 5.500h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3",'st-flame':"M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.800 2C11 8.500 10.500 6 12 3z",'st-run':"M9 8l4-2 3 3 3 .5M13 6l-2.500 6 3.500 2.500V20M10.500 12L8 16H4M15.500 3.500h.1",'st-debt':"M4 6h16v9H4zM7 19h10M9 10.500h6",people:"M3 20c0-3.600 2.600-5.800 6-5.800s6 2.200 6 5.800M16 14.500c2.900.2 5 2.200 5 5.300M9 4.400a3.600 3.600 0 1 0 .1 0M15.500 4.300a3.600 3.600 0 0 1 0 6.900"};
+ const st=document.createElement('style');st.textContent=Object.entries(I).map(([k,d])=>`.s-${k}{--i:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`).replace(/'/g,'%27')}")}`).join('\n');document.head.append(st)}
+const stI=k=>`<i class="bi s-${k}"></i>`,stEsc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---- on the screen: the next step under the upper row, one button for what can be done here ---- */
+const stEl={};
+{const d=document.createElement('div');d.id='studyUI';d.innerHTML=`<button id="studyHud" hidden><i class="bi s-st-phone"></i><span><small></small><b></b></span></button><button id="studyPill" hidden></button><div id="studyBar" hidden><b></b><i><u></u></i><button></button></div><div id="studyRun" hidden><b></b><span></span></div><div id="studyArrows"></div>
+<div id="studyWho" hidden><b></b><button>${stI('user')}Кто это</button></div><section class="win" id="studyWin" hidden></section><section id="studySay" hidden><div><header><b></b><small></small><button>${stI('out')}Уйти</button></header><p></p><i><u></u></i></div></section>`;
+ document.body.append(d);d.append($('lifeChip'));for(const k of ['studyHud','studyPill','studyBar','studyRun','studyArrows','studyWho','studyWin','studySay'])stEl[k]=$(k);for(const n of ['pointerdown','touchstart'])d.addEventListener(n,e=>e.stopPropagation());
+ stEl.studyHud.onclick=()=>{haptic('tap');ST.on?stPhone('home'):stStart()};stEl.studyPill.onclick=()=>{stDo();PHONE||renderer.domElement.focus()};
+ stEl.studyWin.addEventListener('keydown',e=>{if(e.code!=='Escape')e.stopPropagation()})}
+const stActs=[];let stAct=null,stTick=0;   // stActs: functions which give {k,t,i,go} when something can be done at this place
+function stDo(){const a=stAct;if(!a)return;haptic('pick');lifeAudio();a.go()}
+addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(!stEl.studyWin.hidden){if(e.code==='Escape'){e.preventDefault();stClose()}e.stopImmediatePropagation();return}
+ if(e.code==='KeyQ'&&stAct&&!stEl.studyPill.hidden){e.preventDefault();e.stopImmediatePropagation();stDo()}
+ else if(e.code==='KeyI'&&started&&!duel&&!choosing&&$('intro').hidden){e.preventDefault();ST.on?stPhone('home'):stStart()}},true);
+const stShut=()=>stEl.studyWin.hidden;
+function stClose(){if(stEl.studyWin.hidden)return;stEl.studyWin.hidden=true;stEl.studyWin.replaceChildren();keys.clear();if(!PHONE)renderer.domElement.focus()}
+function stShow(html,wide){const w=stEl.studyWin;keys.clear();w.innerHTML=`<div class="box${wide?' wide':''}">${html}</div>`;w.hidden=false;w.onclick=e=>{if(e.target===w||e.target.closest('[data-x]'))stClose()};return w.firstChild}
+// what holds the hero, what his hands do
+const studyHold=()=>!!VOL.hold||!!SV.on||!!MEAL.eat,studyAct=()=>MEAL.eat?'eat':MEAL.tray?'tray':VOL.on?VOL.act||'':'';
+const stBusy=()=>JOB.on||!!SITE.now||HIT.down>0||mech.driving||!!mech.riding||!!NPC.foe;
+
+/* ---- every frame ---- */
+function studyStep(dt){
+ stHall(dt);const play=started&&!duel&&!choosing&&$('intro').hidden,roam=lifeRoam();
+ if(ST.on&&play&&!document.hidden&&!SV.on&&stShut()&&!TRIP.busy)stTime(dt);
+ stService(dt);stMeal(dt);stVolStep(dt);stBroStep(dt);stChase(dt);
+ if((stTick-=dt)>0)return;stTick=.25;
+ if(ST.on&&performance.now()-stSaveAt>15000){stSaveAt=performance.now();studyKeep(false)}
+ let a=null;if(ST.on&&roam&&!stBusy()&&!studyHold()&&!NET.ask&&stShut())for(const f of stActs)if(a=f())break;
+ stAct=a;const P=stEl.studyPill;if(P.hidden===!!a)P.hidden=!a;document.body.classList.toggle('stpill',!!a||!!CH.on);if(a&&P.dataset.t!==a.t){P.dataset.t=a.t;P.innerHTML=stI(a.i)+stEsc(a.t)+(PHONE?'':' · Q')}
+ const H=stEl.studyHud,on=play&&!SV.on&&!(PHONE&&mech.driving);if(H.hidden===on)H.hidden=!on;document.body.classList.toggle('studying',on);
+ if(on){const n=studyNext(),l=ST.on?ST_PARTS[stPart()]+', '+stHour():'Университет';if(H.dataset.t!==l+n[0]){H.dataset.t=l+n[0];H.querySelector('small').textContent=l;H.querySelector('b').textContent=n[0]}H.classList.toggle('bad',ST.on&&stHungry())}
+ stWhoStep(roam)}
+function studyAfter(dt){stMealAfter();stVolAfter(dt)}
+
+/* ---- the first screen of the study ---- */
+function stStart(){const b=stShow(`<header><b>Ты поступил!</b><button data-x>${stI('back')}Позже</button></header><p>Первый курс Заокского университета. Час отработки в игре длится одну минуту, учебный месяц длится полчаса.</p>
+ <ul class="st-first"><li>${stI('coin')}<span><b>Стипендия ${ST_PAY} ₽</b>каждый месяц, первую получишь сейчас</span></li><li>${stI('broom')}<span><b>200 часов отработки</b>двор ждёт</span></li><li>${stI('st-church')}<span><b>20 богослужений</b>утром, днём и вечером в Скайдоме</span></li><li>${stI('st-book')}<span><b>Две сессии</b>по четыре экзамена</span></li></ul>
+ <p>Слева вверху всегда написано, что делать дальше. Нажми туда, и откроется смартфон.</p><button class="main big">${stI('st-cap')}Начать учёбу</button>`);
+ b.querySelector('.big').onclick=()=>{ST.on=1;ST.w0=0;ST.paid=-1;if(REG.acc)ST.u=REG.acc.u;stClose();stPay();studyKeep();setTimeout(()=>{if(stShut()&&started)stPhone('home')},2600)}}
+
+/* ---- the smartphone ---- */
+const ST_APPS=[['home','Главная','home'],['marks','Зачётка','st-book'],['plan','Расписание','st-plan'],['money','Кошелёк','st-wallet'],['people','Люди','people'],['shop','Заказы','st-box']];
+const stBarOf=(n,v,max,txt,icon,bad)=>`<div class="st-ind${bad?' bad':''}"><span>${stI(icon)}${n}</span><b>${txt}</b><i><u style="width:${Math.max(0,Math.min(100,v/max*100)).toFixed(1)}%"></u></i></div>`;
+function stStats(s){return [['Деньги',s.m+' ₽','coin'],['Долг',s.d+' ₽','st-debt'],['Голод',Math.round(s.h)+'%','st-food'],['Рейтинг',s.r,'star'],['Духовность',Math.round(s.f),'st-flame'],['Отработка',stH(s.w)+' ч','broom'],['Волонтёрство',stH(s.v)+' ч','st-hands'],['Служения',s.sv,'st-church']].map(([n,v,i])=>`<p><span>${stI(i)}${n}</span><b>${v}</b></p>`).join('')}
+const stMine=()=>({c:ST.c,m:LIFE.m,d:ST.debt,h:ST.hun,r:LIFE.r,f:ST.fa,w:stWork(),v:stVol(),sv:ST.sv});
+function stPhone(app='home'){
+ const nav=ST_APPS.map(([k,n,i])=>`<button data-app="${k}" class="${k===app?'on':''}">${stI(i)}<span>${n}</span></button>`).join('');
+ const b=stShow(`<div class="st-top"><b>${stHour()}</b><span>${ST_PARTS[stPart()]}, день ${stDay()%ST_MONTH+1}, месяц ${stMonth()+1}</span><button data-x aria-label="Закрыть">${stI('close')}Закрыть</button></div><nav>${nav}</nav><main></main>`,1);b.classList.add('st-tel');
+ const M=b.querySelector('main');for(const q of b.querySelectorAll('[data-app]'))q.onclick=()=>{haptic('tap');stPhone(q.dataset.app)};
+ ({home:stHome,marks:stMarks,plan:stPlan,money:stMoney,people:stPeople,shop:stShop})[app](M);return M}
+function stHome(M){const n=studyNext(),g=ST_GOALS();
+ M.innerHTML=`<div class="st-next">${stI(n[1])}<span><small>Что делать дальше</small><b>${stEsc(n[0])}</b></span></div><div class="st-acts"></div>
+ <div class="st-grid">${stBarOf('Голод',ST.hun,100,stHun(),'st-food',stHungry())}${stBarOf('Духовность',ST.fa,100,Math.round(ST.fa),'st-flame')}${stBarOf('Рейтинг',Math.max(0,LIFE.r),600,LIFE.r+', '+lifeRank(LIFE.r).toLowerCase(),'star')}${stBarOf('Деньги',LIFE.m,ST_PAY,LIFE.m+' ₽'+(ST.debt?', долг '+ST.debt+' ₽':''),'coin',ST.debt>0)}</div>
+ <h3>${ST.c>1?'Первый курс закончен':'Первый курс'}</h3><div class="st-grid">${g.map(([,t,v,max,u,i])=>stBarOf(t,v,max,(u==='ч'?stH(v):v)+' из '+max+(u?' '+u:''),i)).join('')}</div>${ST.c>1?'<p>Поздравляю, ты второкурсник. Задания второго курса ещё строятся.</p>':''}`;
+ const A=M.querySelector('.st-acts'),add=(t,i,f,main)=>{const q=document.createElement('button');q.innerHTML=stI(i)+t;q.className=main?'main':'';q.onclick=f;A.append(q)};
+ if(Array.isArray(n[2])){const [x,z,name]=n[2];add('Показать дорогу','route',()=>studyGo(x,z,name),1);add('Перенестись','jump',()=>studyGo(x,z,name,1))}else if(n[2]!=='home')add('Открыть','check',()=>stPhone(n[2]),1);else A.remove()}
+function stMarks(M){M.innerHTML=[0,1].map(s=>`<h3>${s?'Летняя сессия':'Зимняя сессия'}</h3>${stPassed(1,s)?'<p>Сдана</p>':stOpen(s)?'<p>Открыта. Экзамены принимают у входа в главный корпус.</p>':'<p>'+stWhy(s)+'</p>'}<div class="st-marks">${EXAMS[s].map(([n],i)=>{const v=ST.ex['1-'+s+'-'+i];return`<p><span>${n}</span><b class="m${v||0}">${v?['','','Не сдал','3, удовл.','4, хорошо','5, отлично'][v]:'Нет оценки'}</b></p>`}).join('')}</div>`).join('')}
+function stPlan(M){const p=stPart(),rows=[['Богослужение','Скайдом','st-church',stAt('skydom'),i=>stSlot()-p+i===ST.svAt],['','Столовая','st-food',[...STOL.DOOR,'Столовая'],i=>stSlot()-p+i===ST.ate]];
+ M.innerHTML=`<div class="st-plan">${ST_PARTS.map((n,i)=>`<section class="${i===p?'on':i<p?'off':''}"><h3>${n}${i===p?' · сейчас':''}</h3>${rows.map(r=>`<p>${stI(r[2])}<span>${r[0]||ST_FOOD[i][0]+', '+ST_FOOD[i][1]+' ₽'}<small>${r[1]}</small></span>${r[4](i)?stI('check'):''}</p>`).join('')}</section>`).join('')}</div><p>Каждая часть дня длится две минуты. Стипендия через ${ST_MONTH-stDay()%ST_MONTH} дн.</p><div class="st-acts"></div>`;
+ const A=M.querySelector('.st-acts');for(const [t,i,q] of [['В Скайдом','st-church',stAt('skydom')],['В столовую','st-food',[...STOL.DOOR,'Столовая']],['К волонтёрам','st-hands',[...stVolAt(),'Центр волонтёров']]]){const b=document.createElement('button');b.innerHTML=stI(i)+t;b.onclick=()=>studyGo(...q,1);A.append(b)}}
+function stMoney(M){const month=ST_FOOD.reduce((s,f)=>s+f[1],0)*ST_MONTH;
+ M.innerHTML=`<div class="st-cards"><p>${stI('st-wallet')}<span>Деньги</span><b>${LIFE.m} ₽</b></p><p class="card">${stI('st-card')}<span>Карточка столовой</span><b>${ST.card} ₽</b></p><p>${stI('st-debt')}<span>Долг</span><b>${ST.debt} ₽</b></p></div>
+ <h3>Пополнить карточку столовой</h3><div class="st-acts" data-k="card"></div><p>Еда на весь месяц стоит ${month} ₽. Можно есть реже и сэкономить, но голодный студент не бегает.</p>
+ <h3>Касса взаимопомощи</h3><div class="st-acts" data-k="loan"></div><p>Можно занять до ${ST_LOAN} ₽. Долг вычтут из следующей стипендии.</p>`;
+ const put=(k,t,i,off,f)=>{const b=document.createElement('button');b.innerHTML=stI(i)+t;b.disabled=off;b.onclick=()=>{f();haptic('pick');studyKeep();stPhone('money')};M.querySelector(`[data-k=${k}]`).append(b)},top=v=>{LIFE.m-=v;ST.card+=v};
+ for(const v of [125,520,month])put('card',v===520?'День, 520 ₽':v===month?'Месяц, '+month+' ₽':v+' ₽','st-card',LIFE.m<v,()=>top(v));
+ put('loan','Занять 500 ₽','plus',ST.debt+500>ST_LOAN,()=>{ST.debt+=500;LIFE.m+=500});put('loan','Вернуть '+Math.min(ST.debt,LIFE.m)+' ₽','check',!ST.debt||!LIFE.m,()=>{const v=Math.min(ST.debt,LIFE.m);ST.debt-=v;LIFE.m-=v})}
+function stPeople(M){const near=NET.on?[...NET.players.values()]:[],bros=names.slice(0,7).map((n,i)=>[n,i]);
+ M.innerHTML=`<h3>Братва</h3><div class="st-people" data-k="bro"></div><h3>Игроки рядом</h3><div class="st-people" data-k="net"></div>`;
+ const row=(k,name,sub,f,i='user')=>{const b=document.createElement('button');b.innerHTML=`${stI(i)}<span><b>${stEsc(name)}</b><small>${stEsc(sub)}</small></span>`;b.onclick=f;M.querySelector(`[data-k=${k}]`).append(b)};
+ for(const [n,i] of bros){const v=ST.fr[i]||0,now=stBro.id===i&&stBro.at&&ST.frAt<stDay();row('bro',n,v>=3?'Друг':now?'Ждёт тебя сегодня':v?'Знакомы, ещё '+(3-v)+' до дружбы':'Пока не знакомы',()=>now?studyGo(...stBro.at,n):notify(v>=3?n+' твой друг':n+' сегодня занят. Каждый день кампус обходит кто-то один'),v>=3?'check':now?'chat':'user')}
+ for(const p of near)row('net',p.name,ST.pals[stUid(p)]?'Друг':p.study?'Курс '+p.study.c+', рейтинг '+p.study.r:'Не учится',()=>stCard(p));if(!near.length)M.querySelector('[data-k=net]').innerHTML='<p>Сейчас ты один. Нажми «Играть по сети», и здесь появятся другие игроки.</p>'}
+/* what can be ordered; every thing helps a little */
+const ST_SHOP={gloves:['Рабочие перчатки',260,'За отработку платят на пятую часть больше'],notes:['Конспекты отличника',390,'На экзамене можно убрать два неверных ответа'],thermos:['Термос с чаем',480,'Голод растёт медленнее'],bible:['Библия с полями для заметок',650,'Каждое служение даёт больше духовности'],shoes:['Беговые кроссовки',1200,'Злая отработчица догоняет медленнее']};
+function stShop(M){M.innerHTML=`<p>Заказ едет один учебный день в пункт выдачи в Малахово. Забирать самому.</p><div class="st-shop"></div><div class="st-acts"></div>`;const S=M.querySelector('.st-shop');
+ for(const [k,[n,c,why]] of Object.entries(ST_SHOP)){const o=ST.ord.find(q=>q[0]===k),own=ST.own.includes(k),b=document.createElement('button');b.disabled=own||!!o||LIFE.m<c;b.innerHTML=`${stI('st-box')}<span><b>${n}</b><small>${why}</small></span><em>${own?'Куплено':o?ST.t>=o[1]?'Ждёт в пункте':'В пути':c+' ₽'}</em>`;b.onclick=()=>{LIFE.m-=c;ST.ord.push([k,Math.round(ST.t+ST_DAY)]);haptic('good');studyKeep();notify('Заказано. Приедет через день');stPhone('shop')};S.append(b)}
+ if(ST.ord.some(o=>ST.t>=o[1])){const b=document.createElement('button');b.className='main';b.innerHTML=stI('jump')+'Поехать в пункт выдачи';b.onclick=()=>studyGo(...ST_PICK(),'Пункт выдачи',1);M.querySelector('.st-acts').append(b)}}
+const ST_PICK=()=>stPick??=(()=>{const [a,b]=campus.north.conv(1384.8,1988.2),l=[[0,0]];for(let r=1;r<14;r++)for(let i=0;i<12;i++)l.push([Math.cos(i*.52)*r,Math.sin(i*.52)*r]);const q=l.find(([x,z])=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([u,v])=>!campus.blocked(a+x+u,b+z+v)))||[0,0];return[a+q[0],b+q[1]]})();let stPick=null;
+stActs.push(()=>{const r=ST.ord.filter(o=>ST.t>=o[1]);if(!r.length)return null;const [x,z]=ST_PICK();return Math.hypot(x-player.x,z-player.z)<4?{t:'Забрать заказ',i:'st-box',go(){for(const o of r)ST.own.push(o[0]);ST.ord=ST.ord.filter(o=>!r.includes(o));stTime.ready=0;notify('Получено: '+r.map(o=>ST_SHOP[o[0]][0]).join(', '));haptic('good');studyKeep()}}:null});
+
+/* ---- who is this: a touch on a figure, and a card with everything he has ---- */
+const stUid=p=>String(p.id).split('-')[0]||p.id;let stWho=null,stWhoEnd=0;
+// passers-by study too: the same name always has the same card
+function stOfNpc(p){let h=7;for(const c of p.name||'')h=h*31+c.charCodeAt(0)|0;const r=lifeRand(h>>>0),q=(a,b)=>Math.round(a+r()*(b-a));return{c:q(1,4),m:q(1,28)*100,d:r()<.3?q(1,5)*100:0,h:q(5,70),r:q(-5,240),f:q(5,90),w:q(10,190),v:q(0,24),sv:q(2,40)}}
+function stCard(p,npc){const s=p===null?stMine():npc?stOfNpc(p):p.study,name=p===null?nickMe.name||'Ты':p.name,pal=p&&!npc&&ST.pals[stUid(p)];
+ const b=stShow(`<header><b>${stEsc(name)}</b><button data-x>${stI('close')}Закрыть</button></header>${s?`<p>${s.c} курс, ${lifeRank(s.r).toLowerCase()}${pal?', твой друг':''}</p><div class="st-stat">${stStats(s)}</div>`:'<p>Этот игрок ещё не начал учёбу.</p>'}<div class="st-acts"></div>`);
+ const A=b.querySelector('.st-acts'),add=(t,i,f)=>{const q=document.createElement('button');q.innerHTML=stI(i)+t;q.onclick=f;A.append(q)};
+ if(p&&!npc){if(!pal)add('Дружить','people',()=>{NET.bus?.send(p.id,{k:'pal'});p.palMe=1;stClose();if(p.palHim)stPal(p);else notify('Предложение отправлено: '+p.name)});add('Написать','chat',()=>{stClose();sayShow(true,p.id)})}if(!A.children.length)A.remove()}
+function stPal(p){ST.pals[stUid(p)]=p.name;notify('Теперь вы друзья: '+p.name);haptic('good');studyKeep()}
+function studyPalGot(p){p.palHim=1;if(ST.pals[stUid(p)]){return}if(p.palMe){stPal(p);return}notify(p.name+' предлагает дружбу. Нажми на игрока и выбери «Дружить»')}
+function studyGot(p,o){if(!o||typeof o!=='object')return;p.study={c:stInt(o.c,1,4,1),m:stInt(o.m,0,1e7),d:stInt(o.d,0,1e6),h:netNum(+o.h,0,100),r:p.rating||0,f:netNum(+o.f,0,1000),w:netNum(+o.w,0,1e6),v:netNum(+o.v,0,1e6),sv:stInt(o.sv,0,1e5)}}
+const studySelf=()=>ST.on?Object.fromEntries(Object.entries(stMine()).map(([k,v])=>[k,Math.round(v*10)/10])):null;
+{const V=new T.Vector3();let down=null;const el=renderer.domElement;
+ el.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY,performance.now()]});
+ addEventListener('pointerup',e=>{const d=down;down=null;if(!d||!lifeRoam()||SV.on||Math.hypot(e.clientX-d[0],e.clientY-d[1])>9||performance.now()-d[2]>450)return;
+  const w=PHONE?phoneView.w:innerWidth,h=PHONE?phoneView.h:innerHeight;let best=1,who=null;
+  const look=(x,y,z,f)=>{V.set(x,y+1,z).project(camera);if(V.z>1)return;const X=(V.x*.5+.5)*w,Y=(.5-V.y*.5)*h;V.set(x,y+2,z).project(camera);const tall=Math.max(16,Math.abs((.5-V.y*.5)*h-Y)),q=Math.max(Math.abs(e.clientX-X)/Math.max(20,tall*.55),Math.abs(e.clientY-Y)/Math.max(26,tall*1.25));if(q<best){best=q;who=f}};
+  look(player.x,floorY,player.z,{name:nickMe.name||'Ты',at:()=>[player.x,floorY,player.z],open:()=>stCard(null)});
+  if(NET.on)for(const p of NET.players.values())if(p.root?.visible)look(p.x,p.root.position.y,p.z,{name:p.name,at:()=>[p.x,p.root.position.y,p.z],open:()=>stCard(p)});
+  for(const p of mech.people)if(p.g.visible&&Math.hypot(p.x-player.x,p.z-player.z)<45)look(p.x,0,p.z,{name:p.name,at:()=>[p.x,0,p.z],open:()=>stCard(p,1)});
+  if(stBro.root?.visible)look(...stBro.pos(),{name:names[stBro.id],at:()=>stBro.pos(),open:()=>stCard({name:names[stBro.id]},1)});
+  stWho=who;stWhoEnd=performance.now()+6000;if(who){haptic('tap');stEl.studyWho.querySelector('b').textContent=who.name;stEl.studyWho.querySelector('button').onclick=()=>{const q=stWho;stWho=null;q?.open()}}});
+ addEventListener('resize',()=>{stWho=null})}
+function stWhoStep(roam){const on=!!stWho&&roam&&stShut()&&performance.now()<stWhoEnd;if(!on)stWho=null;if(stEl.studyWho.hidden===on)stEl.studyWho.hidden=!on}
+const stV=new T.Vector3();
+// a thing of the page over a place of the world; returns false when it is behind
+function stPin(el,x,y,z,edge=0){const w=PHONE?phoneView.w:innerWidth,h=PHONE?phoneView.h:innerHeight;stV.set(x,y,z).project(camera);const ahead=stV.z<1;let X=ahead?stV.x:-stV.x*9,Y=ahead?stV.y:-.4;if(!edge&&(!ahead||Math.abs(X)>1.1||Math.abs(Y)>1.1))return false;if(edge){X=Math.max(-.52,Math.min(.52,X));Y=Math.max(-.3,Math.min(.35,Y))}
+ el.style.transform=`translate(${((X*.5+.5)*w).toFixed(1)}px,${((.5-Y*.5)*h).toFixed(1)}px) translate(-50%,-100%)`;return true}
+
+/* ---- how long to work: asked at the place itself ---- */
+function siteAsk(i){const b=stShow(`<header><b>Отработка</b><button data-x>${stI('back')}Назад</button></header><p>${stEsc(SITES[i][0])}. Час отработки идёт одну минуту${ST.on?', в копилке '+stH(stWork())+' из 200 ч':''}. Сколько поработаешь?</p><div class="st-time"></div>`),G=b.querySelector('.st-time');
+ for(const [n,t] of [[20,'20 секунд'],[30,'30 секунд'],[60,'1 минута'],[120,'2 минуты']]){const [r,m]=sitePay(n),q=document.createElement('button');q.innerHTML=`<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><path d="M18 18V4A14 14 0 ${n>60?1:0} 1 ${n===120?'17.900 4':(18+14*Math.sin(n/60*Math.PI)).toFixed(2)+' '+(18-14*Math.cos(n/60*Math.PI)).toFixed(2)}z"/></svg><b>${t}</b><small>рейтинг +${r}, ${m} ₽</small>`;q.onclick=()=>{stClose();siteStart(i,n)};G.append(q)}}
+function sitePay(n){return[Math.max(1,Math.round(n/12)),Math.round(n*(ST.own.includes('gloves')?1.2:1))]}
+/* ---------- places of the study: simple figures, the canteen, the service in Skydom ---------- */
+// many small parts in one mesh; every part has its own colour
+function stMerge(parts){const P=[],N=[],C=[],I=[],m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),n3=new T.Matrix3(),c=new T.Color();
+ for(const [g,x,y,z,sx,sy,sz,col,rx=0,ry=0,rz=0] of parts){const at=P.length/3,A=g.attributes.position,B=g.attributes.normal;m.compose(v.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz,'YXZ')),new T.Vector3(sx,sy,sz));n3.getNormalMatrix(m);c.set(col);for(let i=0;i<A.count;i++){v.fromBufferAttribute(A,i).applyMatrix4(m);P.push(v.x,v.y,v.z);v.fromBufferAttribute(B,i).applyMatrix3(n3).normalize();N.push(v.x,v.y,v.z);C.push(c.r,c.g,c.b)}if(g.index)for(const i of g.index.array)I.push(at+i);else for(let i=0;i<A.count;i++)I.push(at+i)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);return g}
+const stG={box:new T.BoxGeometry(1,1,1),ball:new T.SphereGeometry(.5,14,10),cyl:new T.CylinderGeometry(.5,.5,1,14),cone:new T.CylinderGeometry(.32,.5,1,14),dome:new T.SphereGeometry(.5,14,8,0,Math.PI*2,0,Math.PI*.55)},stMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),stMatC=stMat.clone();   // stMatC: for figures with their own colour each
+/* a figure like the passers-by: o.coat, o.legs, o.hair, o.skin, o.skirt, o.bun, o.cap, o.apron */
+function stPerson(o={}){const coat=o.coat||'#47688c',legs=o.legs||'#2c3038',skin=o.skin||'#d0a084',hair=o.hair||'#3b2618',root=new T.Group(),b=stG.ball,body=[[b,0,1.2,0,.42,.72,.29,coat],[b,0,.95,0,.36,.34,.27,o.skirt?coat:legs],[stG.cyl,0,1.5,0,.105,.14,.105,skin],[b,0,1.68,.005,.25,.3,.26,skin],[stG.dome,0,1.7,-.014,.285,.3,.285,hair,-.3],[b,0,1.67,.135,.035,.045,.04,skin],[b,-.045,1.705,.122,.028,.028,.02,'#1b1b1e'],[b,.045,1.705,.122,.028,.028,.02,'#1b1b1e'],[stG.box,0,1.612,.121,.07,.012,.015,'#9a4b48']];
+ if(o.skirt)body.push([stG.cone,0,.72,0,.52,.62,.42,o.skirt]);if(o.bun)body.push([b,0,1.84,-.09,.14,.13,.14,hair]);if(o.cap)body.push([stG.cyl,0,1.86,-.01,.27,.14,.27,o.cap]);if(o.apron)body.push([stG.box,0,1.03,.142,.34,.62,.02,o.apron]);if(o.band)body.push([stG.box,0,1.36,.0,.43,.05,.31,o.band]);if(o.angry)for(const k of [-1,1])body.push([stG.box,k*.046,1.745,.126,.06,.014,.015,hair,0,0,k*.42]);if(o.scarf)body.push([stG.dome,0,1.7,-.004,.31,.34,.31,o.scarf,-.2],[b,0,1.55,.05,.16,.1,.14,o.scarf]);
+ root.add(new T.Mesh(stMerge(body),stMat));const limbs=[];for(const s of [-1,1]){const leg=new T.Mesh(stMerge([[b,0,-.4,0,.16,.86,.17,o.skirt?skin:legs],[b,0,-.85,.05,.13,.12,.28,'#17181b']]),stMat);leg.position.set(s*.1,.92,0);const arm=new T.Mesh(stMerge([[b,0,-.27,0,.125,.62,.13,coat],[b,0,-.59,0,.1,.12,.1,skin]]),stMat);arm.position.set(s*.25,1.4,0);root.add(leg,arm);limbs.push({leg,arm,s})}
+ const shade=shadow.clone();shade.scale.set(.55,.55,1);shade.position.set(0,.09,0);root.add(shade);scene.add(root);return{root,limbs,phase:0,x:0,z:0,h:0,arms:o.arms||null}}
+function stMan(p,x,z,h,go,dt){const d=Math.hypot(x-p.x,z-p.z);p.x=x;p.z=z;p.phase+=d*4.3;p.h+=Math.atan2(Math.sin(h-p.h),Math.cos(h-p.h))*Math.min(1,dt*9);p.root.position.set(x,campus.north.ground(x,z)+(go?Math.abs(Math.cos(p.phase))*.03:0),z);p.root.rotation.y=p.h;const w=go?Math.min(.95,.3+d/Math.max(dt,.004)*.09):0;for(const l of p.limbs){const s=Math.sin(p.phase)*l.s*w;l.leg.rotation.x=s;l.arm.rotation.x=p.arms?p.arms[l.s>0?1:0]+s*.15:-s*.8;l.arm.rotation.z=l.s*.08}if(p.bubble&&performance.now()>p.bubble.until)sayClear(p)}
+const stGone=p=>{if(!p)return;sayClear(p);p.root.traverse(o=>{if(o.isMesh&&o.material===stMat)o.geometry.dispose()});scene.remove(p.root)};
+
+/* ---- one of the bratva as a living figure: his own body, any clothes ---- */
+function stActor(key){const root=new T.Group(),rig=new T.Group();root.rotation.order='YXZ';root.add(rig);bindMark(rig,[],key);rig.scale.setScalar(markData(key).tall||1);scene.add(root);return{root,rig,s:0,g:0,r:0,life:{}}}
+function stActorGone(o){if(!o)return;sayClear(o);const a=actors.get(o.rig);actors.delete(o.rig);if(a){a.model.geometry.dispose();a.model.skeleton.dispose();if(a.shade.geometry!==a.model.geometry)a.shade.geometry.dispose()}scene.remove(o.root)}
+function stActorPose(o,dt,shape){const was=[stride,gait,runBlend,mechAnim];stride=o.s;gait=o.g;runBlend=o.r;mechAnim={gait:0,dstride:0,crouch:0};if(shape){o.life.shape??=movesPose({});for(const i in o.life.shape)o.life.shape[i]+=((shape[i]??0)-o.life.shape[i])*(1-Math.exp(-3.5*dt));mechAnim.act={shape:o.life.shape,k:1,legs:0}}pose(dt,false,false,0,t+3,null,[],o.rig);o.s=stride;o.g=gait;o.r=runBlend;[stride,gait,runBlend,mechAnim]=was}
+
+/* ---------- the canteen ---------- */
+const HALL={g:null,cook:null};
+function stHallBuild(){
+ const g=new T.Group(),{box,ball,cyl}=stG,W=STOL.W,D=STOL.D,H=STOL.H,P=[],b=(x,y,z,w,h,d,c,...r)=>P.push([box,x,y,z,w,h,d,c,...r]),c=(x,y,z,r,h,col,...q)=>P.push([cyl,x,y,z,r*2,h,r*2,col,...q]);
+ const WALL='#ece6d6',GREEN='#5d7f69',WOOD='#a9784a',DARK='#33383d',STEEL='#c3c9ce',WHITE='#f5f3ec';
+ for(const k of [-1,1]){b(k*(W/2),H/2,0,.1,H,D,WALL);b(k*(W/2-.06),.62,0,.04,1.24,D,GREEN);b(k*(W/2-.08),1.26,0,.05,.06,D,WHITE);b(0,H/2,k*D/2,W,H,.1,WALL);if(k<0)b(0,.62,k*(D/2-.06),W,1.24,.04,GREEN);else for(const s of [-1,1])b(s*5.6,.62,D/2-.06,8.8,1.24,.04,GREEN)}
+ b(0,H+.03,0,W,.06,D,'#f3f1ea');for(const x of [-6.6,-2.2,2.2,6.6])b(x,H-.09,0,.16,.18,D,'#dcd7ca');
+ // windows with curtains on both long sides
+ for(const k of [-1,1])for(const z of [-2.4,1,4.4]){b(k*(W/2-.07),1.95,z,.05,1.5,2.1,WHITE);for(const s of [-1,1]){b(k*(W/2-.17),2,z+s*1.15,.1,1.75,.34,'#d9e2d3');b(k*(W/2-.19),2,z+s*1.0,.06,1.75,.08,'#c6d2bf')}b(k*(W/2-.17),2.86,z,.05,.05,2.8,DARK);b(k*(W/2-.2),1.18,z,.28,.05,2.2,WHITE);c(k*(W/2-.22),1.27,z-.5,.09,.14,'#a5553d');P.push([ball,k*(W/2-.22),1.45,z-.5,.3,.3,.3,'#4f7a4c'])}
+ // the counter: glass above it, steel dishes with food
+ b(-1.6,.5,-4.35,15,.98,.8,'#6f8f7a');b(-1.6,1.02,-4.35,15.2,.06,.95,STEEL);b(-1.6,.86,-3.78,15,.04,.3,STEEL);b(-1.6,.12,-3.93,15,.2,.03,DARK);for(let i=0;i<9;i++){const x=-8.2+i*1.65;c(x,1.35,-4.05,.018,.62,STEEL)}b(-1.6,1.66,-4.2,15.1,.03,.5,'#dfe9ec');
+ const food=['#c0392f','#e0c35a','#7da05a','#d8b98a','#8b5a34','#e9e2cc','#b5473c','#5f8f4d','#d9b64e','#a8703f','#f0ead6'];for(let i=0;i<11;i++){const x=-8.3+i*1.33;b(x,1.07,-4.42,1.12,.06,.62,'#9aa1a7');b(x,1.1,-4.42,1.02,.03,.52,food[i]);for(let q=0;q<7;q++)P.push([ball,x-.4+q*.135,1.12,-4.42+(q%3-1)*.15,.13,.06,.13,food[(i+(q%2?0:6))%11]])}
+ for(let i=0;i<6;i++)c(5.1+(i%3)*.16,1.13,-4.5+(i>2?.17:0),.055,.16,['#9c2f3a','#d8c58a'][i%2]);
+ // the wall behind: a stove, shelves with plates, a door to the kitchen
+ b(-6.5,.46,-6.2,2.6,.92,.8,STEEL);b(-6.5,.94,-6.2,2.6,.04,.82,DARK);for(const x of [-7.2,-5.9]){c(x,1.16,-6.2,.24,.4,'#aeb5ba');c(x,1.38,-6.2,.25,.03,'#8d949a')}b(-6.5,2.35,-6.15,2.8,.36,.9,STEEL);b(3.5,1.05,-6.6,1.05,2.1,.08,'#8d6a45');b(3.5,1.05,-6.55,.9,1.95,.05,'#a07c55');
+ for(const y of [1.35,1.75]){b(6.8,y,-6.45,3.6,.05,.4,WOOD);for(let i=0;i<8;i++)c(5.4+i*.4,y+.12,-6.45,.13,.16,WHITE)}
+ // the till
+ b(7.4,.52,-4.3,1.6,1.04,.8,'#6f8f7a');b(7.4,1.06,-4.3,1.7,.05,.9,WOOD);b(7.55,1.2,-4.35,.42,.22,.36,DARK);b(7.55,1.45,-4.42,.4,.3,.05,DARK,-.2);b(7.55,1.45,-4.392,.35,.25,.01,'#9fd0b4',-.2);b(7.0,1.12,-4.1,.17,.06,.24,'#20242a');
+ // the shelf for used dishes
+ b(9.35,.95,4.9,.8,1.9,2,STEEL);for(const y of [.35,.85,1.35])b(9.0,y,4.9,.2,.3,1.8,'#7f868c');
+ for(const [u,v] of STOL.tables){b(u,.75,v,1.5,.045,.74,WOOD);b(u,.715,v,1.4,.04,.64,'#7e5835');for(const s of [-1,1]){b(u+s*.6,.36,v,.05,.7,.05,DARK);b(u+s*.6,.03,v,.06,.04,.6,DARK)}c(u,.83,v,.035,.12,WHITE);c(u+.12,.82,v,.03,.09,'#b9c6cc');b(u-.16,.82,v,.12,.1,.05,'#f7f5ee')}
+ for(const [x,z] of [[-9.3,6],[-2.2,6.1],[2.2,6.1]]){c(x,.24,z,.2,.46,'#8f5a41');for(let i=0;i<7;i++)P.push([ball,x+Math.sin(i*2.4)*.18,.75+i*.12,z+Math.cos(i*2.4)*.18,.42,.3,.42,i%2?'#47704a':'#5b8656'])}
+ for(const k of [-1,1])b(k*1.02,1.12,D/2-.1,.1,2.24,.12,WHITE);b(0,2.26,D/2-.1,2.14,.1,.12,WHITE);for(const k of [-1,1]){b(k*.49,1.08,D/2-.09,.94,2.12,.06,'#8d6a45');b(k*.49,1.35,D/2-.13,.5,.9,.03,'#bcd3da');b(k*.1,1.05,D/2-.16,.03,.4,.04,STEEL)}
+ g.add(new T.Mesh(stMerge(P),stMat));
+ const floor=tex(256,256,(q,w)=>{for(let i=0;i<2;i++)for(let j=0;j<2;j++){q.fillStyle=(i+j)%2?'#c9c1ae':'#ddd6c5';q.fillRect(i*128,j*128,128,128);q.strokeStyle='#a9a190';q.lineWidth=2;q.strokeRect(i*128,j*128,128,128)}});floor.wrapS=floor.wrapT=T.RepeatWrapping;floor.repeat.set(W/1.2,D/1.2);const f=new T.Mesh(new T.PlaneGeometry(W,D),new T.MeshLambertMaterial({map:floor}));f.rotation.x=-Math.PI/2;f.position.y=.003;g.add(f);
+ HALL.glass=new T.MeshBasicMaterial({color:'#dfeaf5'});for(const k of [-1,1])for(const z of [-2.4,1,4.4])for(const s of [-1,1]){const w=new T.Mesh(new T.PlaneGeometry(.94,1.36),HALL.glass);w.position.set(k*(W/2-.1),1.95,z+s*.5);w.rotation.y=-k*Math.PI/2;g.add(w)}
+ const lamp=new T.MeshBasicMaterial({color:'#fffdf4'});for(const x of [-8,-4.4,0,4.4,8])for(const z of [-3,2]){const w=new T.Mesh(new T.PlaneGeometry(1.2,.3),lamp);w.rotation.x=Math.PI/2;w.position.set(x,H-.02,z);g.add(w)}
+ // chairs, drawn at once
+ {const q=stMerge([[box,0,.45,0,.42,.04,.42,'#8c6239'],[box,0,.78,-.2,.4,.3,.03,'#8c6239'],...[[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]].map(([x,z])=>[box,x,z<0?.46:.22,z,.03,z<0?.92:.44,.03,DARK])]),o=new T.InstancedMesh(q,stMat,STOL.chairs.length),m=new T.Matrix4();STOL.chairs.forEach(([u,v,s],i)=>{m.makeRotationY(s>0?Math.PI:0);m.setPosition(u,0,v);o.setMatrixAt(i,m)});g.add(o)}
+ const board=(w,h,x,y,z,draw)=>{const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex(1024,Math.round(1024*h/w),draw)}));o.position.set(x,y,z);g.add(o)};
+ board(5.2,1.35,-1.2,2.32,-D/2+.08,(q,w,h)=>{q.fillStyle='#22382d';q.fillRect(0,0,w,h);q.strokeStyle='#a9784a';q.lineWidth=16;q.strokeRect(0,0,w,h);q.fillStyle='#f3efe2';q.textBaseline='middle';q.textAlign='center';q.font='800 46px Golos,system-ui';q.fillText('СТОЛОВАЯ',w/2,48);q.textAlign='left';ST_FOOD.forEach(([n,c],i)=>{const x=40+i*325;q.font='750 32px Golos,system-ui';q.fillStyle='#f0dfae';q.fillText(n+' '+c+' ₽',x,104);q.fillStyle='#f3efe2';q.font='500 23px Golos,system-ui';MENU[i].forEach((l,k)=>l.split(', ').slice(0,2).forEach((s,j)=>q.fillText(s,x,144+k*62+j*28)))})});
+ board(1.3,.34,7.4,2.35,-D/2+.08,(q,w,h)=>{q.fillStyle='#2f6b45';q.fillRect(0,0,w,h);q.fillStyle='#fff';q.font='800 150px Golos,system-ui';q.textAlign='center';q.textBaseline='middle';q.fillText('КАССА',w/2,h/2+8)});
+ g.position.set(STOL.X,.16,STOL.Z);scene.add(g);HALL.g=g;
+ // the cook, the cashier and a few students at the tables
+ for(const [u,v,o] of [[-3,-5.1,{coat:'#f2f0ea',legs:'#d9d6cc',cap:'#f7f5f0',apron:'#ffffff'}],[7.4,-5.1,{coat:'#f2f0ea',skirt:'#5d7f69',cap:'#5d7f69',hair:'#6b4a26',bun:1,apron:'#5d7f69'}]]){const p=stPerson(o),[x,z]=STOL.at(u,v);p.arms=[-.55,-.7];stMan(p,x,z,0,false,1);p.root.position.y=.16;(HALL.staff??=[]).push(p)}
+ const rnd=lifeRand(41),seats=[];STOL.chairs.forEach((c,i)=>{if(rnd()<.2)seats.push(i)});HALL.taken=new Set(seats);HALL.crowd=stCrowd(seats.map(i=>{const [u,v,s]=STOL.chairs[i],[x,z]=STOL.at(u,v);return[x,.16,z,s>0?Math.PI:0]}))}
+/* people who sit: two drawings for all of them */
+let stSeated=null;
+function stCrowd(list){const b=stG.ball;stSeated??=[stMerge([[b,0,.82,0,.42,.74,.3,'#ffffff'],...[-1,1].flatMap(s=>[[b,s*.1,.52,.2,.17,.17,.5,'#8a8f98'],[b,s*.1,.27,.42,.14,.5,.15,'#8a8f98'],[b,s*.23,.85,.08,.12,.4,.14,'#ffffff',.35],[b,s*.19,.66,.25,.11,.11,.34,'#ffffff']])]),stMerge([[stG.cyl,0,1.14,0,.1,.12,.1,'#d0a084'],[b,0,1.31,.01,.25,.3,.26,'#d0a084'],[stG.dome,0,1.335,-.012,.285,.3,.285,'#3b2a1e',-.3],...[-1,1].flatMap(s=>[[b,s*.1,.05,.5,.12,.1,.27,'#17181b'],[b,s*.15,.63,.42,.1,.09,.12,'#d0a084']])])];
+ const col=['#47688c','#8c4b55','#e3ddcf','#4f6b4a','#6a5a86','#3f5f7a','#a8493c','#2c3547','#cfd5da','#7a6a52'],m=new T.Matrix4(),c=new T.Color(),out=stSeated.map((g,i)=>new T.InstancedMesh(g,i?stMat:stMatC,Math.max(1,list.length)));list.forEach(([x,y,z,h],i)=>{m.makeRotationY(h+Math.sin(i*7)*.12);m.setPosition(x,y,z);out.forEach(o=>o.setMatrixAt(i,m));out[0].setColorAt(i,c.set(col[(i*7+3)%10]))});for(const o of out){o.count=list.length;o.frustumCulled=false;scene.add(o)}return out}
+const stCrowdGone=l=>{for(const o of l||[]){scene.remove(o);o.dispose()}};
+function stHall(dt){const here=STOL.has(player.x);if(HALL.g){HALL.g.visible=here;for(const o of [...HALL.crowd,...HALL.staff.map(p=>p.root)])o.visible=here}if(grassMesh.visible===here)grassMesh.visible=!here;if(!here)return;if(!HALL.g)stHallBuild();WORLD.roof=true;{const d=WORLD.day?.value??1;HALL.glass.color.setRGB(.10+.80*d,.14+.80*d,.26+.70*d)}
+ if(SIT.at){player.x=SIT.at[0];player.z=SIT.at[1];mark.rotation.y=SIT.at[2];if(HIT.down||duel)SIT.at=null}
+ else{SIT.near=null;if(lifeRoam()&&!HIT.down){const [u,v]=STOL.to(player.x,player.z);let best=1.1;STOL.chairs.forEach((c,i)=>{if(HALL.taken.has(i))return;const d=Math.hypot(c[0]-u,c[1]-v);if(d<best&&!(NET.on&&[...NET.players.values()].some(p=>Math.hypot((p.x??0)-STOL.X-c[0],(p.z??0)-STOL.Z-c[1])<.45))){best=d;SIT.near={w:STOL.at(c[0],c[1]+c[2]*.03),2:c[2]>0?Math.PI:0}}})}}
+ const on=!!(SIT.at||SIT.near)&&!duel&&!choosing&&!MEAL.eat;if(SIT.el.hidden===on)SIT.el.hidden=!on;const w=SIT.at?'Встать':'Сесть';if(SIT.btn.dataset.t!==w)capBtn(SIT.btn,'sit',w,'U')}
+/* the door outside, the door inside, the till */
+stActs.push(()=>{if(STOL.has(player.x)){const [u,v]=STOL.to(player.x,player.z);if(Math.hypot(u,v-6.2)<1.7)return{t:'Выйти из столовой',i:'out',go(){MEAL.tray=null;tripMove(STOL.DOOR[0],STOL.DOOR[1],Math.PI/2,'Корпус Мак-Нилоса','')}};if(Math.hypot(u-STOL.cash[0],v-STOL.cash[1])<1.9&&!MEAL.tray)return{t:ST_FOOD[stPart()][0]+' у кассы',i:'st-food',go:stMenu};return null}
+ return Math.hypot(player.x-STOL.DOOR[0],player.z-STOL.DOOR[1])<4?{t:'Войти в столовую',i:'st-food',go(){const [x,z]=STOL.at(0,5);tripMove(x,z,Math.PI,'Столовая','Корпус Мак-Нилоса')}}:null});
+
+const MENU=[['Овсяная каша, Тост с сыром, Травяной чай','Сырники со сметаной, Банан, Компот'],['Борщ со сметаной, Гречка и овощные котлеты, Компот','Суп-лапша, Плов с нутом, Морс'],['Творожная запеканка, Кефир','Картофельное пюре, Салат, Травяной чай']];
+const MEAL={tray:null,eat:0,mesh:null};
+function stMenu(){const p=stPart(),[n,c]=ST_FOOD[p],did=ST.ate===stSlot(),b=stShow(`<header><b>${n}, ${c} ₽</b><button data-x>${stI('back')}Назад</button></header><p>${did?'Сейчас ты уже ел. Приходи в следующий раз: '+ST_FOOD[(p+1)%3][0].toLowerCase()+'.':'На карточке '+ST.card+' ₽. Выбери, что взять.'}</p><div class="st-menu"></div><div class="st-acts"></div>`),G=b.querySelector('.st-menu'),A=b.querySelector('.st-acts');
+ if(!did)MENU[p].forEach((l,i)=>{const q=document.createElement('button');q.innerHTML=stDish(p,i)+l.split(', ').map((s,k)=>k?`<small>${s}</small>`:`<b>${s}</b>`).join('');q.disabled=ST.card<c;q.onclick=()=>{ST.card-=c;ST.ate=stSlot();MEAL.tray=[p,i];stClose();haptic('good');studyKeep();notify('Приятного аппетита! Сядь за стол')};G.append(q)});
+ if(!did&&ST.card<c){const need=c-ST.card,q=document.createElement('button');q.className='main';q.innerHTML=stI('st-card')+(LIFE.m>=need?'Пополнить на '+need+' ₽':'Не хватает денег: открыть кошелёк');q.onclick=()=>{if(LIFE.m<need){stPhone('money');return}LIFE.m-=need;ST.card+=need;studyKeep();stMenu()};A.append(q)}else A.remove()}
+// the plate, drawn for every set
+function stDish(p,i){const C=[['#e8d9b0','#c98f3f'],['#f2e6c8','#e6cf5a'],['#a8323a','#8b6a3e'],['#e3c56a','#d9b27a'],['#f0dfae','#f7f3e8'],['#f0e3a8','#6f9a52']][p*2+i];return`<svg viewBox="0 0 120 64"><rect x="4" y="50" width="112" height="7" rx="3.500" fill="#8d6a45"/><ellipse cx="42" cy="42" rx="32" ry="9" fill="#f4f1e8"/><path d="M14 41a28 17 0 0 1 56 0z" fill="${C[0]}"/><path d="M26 34c5-4 10-4 13 0 4-5 11-4 14 1" fill="none" stroke="${C[1]}" stroke-width="5" stroke-linecap="round"/><path d="M84 24h20l-3 26H87z" fill="${i?'#a3364a':'#cfd9a8'}"/><path d="M84 24h20l-.6 5H84.600z" fill="#ffffff70"/></svg>`}
+function stMeal(dt){if(MEAL.tray&&!STOL.has(player.x)){MEAL.tray=null;MEAL.eat=0}
+ if(MEAL.tray&&SIT.at&&!MEAL.eat)MEAL.eat=6;
+ if(MEAL.eat>0){const was=MEAL.eat;MEAL.eat=Math.max(0,MEAL.eat-dt);if(Math.floor(was)!==Math.floor(MEAL.eat))movesNoise(0,.05,.09,2600,6);if(!MEAL.eat||!SIT.at){const [n,,h]=ST_FOOD[MEAL.tray[0]];MEAL.eat=0;MEAL.tray=null;ST.hun=Math.max(0,ST.hun-h);ST.meals++;haptic('good');notify(n+' съеден. Ты '+(ST.hun<55?'сыт':'почти сыт'));studyKeep()}}}
+function stMealAfter(){const on=!!MEAL.tray;if(!on){if(MEAL.mesh)MEAL.mesh.visible=false;return}
+ MEAL.mesh??=(()=>{const {box,cyl,ball}=stG,m=new T.Mesh(stMerge([[box,0,0,0,.44,.02,.32,'#8d6a45'],[box,0,.012,.155,.44,.03,.015,'#7a5a39'],[box,0,.012,-.155,.44,.03,.015,'#7a5a39'],[cyl,-.09,.025,.02,.2,.03,.2,'#f4f1e8'],[ball,-.09,.045,.02,.16,.05,.16,'#c98f3f'],[cyl,.13,.055,-.06,.07,.1,.07,'#cfd9e0'],[cyl,.13,.1,-.06,.06,.012,.06,'#a3364a'],[box,.12,.02,.08,.02,.01,.14,'#c3c9ce']]),stMat);scene.add(m);return m})();
+ const h=mark.rotation.y,m=MEAL.mesh,k=SIT.at?.62:.4;m.visible=true;m.position.set(player.x+Math.sin(h)*k,SIT.at?.16+.79:floorY+jump+1.06*(body.scale.y||1),player.z+Math.cos(h)*k);m.rotation.y=h}
+/* the menu of the café «Самарканд»: the house itself is built on the map, there it is enough to call samarkandMenu() */
+const SAMARKAND=[['Плов',250,30],['Шурпа',220,24],['Варёная шурпа',230,25],['Лагман обычный',240,28],['Лагман жареный',260,30],['Самса',90,11]];
+window.samarkandMenu=()=>{const b=stShow(`<header><b>Самарканд</b><button data-x>${stI('close')}Закрыть</button></header><p>В кошельке ${LIFE.m} ₽. Здесь платят деньгами, а не карточкой.</p><div class="st-shop"></div>`);for(const [n,c,h] of SAMARKAND){const q=document.createElement('button');q.disabled=LIFE.m<c;q.innerHTML=`${stI('st-food')}<span><b>${n}</b><small>Голод −${h}</small></span><em>${c} ₽</em>`;q.onclick=()=>{LIFE.m-=c;ST.hun=Math.max(0,ST.hun-h);haptic('good');studyKeep();notify(n+': очень вкусно');samarkandMenu()};b.querySelector('.st-shop').append(q)}};
+
+/* ---------- the service in Skydom ---------- */
+const SV={on:0,who:null,crowd:null,built:'',lines:[],i:0,t:0,len:0,all:0,done:0},SV_SUIT={top:['shirt','#f1eee6','#f1eee6',0],outer:['blazer','#1f2a3d','#1c1f24',0],bot:['classic','#1f2a3d','#1c1f24',0],shoe:['classicshoes','#1c1f24','#1c1f24',0],neck:['tie','#57232b','#1c1f24',0],waist:['belt','#1c1f24','#c9ccd0',0]};
+const svMay=()=>SERMONS_OK||!regNeed,svId=()=>selected===2?3:2;
+const SV_QUIET={t:'Час молитвы',k:'Богослужение',x:['Друзья, сегодня мы собрались на общую молитву.','Можно закрыть глаза и рассказать Богу о своём дне.','Вспомни, за что ты сегодня благодарен.','Вспомни того, кому сейчас трудно, и назови его имя в молитве.','Помолчим немного вместе.','Спасибо, что пришли. Пусть Бог благословит ваш день.']};
+stActs.push(()=>{if(MFK.now!=='sky'||SV.on)return null;if(ST.svAt===stSlot()){if(!SV.told){SV.told=1;notify('Служение прошло. Следующее: '+['днём','вечером','завтра утром'][stPart()])}return null}SV.told=0;if(!SIT.at){if(performance.now()-(SV.hint||-1e9)>30000){SV.hint=performance.now();notify('Сядь на любой стул, и начнётся богослужение')}return null}return{t:'Начать богослужение',i:'st-church',go:svStart}});
+async function svStart(){if(SV.on||!SIT.at)return;const s=svMay()?SERMONS[ST.sm%SERMONS.length]:SV_QUIET,id=svId();Object.assign(SV,{on:1,s,lines:s.x,i:-1,t:0,len:12,sum:12+s.x.reduce((a,l)=>a+svLen(l),0),past:0});vel.set(0,0,0);document.body.classList.add('service');stEl.studySay.hidden=false;
+ const Q=stEl.studySay;Q.querySelector('b').textContent=s.t;Q.querySelector('small').textContent=[s.k,s.v].filter(Boolean).join(', ');Q.querySelector('p').textContent='Общее пение';svHymn();
+ // the hall is filled, but nobody sits on the player's chair
+ stCrowdGone(SV.crowd);const rnd=lifeRand(stSlot()+5),L=MFK.chairs.filter(c=>{const [x,z]=MFK.at(c[0],c[1],1);return rnd()<.42&&Math.hypot(x-player.x,z-player.z)>.8&&!(NET.on&&[...NET.players.values()].some(p=>Math.hypot((p.x??0)-x,(p.z??0)-z)<.8))});SV.crowd=stCrowd(L.map(c=>{const [x,z]=MFK.at(c[0],c[1],1);return[x,c[2],z,MFK.turn(0,-1)]}));
+ try{const k=700+id;if(!heroAssets[k]&&renderer.isWebGLRenderer){if(!WARD.ready)await WARD.load();heroAssets[k]=bwData(id,{w:crWear(SV_SUIT,{}),t:''})}if(SV.on){stActorGone(SV.who);SV.who=stActor(renderer.isWebGLRenderer?k:id);const [x,z]=MFK.at(0,18.7,1);SV.who.root.position.set(x,MFK.L+.2,z);SV.who.root.rotation.y=MFK.turn(0,1)}}catch(e){console.warn('service',e)}}
+const svLen=l=>2.3+l.length*.074;
+// a quiet hymn of our own: eight chords on a small organ
+function svHymn(){lifeAudio();if(!sound||!phoneCfg.music)return;const n=sound.currentTime+.1,o=SV.out=sound.createGain();o.gain.value=.05*Math.min(1,phoneCfg.music*2);o.connect(sound.destination);[[48,60,64,67],[53,60,65,69],[55,59,62,67],[48,60,64,72],[57,60,64,69],[53,57,65,69],[55,59,65,67],[48,60,64,67]].forEach((c,i)=>{for(const m of c)for(const [k,v] of [[1,1],[2,.35]]){const a=sound.createOscillator(),g=sound.createGain(),s=n+i*1.5;a.type='sine';a.frequency.value=440*2**((m-69)/12)*k;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.22);g.gain.setValueAtTime(v,s+1.25);g.gain.linearRampToValueAtTime(0,s+(i===7?2.6:1.65));a.connect(g).connect(o);a.start(s);a.stop(s+2.7)}})}
+function svStop(done){if(!SV.on)return;SV.on=0;stEl.studySay.hidden=true;document.body.classList.remove('service');delete window.__free;if(SV.out){SV.out.gain.setTargetAtTime(0,sound.currentTime,.1);SV.out=null}stActorGone(SV.who);SV.who=null;
+ if(done){ST.svAt=stSlot();ST.sv++;if(svMay())ST.sm++;ST.fa+=ST.own.includes('bible')?6:4;haptic('good');studyKeep();svGive()}else notify('Ты ушёл со служения, оно не засчитано')}
+stEl.studySay.querySelector('button').onclick=()=>svStop(false);
+const SV_POSE=[{sx:.02,aR:-.35,aRz:.1,eR:-.95,aL:-.35,aLz:.1,eL:-.95,in:.25},{sx:.05,sy:.1,aR:-.85,aRz:.35,eR:-.75,aL:-.3,aLz:.08,eL:-1.0,in:.1},{sx:-.03,aR:-.75,aRz:.55,eR:-.55,aL:-.75,aLz:.55,eL:-.55},{sx:.04,sy:-.12,aR:-.3,aRz:.08,eR:-1.0,aL:-1.0,aLz:.25,eL:-.7,in:.1},{sx:.1,hx:.16,aR:-.55,aRz:-.1,eR:-1.35,aL:-.55,aLz:-.1,eL:-1.35,in:.55}];
+function stService(dt){if(SV.crowd&&!SV.on&&MFK.now!=='sky'){stCrowdGone(SV.crowd);SV.crowd=null}if(!SV.on)return;if(!SIT.at||MFK.now!=='sky'||!started||duel){svStop(false);return}
+ SV.t+=dt;if(SV.t>=SV.len){SV.past+=SV.len;SV.i++;SV.t=0;if(SV.i>=SV.lines.length){svStop(true);return}SV.len=svLen(SV.lines[SV.i]);stEl.studySay.querySelector('p').textContent=SV.lines[SV.i]}
+ stEl.studySay.querySelector('u').style.width=((SV.past+SV.t)/SV.sum*100).toFixed(1)+'%';
+ if(SV.who)stActorPose(SV.who,dt,movesPose(SV.i<0||SV.i===SV.lines.length-1?SV_POSE[4]:SV_POSE[(SV.i*3+(SV.t>SV.len*.55?1:0))%4]));
+ // the eye goes slowly along the rows towards the stage
+ const k=(SV.past+SV.t)/SV.sum,s=Math.sin(k*9),[x,z]=MFK.at(2.6*s,12.6+2.6*k,1),[a,b]=MFK.at(.2*s,18.7,1);window.__free=[x,MFK.L+2.75-.35*k,z,a,MFK.L+1.32,b]}
+/* the offering: any sum is the same before God, so the scale grows by one whatever is given */
+function svGive(){const b=stShow(`<header><b>Служение пожертвований</b></header><p>Служение засчитано: ${ST.sv} из 20. Можно пожертвовать на добрые дела. Важна не сумма: духовность растёт одинаково от любого дара.</p><div class="st-give"></div><div class="st-acts"><button data-x>${stI('back')}Не сейчас</button></div>`);
+ for(const v of [10,50,100,300]){const q=document.createElement('button');q.innerHTML=stI('coin')+v+' ₽';q.disabled=LIFE.m<v;q.onclick=()=>{LIFE.m-=v;ST.don+=v;ST.fa+=1;stClose();haptic('good');notify('Спасибо! Духовность +1');studyKeep()};b.querySelector('.st-give').append(q)}}
+/* ---------- work of the study: volunteers in the centre, the angry overseer, the bratva friend of the day, exams ---------- */
+/* a map of steps round a place, one metre in a cell: what can be reached on foot and how far it is */
+function stField(cx,cz,R){const N=2*R+1,open=new Uint8Array(N*N),X=Math.round(cx)-R,Z=Math.round(cz)-R;let done=0;
+ const F={R,N,X,Z,open,
+  // looks at n more cells: a big field is made little by little, without a jerk
+  make(n=1e9){for(;n-->0&&done<N*N;done++)open[done]=campus.blocked(X+done%N,Z+(done/N|0))?0:1;return done===N*N},cell:(x,z)=>{const i=Math.round(x)-X,j=Math.round(z)-Z;return i<0||j<0||i>=N||j>=N?-1:j*N+i},at:k=>[X+k%N,Z+(k/N|0)],
+  from(x,z,far=1e4){const D=new Int16Array(N*N).fill(-1),Q=new Int32Array(N*N);let a=0,b=0,s=F.cell(x,z);if(s<0)return D;D[s]=0;Q[b++]=s;while(a<b){const k=Q[a++],i=k%N,j=k/N|0;for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){const p=i+u,q=j+v,m=q*N+p;if(p<0||q<0||p>=N||q>=N||!open[m]||D[m]>=0||D[k]>=far)continue;D[m]=D[k]+1;Q[b++]=m}}return D},
+  roomy:(k,r=1)=>{const i=k%N,j=k/N|0;for(let v=-r;v<=r;v++)for(let u=-r;u<=r;u++){const p=i+u,q=j+v;if(p<0||q<0||p>=N||q>=N||!open[q*N+p])return false}return true}};return F}
+
+/* ---------- volunteers ---------- */
+const ST_VOL={eco:['Эко-акция','Собери мусор на площади',8,'st-box'],old:['Помощь пожилым','Донеси сумки двум бабушкам',12,'st-hands'],yard:['Уборка двора','',9,'broom'],home:['Чистка домов','Вымой стены и окна у домов',9,'home'],uni:['Акция университета','Раздай приглашения прохожим',8,'mail']};
+const VOL={on:'',t:0,hold:0,act:'',spots:[],field:null,at:null,tent:null,props:[],men:[]};window.VOL=VOL;
+const stWinter=()=>phoneCfg.season==='winter',volName=k=>k==='yard'?(stWinter()?'Уборка снега':'Стрижка газона'):ST_VOL[k][0],volHint=k=>k==='yard'?(stWinter()?'Расчисти площадку лопатой':'Пройди с косилкой по всей траве'):ST_VOL[k][1];
+// the paved square and the roads of the centre: grass is mown beside them, snow is cleared on them
+const stPaved=(x,z)=>{const [e,n]=campus.north.inv(x,z),P=TOWN.square;let k=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>n)!==(P[j][1]>n)&&e<(P[j][0]-P[i][0])*(n-P[i][1])/(P[j][1]-P[i][1])+P[i][0])k=!k;return k||campus.north.roadDist?.(x,z)<0};
+let stVolSpot=null;
+function stVolAt(){if(stVolSpot)return stVolSpot;const [a,b]=campus.north.conv(-1205,238);for(let r=0;r<30;r+=1)for(let i=0;i<14;i++){const x=a+Math.cos(i*.45)*r,z=b+Math.sin(i*.45)*r;let ok=true;for(let u=-3;u<=3&&ok;u+=1.5)for(let v=-3;v<=3&&ok;v+=1.5)if(campus.blocked(x+u,z+v))ok=false;if(ok)return stVolSpot=[x,z]}return stVolSpot=[a,b]}
+const stVolLeft=()=>Object.keys(ST_VOL).some(k=>(ST.vj[k]??-1)<stDay());
+function stTent(){const [x,z]=stVolAt(),y=campus.north.ground(x,z),{box,cyl,ball}=stG,g=new T.Group(),P=[],G='#2f6b45',W='#f3f1ea';for(const a of [-1.5,1.5])for(const b of [-1.1,1.1])P.push([cyl,a,1.1,b,.06,2.2,.06,'#d9dcdf']);
+ for(const s of [-1,1])P.push([box,0,2.42,s*.6,3.4,.04,1.32,s>0?G:W,s*.36]);for(let i=0;i<7;i++)P.push([box,-1.5+i*.5,2.1,1.22,.46,.24,.03,i%2?W:G]);P.push([box,0,.76,.5,2.2,.06,.7,'#a9784a'],[box,0,.4,.8,2.2,.7,.03,G]);for(const a of [-1,1])P.push([box,a,.38,.5,.05,.74,.6,'#33383d']);P.push([box,-.6,.86,.5,.4,.14,.3,'#c9b48a'],[box,.1,.81,.5,.3,.04,.22,'#ffffff'],[box,.7,.9,.45,.22,.22,.22,'#4f7a9c'],[ball,1.25,.2,1.2,.4,.4,.4,'#d8d2bf'],[ball,-1.3,.2,1.3,.36,.4,.36,'#d8d2bf']);
+ g.add(new T.Mesh(stMerge(P),stMat));const m=new T.Mesh(new T.PlaneGeometry(2.2,.55),new T.MeshBasicMaterial({map:tex(768,192,(c,w,h)=>{c.fillStyle='#1f4a34';c.fillRect(0,0,w,h);c.strokeStyle='#fff';c.lineWidth=7;c.strokeRect(12,12,w-24,h-24);c.fillStyle='#fff';c.font='800 92px Golos,system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('ВОЛОНТЁРЫ',w/2,h/2+4)})}));m.position.set(0,2.62,1.3);g.add(m);g.position.set(x,y,z);
+ let best=0,turn=0;for(let i=0;i<8;i++){const a=i*Math.PI/4;let n=0;while(n<18&&!campus.blocked(x+Math.sin(a)*(2+n),z+Math.cos(a)*(2+n)))n++;if(n>best){best=n;turn=a}}g.rotation.y=turn;scene.add(g);VOL.tent=g;VOL.turn=turn;const p=stPerson({coat:'#2f6b45',legs:'#2c3547',hair:'#6b4a26',bun:1,arms:[-.6,-.6]});stMan(p,x-Math.sin(turn)*.35,z-Math.cos(turn)*.35,turn,false,1);VOL.host=p}
+stActs.push(()=>{if(VOL.on){const s=volSpot(1.9);return s&&!VOL.hold&&s.tap?{t:s.tap,i:ST_VOL[VOL.on][3],go:()=>volTake(s)}:null}const [x,z]=stVolAt();return Math.hypot(player.x-x,player.z-z)<4.2?{t:'Помочь посёлку',i:'st-hands',go:stVolMenu}:null});
+function stVolMenu(){const b=stShow(`<header><b>Центр волонтёров</b><button data-x>${stI('close')}Закрыть</button></header><p>Час помощи идёт одну минуту и поднимает рейтинг. Каждое дело раз в учебный день. В копилке ${stH(stVol())} из 10 ч.</p><div class="st-shop"></div>`);
+ for(const k in ST_VOL){const did=(ST.vj[k]??-1)>=stDay(),q=document.createElement('button');q.disabled=did;q.innerHTML=`${stI(k==='yard'&&stWinter()?'snow':ST_VOL[k][3])}<span><b>${volName(k)}</b><small>${volHint(k)}</small></span><em>${did?'Сделано':'рейтинг +'+ST_VOL[k][2]}</em>`;q.onclick=()=>{stClose();volStart(k)};b.querySelector('.st-shop').append(q)}}
+const volPin=(()=>{let g=null,m=null;return()=>{g??=new T.OctahedronGeometry(.16);m??=new T.MeshBasicMaterial({color:'#9be8bd'});return new T.Mesh(g,m)}})();
+function volProp(x,z,parts,pin=1.1){const g=new T.Group();if(parts.length)g.add(new T.Mesh(stMerge(parts),stMat));const p=volPin();p.position.y=pin;g.pin=p;g.add(p);g.position.set(x,campus.north.ground(x,z)+.09,z);scene.add(g);VOL.props.push(g);return g}
+function volStart(k){const [x,z]=stVolAt(),F=VOL.field??=stField(x,z,46),made=F.make(),D=VOL.dist??=F.from(...(()=>{let b=null,q=1e9;for(let j=0;j<F.N*F.N;j++)if(F.open[j]){const [a,c]=F.at(j),d=Math.hypot(a-player.x,c-player.z);if(d<q){q=d;b=[a,c]}}return b})()),rnd=lifeRand(Math.random()*1e9|0),ok=[];for(let j=0;j<D.length;j++)if(D[j]>5&&D[j]<62&&F.roomy(j)&&!mech.blocks(...F.at(j)))ok.push(j);
+ const pick=(n,gap,test=()=>true)=>{const l=[];for(let i=0;i<4000&&l.length<n;i++){const q=ok[rnd()*ok.length|0];if(q===undefined)break;const [a,b]=F.at(q);if(!test(q,a,b)||l.some(s=>Math.hypot(s[0]-a,s[1]-b)<gap))continue;l.push([a,b])}return l};
+ Object.assign(VOL,{on:k,t:0,hold:0,act:'',spots:[],n:0});const {box,ball,cyl}=stG;
+ if(k==='eco')for(const [a,b] of pick(9,5,q=>D[q]<34)){const i=VOL.spots.length;volSpotAdd(a,b,{tap:'Подобрать',hold:.9,act:'pick',g:volProp(a,b,i%3===0?[[cyl,0,.06,0,.09,.26,.09,'#3f8f6a',1.5],[cyl,.17,.06,.05,.05,.07,.05,'#e8e8e4',1.5,.4]]:i%3===1?[[box,0,.1,0,.3,.2,.22,'#b59a6a',0,.5,.12],[box,.2,.03,.16,.2,.02,.16,'#f0ede2',0,.9]]:[[ball,0,.11,0,.4,.22,.32,'#5f7f9c'],[cyl,.24,.05,0,.08,.13,.08,'#b5342c',1.5,.8]])})}
+ else if(k==='uni'){for(const [a,b] of pick(6,8,q=>D[q]<42)){const i=VOL.spots.length,p=stPerson([{coat:'#8c4b55'},{coat:'#e3ddcf',skirt:'#33465c',hair:'#6b4a26',bun:1},{coat:'#4f6b4a'},{coat:'#6a5a86',skirt:'#40444c'},{coat:'#3f5f7a',cap:'#23262b'},{coat:'#cfd5da',hair:'#8a6a3c'}][i]);stMan(p,a,b,rnd()*6,false,1);VOL.men.push(p);volSpotAdd(a,b,{tap:'Дать приглашение',hold:.8,act:'give',man:p,g:volProp(a,b,[],2.35),say:['Спасибо, приду!','О, концерт? Интересно','Детям покажу','А чай будет?','Приду с мамой','Спасибо, молодёжь!'][i]})}}
+ else if(k==='home'){const wall=(q,a,b)=>{for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])if(campus.north.inside(a+u*1.7,b+v*1.7,0,1.5))return true;return false};let l=pick(6,5,wall);if(l.length<4)l=pick(6,6);for(const [a,b] of l){let h=0;for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])if(campus.north.inside(a+u*1.7,b+v*1.7,0,1.5))h=Math.atan2(u,v);volSpotAdd(a,b,{tap:'Вымыть стену',hold:3.4,act:'wash',face:h,g:volProp(a+Math.cos(h)*.5,b-Math.sin(h)*.5,[[stG.cone,0,.15,0,.32,.3,.32,'#4f7a9c',Math.PI],[cyl,0,.29,0,.29,.02,.29,'#dfeff5'],[ball,.08,.31,.03,.12,.08,.12,'#ffffff'],[ball,-.05,.31,-.04,.14,.08,.14,'#ffffff']])})}}
+ else if(k==='old'){const A=pick(2,14,q=>D[q]>8&&D[q]<26);for(const [i,[a,b]] of A.entries()){const p=stPerson({coat:['#6a5a86','#7a4a4a'][i],skirt:['#4a4048','#3f4a3f'][i],hair:'#c9c6c0',scarf:['#d9d2bf','#a8b8c8'][i]});stMan(p,a,b,0,false,1);VOL.men.push(p);const to=pick(1,3,(q,x,z)=>Math.hypot(x-a,z-b)>24&&Math.hypot(x-a,z-b)<48&&(!i||Math.hypot(x-A[0][0],z-A[0][1])>12))[0]||[x,z];volSpotAdd(a,b,{tap:'Взять сумку',hold:.8,act:'pick',man:p,to,g:volProp(a,b,[],2.2)})}}
+ else{   // one field: the hero walks over it, tuft by tuft
+  const snow=stWinter(),fits=(a,b)=>{for(let u=-5;u<=5;u+=1.25)for(let v=-5;v<=5;v+=1.25)if(stPaved(a+u,b+v)!==snow||campus.blocked(a+u,b+v))return false;return true};let c=null;for(let r=9;r<82&&!c;r+=3)for(let i=0,n=Math.ceil(r*1.2);i<n;i++){const a=i/n*Math.PI*2,p=x+Math.sin(a)*r,q=z+Math.cos(a)*r;if(fits(p,q)){c=[p,q];break}}c??=pick(1,1)[0]||[x,z];const list=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)list.push([c[0]-4.2+i*1.68+rnd()*.3,c[1]-4.2+j*1.68+rnd()*.3]);const bits=[];if(snow)for(let i=0;i<5;i++)bits.push([ball,(rnd()-.5)*1,.05,(rnd()-.5)*1,.9,.3+rnd()*.2,.9,i%2?'#ffffff':'#e6edf3']);else for(let i=0;i<34;i++){const a=rnd()*6.28,r=rnd()*.8;bits.push([box,Math.cos(a)*r,.17,Math.sin(a)*r,.035,.34+rnd()*.16,.01,['#5f8f3a','#74a548','#4f7d33'][i%3],(rnd()-.5)*.6,rnd()*6,(rnd()-.5)*.5])}
+  const o=new T.InstancedMesh(stMerge(bits),stMat,list.length),m=new T.Matrix4();list.forEach(([a,b],i)=>{m.makeRotationY(i*1.7);m.setPosition(a,campus.north.ground(a,b)+.09,b);o.setMatrixAt(i,m)});o.frustumCulled=false;scene.add(o);VOL.lawn=o;VOL.spots=list.map(([x,z],i)=>({x,z,i}));VOL.act='mow'}
+ if(!VOL.spots.length){volEnd(false);notify('Здесь тесно. Отойди и попробуй ещё раз');return}lifeAudio();haptic('good');notify(volHint(k))}
+const volSpotAdd=(x,z,o)=>VOL.spots.push({x,z,...o});
+function volSpot(r=1e9){let b=r,s=null;for(const q of VOL.spots){if(q.done)continue;const d=Math.hypot(q.x-player.x,q.z-player.z);if(d<b){b=d;s=q}}return s}
+function volTake(s){VOL.hold=s.hold;VOL.now=s;VOL.act=s.act;vel.set(0,0,0);if(s.man)mark.rotation.y=Math.atan2(s.x-player.x,s.z-player.z)}
+function volDone(s){VOL.act='';VOL.n++;haptic('pick');if(s.say&&s.man){sayBubble(s.man,s.say)}
+ if(s.to&&!s.carry){s.carry=1;s.done=0;s.x=s.to[0];s.z=s.to[1];s.tap='Поставить сумку';s.act='pick';s.follow=1;VOL.bag=1;VOL.act='bag';VOL.n--;s.g.position.set(s.x,campus.north.ground(s.x,s.z)+.09,s.z);sayBubble(s.man,'Спасибо, внучок! Мой дом вон там');for(const q of VOL.spots)if(q!==s)q.wait=1;return}
+ if(s.carry){VOL.bag=0;s.follow=0;sayBubble(s.man,'Дай Бог тебе здоровья!');for(const q of VOL.spots)q.wait=0}
+ s.done=1;if(s.g)s.g.visible=false;if(VOL.spots.every(q=>q.done))volEnd(true)}
+function volClear(){for(const g of VOL.props){g.traverse(o=>{if(o.isMesh&&o.material===stMat)o.geometry.dispose()});scene.remove(g)}VOL.props=[];const men=VOL.men;VOL.men=[];setTimeout(()=>men.forEach(stGone),2600);if(VOL.lawn){scene.remove(VOL.lawn);VOL.lawn.geometry.dispose();VOL.lawn.dispose();VOL.lawn=null}if(VOL.tool)VOL.tool.visible=false;if(VOL.sack)VOL.sack.visible=false;Object.assign(VOL,{on:'',hold:0,act:'',bag:0,now:null,spots:[]});stEl.studyBar.hidden=true;stEl.studyArrows.replaceChildren()}
+function volEnd(ok){const k=VOL.on,s=Math.min(VOL.t,240);volClear();if(!ok){notify('Дело брошено, время не засчитано');return}ST.vol+=s;ST.vj[k]=stDay();lifeAdd(ST_VOL[k][2],0,volName(k));setTimeout(()=>notify('Волонтёрство +'+stH(s/60)+' ч, всего '+stH(stVol())+' из 10'),2700);studyKeep()}
+stEl.studyBar.querySelector('button').onclick=()=>volEnd(false);
+function stVolStep(dt){if(!ST.on)return;const [x,z]=stVolAt(),near=Math.hypot(player.x-x,player.z-z);if(near<130){if(!VOL.tent)stTent();(VOL.field??=stField(x,z,46)).make(25)}if(VOL.tent){VOL.tent.visible=VOL.host.root.visible=near<170}
+ if(!VOL.on)return;if(!lifeRoam()||near>95||JOB.on||HIT.down>1.5){if(started&&!duel)volEnd(false);else volClear();return}
+ VOL.t+=dt;if(VOL.hold>0){VOL.hold-=dt;const s=VOL.now;if(s.face!==undefined){mark.rotation.y+=Math.atan2(Math.sin(s.face-mark.rotation.y),Math.cos(s.face-mark.rotation.y))*Math.min(1,dt*8);if((VOL.rub=(VOL.rub||0)-dt)<0){VOL.rub=.34;movesNoise(0,.2,.07,1500,1.4);movesPuff(player.x+Math.sin(s.face)*.65,1.45,player.z+Math.cos(s.face)*.65,'white',3,.5,.04,-1,.6)}}if(VOL.hold<=0){VOL.hold=0;volDone(s)}}
+ if(!VOL.on)return;const T0=performance.now()*.003;for(const g of VOL.props){g.pin.position.y+=((g.pin0??=g.pin.position.y)+Math.sin(T0)*.08-g.pin.position.y);g.pin.rotation.y=T0}
+ for(const p of VOL.men){const s=VOL.spots.find(q=>q.man===p);if(s?.follow){const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1,v=d>1.7?Math.min(4.4,1.1+d*.55)*dt:0;let a=p.x+dx/d*v,b=p.z+dz/d*v;if(campus.blocked(a,b)){if(!campus.blocked(a,p.z))b=p.z;else if(!campus.blocked(p.x,b))a=p.x}stMan(p,a,b,Math.atan2(dx,dz),v>0,dt)}else stMan(p,p.x,p.z,Math.hypot(player.x-p.x,player.z-p.z)<4?Math.atan2(player.x-p.x,player.z-p.z):p.h,false,dt)}
+ if(VOL.lawn){const m=new T.Matrix4().makeScale(0,0,0),fx=player.x+Math.sin(mark.rotation.y)*.75,fz=player.z+Math.cos(mark.rotation.y)*.75;let ch=0;for(const s of VOL.spots)if(!s.done&&Math.hypot(s.x-fx,s.z-fz)<1.05){s.done=1;VOL.n++;ch=1;VOL.lawn.setMatrixAt(s.i,m);movesPuff(s.x,.25,s.z,stWinter()?'white':'dust',4,1.2,.05,2,.4)}if(ch){VOL.lawn.instanceMatrix.needsUpdate=true;movesNoise(0,.25,.12,stWinter()?900:420,1.2);if(VOL.spots.every(s=>s.done)){volEnd(true);return}}}
+ const B=stEl.studyBar,all=VOL.on==='old'?2:VOL.spots.length;B.hidden=!stShut();const l=volName(VOL.on)+': '+VOL.n+' из '+all;if(B.dataset.t!==l){B.dataset.t=l;B.querySelector('b').textContent=l;B.querySelector('button').innerHTML=stI('out')+'Бросить'}B.querySelector('u').style.width=VOL.n/all*100+'%';
+ const s=VOL.spots.filter(q=>!q.done&&!q.wait).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];stArrows(s&&(!VOL.lawn||Math.hypot(s.x-player.x,s.z-player.z)>7)?[[s.x,2.1,s.z]]:[],'go')}
+/* arrows on the screen: over the place, and at the edge when it is aside */
+function stArrows(list,kind){const A=stEl.studyArrows;while(A.children.length>list.length)A.lastChild.remove();while(A.children.length<list.length){const e=document.createElement('div');e.innerHTML=`<b></b><svg viewBox="0 0 24 16"><path d="M3 2h18L12 14z"/></svg>`;A.append(e)}list.forEach(([x,y,z],i)=>{const e=A.children[i];if(e.className!==kind)e.className=kind;e.style.visibility=stPin(e,x,y+campus.north.ground(x,z),z,1)?'':'hidden';const d=Math.round(Math.hypot(x-player.x,z-player.z))+' м';if(e.firstChild.textContent!==d)e.firstChild.textContent=d})}
+// the mower or the shovel before him, the bag in his hand
+function stVolAfter(){const h=mark.rotation.y,s=Math.sin(h),c=Math.cos(h),{box,cyl}=stG;if(VOL.lawn){const snow=stWinter();if(VOL.tool&&VOL.tool.snow!==snow){scene.remove(VOL.tool);VOL.tool=null}VOL.tool??=(()=>{const m=new T.Mesh(stMerge(snow?[[box,0,.24,.86,.72,.44,.05,'#5d7f9c',-.25],[box,0,.45,.83,.74,.03,.06,'#33383d'],[box,0,.62,.55,.035,.035,.95,'#a9784a',.62],[box,0,.92,.16,.4,.035,.035,'#a9784a']]:[[box,0,.2,.8,.5,.16,.6,'#b5342c'],[box,0,.32,.82,.3,.14,.3,'#23272c'],[cyl,0,.42,.82,.16,.05,.16,'#8d949a'],...[-1,1].flatMap(k=>[[cyl,k*.28,.1,.6,.2,.06,.2,'#17181b',0,0,1.571],[cyl,k*.28,.1,1.02,.2,.06,.2,'#17181b',0,0,1.571],[box,k*.21,.6,.4,.025,.025,.9,'#33383d',.86]]),[box,0,.94,.1,.45,.03,.03,'#17181b']]),stMat);m.snow=snow;scene.add(m);return m})();VOL.tool.visible=true;VOL.tool.position.set(player.x+s*.32,floorY+.09,player.z+c*.32);VOL.tool.rotation.y=h}
+ if(VOL.bag){VOL.sack??=(()=>{const m=new T.Mesh(stMerge([[box,0,-.2,0,.17,.34,.36,'#8c4b55'],[box,0,-.02,.0,.18,.03,.37,'#6b3640'],[box,0,.05,.1,.02,.14,.02,'#6b3640'],[box,0,.05,-.1,.02,.14,.02,'#6b3640'],[stG.ball,.02,.02,.05,.12,.12,.12,'#7da05a'],[cyl,-.02,.06,-.06,.06,.2,.06,'#d8b98a',.3]]),stMat);scene.add(m);return m})();const j=actors.get(body)?.joints?.['palm1'];if(j){j.getWorldPosition(lifeA);VOL.sack.position.copy(lifeA);VOL.sack.position.y-=.12;VOL.sack.rotation.y=h}VOL.sack.visible=!!j&&!mech.firstPerson}else if(VOL.sack)VOL.sack.visible=false}
+{const was=WORLD.jobs;WORLD.jobs=()=>[...was(),...(ST.on?[...VOL.spots.filter(s=>!s.done&&!s.wait&&!VOL.lawn).map(s=>[s.x,s.z,0]),...(CH.on?CH.hide.map(h=>[h[0],h[1],0]):[])]:[])]}
+
+/* what the hands do; friends see it too, because the names of the poses are known to everybody */
+var STUDY_POSE;STUDY_POSE={tray:()=>stP.tray,pick:()=>stP.pick,give:()=>stP.give,bag:()=>stP.bag,mow:()=>lifeCart,wash:t=>{const k=Math.sin(t*9);return movesPose({sx:.08,sy:.12*k,hx:-.05,aR:-1.75-.18*k,aRz:-.1+.3*k,eR:-.55,aL:-.3,aLz:.1,eL:-.5})},hide:()=>stP.hide};
+const stP={tray:movesPose({sx:-.02,hx:.04,aR:-.62,aRz:-.03,eR:-.98,aL:-.62,aLz:-.03,eL:-.98,in:.1}),pick:movesPose({sx:.95,hx:-.2,aR:-1.1,aRz:.05,eR:-.1,aL:-.5,aLz:.15,eL:-.4,gR:-.6,kR:.8,gL:-.6,kL:.8}),give:movesPose({sx:.06,aR:-1.25,aRz:.05,eR:-.35,aL:-.4,aLz:.1,eL:-.9}),bag:movesPose({sx:.02,sz:-.05,aR:-.05,aRz:.18,eR:-.12,aL:-.1,aLz:.2,eL:-.3}),hide:movesPose({sx:.6,hx:-.3,aR:-1.1,aRz:-.1,eR:-1.7,aL:-1.1,aLz:-.1,eL:-1.7,in:.4,gR:-1.4,kR:1.9,gL:-1.4,kL:1.9})};
+for(const k in STUDY_POSE)lifeActs[k]=1;
+
+/* ---------- the angry overseer (nobody real): comes suddenly, runs faster than anybody, sends to work ---------- */
+var CH;CH={on:0,next:240,man:null,hide:[],safe:0,t:0};window.CHASE=CH;
+const chMay=()=>ST.on&&lifeRoam()&&!stBusy()&&!studyHold()&&!VOL.on&&!MEAL.tray&&!SIT.at&&!MFK.now&&stShut()&&!TRIP.busy&&!TRICK.k&&!WORLD.target&&Math.abs(player.x)<72&&player.z>-112&&player.z<50;
+// the campus is walked over once, a little in every frame before she comes
+let stYardF=null;const stYard=()=>stYardF??=stField(0,-34,92);
+function stChaseGo(){const F=stYard();F.make();const D=F.from(player.x,player.z,110),far=[],near=[];
+ for(let k=0;k<D.length;k++){const d=D[k];if(d<14||!F.open[k])continue;const [x,z]=F.at(k);if(Math.abs(x)>76||z<-122||z>54)continue;if(d>=34&&d<=52&&F.roomy(k))far.push(k);if(d<=36&&!F.roomy(k)){let n=0;for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])if(campus.blocked(x+u,z+v))n++;if(n>=1)near.push(k)}}
+ if(!far.length||near.length<2)return false;const a=F.at(far[Math.random()*far.length|0]),score=k=>{const [x,z]=F.at(k);return Math.hypot(x-a[0],z-a[1])-D[k]*.6+Math.random()*8},l=near.map(k=>[k,score(k)]).sort((p,q)=>q[1]-p[1]),hide=[];for(const [k] of l){const p=F.at(k);if(hide.every(h=>Math.hypot(h[0]-p[0],h[1]-p[1])>13))hide.push(p);if(hide.length>2)break}
+ CH.man??=stPerson({coat:'#7a2430',skirt:'#2b2630',hair:'#4a2f22',bun:1,angry:1,band:'#e8e2cf'});if(!CH.broom){CH.broom=broomModel();CH.man.root.add(CH.broom);CH.broom.position.set(.32,.75,.25);CH.broom.rotation.set(-.5,0,-.35)}CH.man.arms=[-1.7,-.9];
+ CH.man.root.visible=true;CH.man.x=a[0];CH.man.z=a[1];Object.assign(CH,{on:1,F,D,hide,t:0,plan:0,safe:0,out:0});CH.rings=hide.map(([x,z])=>{const g=new T.Group(),m=new T.MeshBasicMaterial({color:'#9be8bd',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide,fog:false}),r=new T.Mesh(new T.CylinderGeometry(1.25,1.25,3.4,24,1,true),m),o=new T.Mesh(new T.RingGeometry(1.1,1.35,30),m);r.position.y=1.7;o.rotation.x=-Math.PI/2;o.position.y=.12;g.add(r,o);g.position.set(x,campus.north.ground(x,z),z);scene.add(g);return g});
+ lifeAudio();for(const s of [0,.22,.44])movesNoise(s,.16,.24,2700,14);haptic('call');sayBubble(CH.man,'Стой! А ну на отработку!');stEl.studyRun.hidden=false;return true}
+function stChaseEnd(how){for(const g of CH.rings||[]){g.traverse(o=>o.geometry?.dispose());scene.remove(g)}CH.rings=null;CH.on=0;CH.next=300+Math.random()*260;CH.act='';stEl.studyRun.hidden=true;stArrows([],'run');
+ if(how==='caught'){haptic('hurt');sayBubble(CH.man,'Попался! Бери метлу');const i=(()=>{let b=1e9,n=0;SITES.forEach((s,k)=>{const q=s.spots?.[0]||s[1],d=Math.hypot(q[0]-player.x,q[1]-player.z);if(d<b){b=d;n=k}});return[n,b]})();vel.set(0,0,0);tripVeil('Попался!','30 секунд отработки: '+SITES[i[0]][0],1300);setTimeout(()=>{if(!lifeRoam()||JOB.on)return;if(i[1]>9)mech.go(...SITES[i[0]].spots[0]);CH.man.root.visible=false;sayClear(CH.man);siteStart(i[0],30)},520)}
+ else{if(how==='safe'){ST.run++;lifeAdd(2,0,'Не нашла! Отличное укрытие')}CH.man.leave=performance.now()+5000}}
+function stChase(dt){const M=CH.man;if(!CH.on){if(M?.leave){if(performance.now()>M.leave||!started||duel){M.leave=0;M.root.visible=false;sayClear(M)}else stMan(M,M.x+Math.sin(M.h)*dt*1.4*(campus.blocked(M.x+Math.sin(M.h),M.z+Math.cos(M.h))?0:1),M.z+Math.cos(M.h)*dt*1.4*(campus.blocked(M.x+Math.sin(M.h),M.z+Math.cos(M.h))?0:1),M.h,true,dt)}
+  if(chMay()){CH.next-=dt;if(CH.next<60)stYard().make(30);if(CH.next<0&&!stChaseGo())CH.next=20}return}
+ CH.t+=dt;if(!lifeRoam()||mech.driving||STOL.has(player.x)||MFK.now||CH.t>75||Math.hypot(M.x-player.x,M.z-player.z)>75){stChaseEnd(lifeRoam()||mech.driving?'safe':'');return}
+ const d=Math.hypot(M.x-player.x,M.z-player.z),hid=CH.hide.find(h=>Math.hypot(h[0]-player.x,h[1]-player.z)<1.7),R=stEl.studyRun;
+ // in the shelter: she saw it only when she was right behind
+ if(hid&&d>3.2){CH.safe+=dt;if(CH.safe>3.2){stChaseEnd('safe');return}}else CH.safe=0;
+ const say=hid?'Замри!':'Беги и прячься!',sub=hid?'Ещё '+Math.max(1,Math.ceil(3.2-CH.safe))+' с, не выходи':'Зелёные укрытия по стрелкам, до неё '+Math.round(d)+' м';if(R.firstChild.textContent!==say)R.firstChild.textContent=say;if(R.lastChild.textContent!==sub)R.lastChild.textContent=sub;
+ stArrows((hid?[]:CH.hide).map(h=>[h[0],2.6,h[1]]),'run');CH.act=CH.safe>.2&&vel.length()<.5?'hide':'';
+ // the way over the cells; the last metres straight on
+ if((CH.plan-=dt)<0){CH.plan=.45;CH.D=CH.F.from(player.x,player.z,110)}
+ let gx=player.x,gz=player.z;if(CH.safe>0){gx=M.x+Math.sin(CH.t*1.3)*3;gz=M.z+Math.cos(CH.t*1.3)*3}else if(d>3){const k=CH.F.cell(M.x,M.z);let b=CH.D[k]??-1,at=null;if(b<0)b=1e9;const [cx,cz]=CH.F.at(Math.max(0,k));for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const q=CH.F.cell(cx+u,cz+v),e=q<0?-1:CH.D[q];if(e>=0&&e<b&&(!u||!v||CH.F.open[CH.F.cell(cx+u,cz)]&&CH.F.open[CH.F.cell(cx,cz+v)])){b=e;at=[cx+u,cz+v]}}if(at){gx=at[0];gz=at[1]}}
+ const dx=gx-M.x,dz=gz-M.z,l=Math.hypot(dx,dz)||1,v=(CH.t<1.6?0:CH.safe>0?1.6:Math.min(ST.own.includes('shoes')?7.9:8.7,3+CH.t*1.2))*dt,q=Math.min(v,l);stMan(M,M.x+dx/l*q,M.z+dz/l*q,v?Math.atan2(dx,dz):Math.atan2(player.x-M.x,player.z-M.z),v>0,dt);
+ if((CH.beat=(CH.beat||0)-dt)<0){CH.beat=Math.max(.2,d/40);movesNoise(0,.08,Math.max(.03,.16-d*.003),190,1.5,'lowpass')}
+ if(d<1.15&&CH.t>1.6){if(ST.on)stChaseEnd('caught')}}
+
+/* ---------- friend of the day: every day one of the bratva walks out to the campus ---------- */
+const BRO_AT=[[6,26],[-12,-22],[20,-20],[-22,-34],[40,-52],[-8,58],[12,-40]];
+var stBro;stBro={id:-1,day:-1,at:null,root:null,rig:null,pos(){return[this.at[0],campus.north.ground(...this.at),this.at[1]]}};window.stBro=stBro;
+function stBroStep(dt){if(!ST.on)return;const day=stDay();if(stBro.day!==day||stBro.id===selected){stActorGone(stBro.o);stBro.o=stBro.root=null;stBro.day=day;let id=(day*3+1)%7;if(id===selected)id=(id+1)%7;stBro.id=id;stBro.at=siteFree(...BRO_AT[(day*2+1)%BRO_AT.length])}
+ const d=Math.hypot(stBro.at[0]-player.x,stBro.at[1]-player.z),see=started&&!duel&&!choosing&&d<70;if(!see){if(stBro.root)stBro.root.visible=false;return}
+ if(!stBro.o){if(!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return;const k=bwPlainOf(stBro.id);if(k===stBro.id)return;const o=stBro.o=stActor(k);stBro.root=o.root;o.root.position.set(...stBro.pos());o.root.rotation.y=Math.atan2(player.x-stBro.at[0],player.z-stBro.at[1]);netTag(o.tagger={name:names[stBro.id]})}
+ const o=stBro.o;stBro.root.visible=true;if(d<7){const a=Math.atan2(player.x-stBro.at[0],player.z-stBro.at[1]);o.root.rotation.y+=Math.atan2(Math.sin(a-o.root.rotation.y),Math.cos(a-o.root.rotation.y))*Math.min(1,dt*5)}if(d<45)stActorPose(o,dt);if(o.bubble&&performance.now()>o.bubble.until)sayClear(o);if(o.tagger.tag){const [x,y,z]=stBro.pos();nickPut(o.tagger.tag,x,y+2.12,z);o.tagger.tag.visible=d<30}}
+{const was=stActorGone;stActorGone=function(o){if(o?.tagger?.tag){scene.remove(o.tagger.tag);o.tagger.tag.material.map.dispose();o.tagger.tag.material.dispose()}was(o)}}
+stActs.push(()=>stBro.o&&ST.frAt<stDay()&&Math.hypot(stBro.at[0]-player.x,stBro.at[1]-player.z)<2.8?{t:'Поговорить с '+stWith(stBro.id),i:'chat',go:stTalk}:null);
+function stTalk(){const id=stBro.id,q=TALKS[(stDay()*5+id)%TALKS.length],b=stShow(`<header><b>${stEsc(names[id])}</b><button data-x>${stI('back')}Потом</button></header><p class="st-say">${q[0]}</p><div class="st-shop"></div>`),l=[q[1],q[2]];if(stDay()%2)l.reverse();
+ for(const [t,k,re] of l){const e=document.createElement('button');e.innerHTML=stI('chat')+`<span><b>${t}</b></span>`;e.onclick=()=>{stClose();const was=ST.fr[id]||0;ST.fr[id]=was+(k?1:0);ST.frAt=stDay();sayBubble(stBro.o,re);haptic(k?'good':'tap');if(k)notify(was===2?'Теперь вы друзья: '+names[id]:was>2?names[id]+' рад тебя видеть':'Вы стали ближе. До дружбы ещё '+(2-was));studyKeep()};b.querySelector('.st-shop').append(e)}}
+
+/* ---------- exams: at the entrance of the main building ---------- */
+stActs.push(()=>{const [x,z]=stAt('main');if(ST.c>1||Math.hypot(player.x-x,player.z-z)>4.5)return null;for(const s of [0,1])if(stOpen(s)&&!stPassed(1,s)){const i=[0,1,2,3].find(i=>!(ST.ex['1-'+s+'-'+i]>=2))??[0,1,2,3].find(i=>!(ST.ex['1-'+s+'-'+i]>=3)),again=ST.ex['1-'+s+'-'+i]===2;if(again&&ST.exAt>=stSlot())return null;return{t:(again?'Пересдать: ':'Экзамен: ')+EXAMS[s][i][0],i:'st-book',go:()=>stExam(s,i)}}return null});
+function stExam(s,i){const [name,bank]=EXAMS[s][i],mix=a=>a.map(v=>[Math.random(),v]).sort((p,q)=>p[0]-q[0]).map(v=>v[1]),l=mix(bank).slice(0,5);let n=0,good=0,help=ST.own.includes('notes');
+ const ask=()=>{const [q,right,...bad]=l[n],b=stShow(`<header><b>${name}</b><small>Вопрос ${n+1} из 5</small></header><p class="st-say">${q}</p><div class="st-answers"></div><div class="st-acts"></div>`);stEl.studyWin.onclick=null;const A=b.querySelector('.st-answers');for(const t of mix([right,...bad])){const e=document.createElement('button');e.innerHTML=stI('st-book')+stEsc(t);e.onclick=()=>{const ok=t===right;if(ok)good++;for(const x of A.children){x.disabled=true;if(x.textContent===right)x.classList.add('yes')}if(!ok)e.classList.add('no');haptic(ok?'good':'hurt');setTimeout(()=>{if(++n<5)ask();else done()},ok?650:1500)};A.append(e)}
+  if(help){const e=document.createElement('button');e.innerHTML=stI('save')+'Открыть конспект';e.onclick=()=>{help=false;e.remove();let k=0;for(const x of A.children)if(x.textContent!==right&&k<2&&A.children.length-k>2){x.disabled=true;k++}};b.querySelector('.st-acts').append(e)}},
+ done=()=>{const v=good<3?2:good,k='1-'+s+'-'+i;ST.ex[k]=Math.max(ST.ex[k]||0,v);ST.exAt=stSlot();if(v>2)lifeAdd(v,0,'Экзамен сдан');const all=stPassed(1,s);if(all&&s){ST.c=2;ST.w0=LIFE.s}studyKeep();
+  stShow(`<header><b>${name}: ${v}</b></header><p class="st-say">${v===2?'Верных ответов '+good+' из 5. Не страшно: пересдача в следующую часть дня.':all?s?'Летняя сессия сдана. Ты переведён на второй курс!':'Зимняя сессия сдана. Впереди летняя!':'Верных ответов '+good+' из 5. Оценка уже в зачётке.'}</p><div class="st-acts"><button data-x class="main">${stI('check')}Хорошо</button></div>`)};ask()}
+/* ---------- the study wakes up last, when everything it speaks about is there ---------- */
+try{studyTake(JSON.parse(localStorage.getItem('bratva-study')||'null'))}catch{}
+if(ST.u&&REG.acc?.u&&ST.u!==REG.acc.u)Object.assign(ST,ST_NEW());
+CH.next=150+Math.random()*150;addEventListener('pagehide',()=>{if(ST.on)studyKeep(false)});
 /* ---------- every button of every menu has its own picture. The words of a button choose the picture ---------- */
 {const L=(d,f='')=>[d,f],C=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}'/>`,D=(x,y,r=1.2)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
 const P={ 
@@ -7235,12 +7805,35 @@ const P={
 const url=([d,f])=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/>${f}</svg>`).replace(/'/g,'%27')}")`,st=document.createElement('style');
 st.textContent=Object.entries(P).map(([k,v])=>`.s-${k}{--i:${url(v)}}`).join('\n');document.head.append(st);
 // the words -> the picture; the first line that fits wins
-const W=[[/^радио/i,'music'],[/созвон/i,'phone'],[/админ|^права$/i,'shield'],[/братв/i,'star'],[/^управлять/i,'arrange'],[/^свернуть/i,'small'],[/^принять бой|^впустить/i,'check'],[/^не сейчас/i,'ban'],[/^выгнать/i,'out'],[/^в этой комнате/i,'door'],[/^все (игроки|зарег)/i,'crew'],[/^все$/i,'globe'],[/^апперкот/i,'jump'],[/^бросок/i,'again'],[/^подсечка/i,'shoe'],[/^рука/i,'fist'],[/^нога/i,'leg'],[/^блок/i,'shield'],[/^супер(\s|$|пр)/i,'super'],[/^(войти|играть)$|^играть дальше|^в кампус$|^на старт|^начать|^поехали/i,'play'],[/^выйти|^выход|прервать/i,'out'],[/по сети/i,'globe'],[/(^|\s)бот/i,'bot'],[/^парень|^мужч/i,'man'],[/^девушка|^женщ/i,'woman'],[/^бров/i,'brow'],[/^глаза?$/i,'eyes'],[/^губы/i,'lips'],[/^нос/i,'nose'],[/^уши/i,'ears'],[/^кожа/i,'drop'],[/^овал/i,'oval'],[/^основа/i,'face'],[/^(возле|перед|сзади|у входа)/i,'broom'],[/против компьютера|компьютер/i,'bot'],[/^вдво[её]м|^двое/i,'two'],[/кубок|турнир|лучшие|рекорд/i,'cup'],[/профил|сменить ник|никнейм/i,'user'],[/свой герой|сменить героя|^герои?$|создать/i,'hero'],[/^выйти|^выход|прервать/i,'out'],[/^назад|^отмена|не сейчас|не надо|^вернуть$/i,'back'],[/^закрыть|убрать метку|^удалить/i,'close'],[/^готово|^сохранить$|^да\b|^разрешить|^принять|^хорошо|^понятно/i,'check'],[/ссылк|в chrome/i,'link'],[/другая комната|комнат[ыау]? друз|^комнат|общая/i,'door'],[/новая|создать комнату|добавить/i,'plus'],[/парол|закрыт/i,'lock'],[/открыть в браузере/i,'link'],[/открыт/i,'open'],[/почт|жалоб/i,'mail'],[/забан|^бан|отказать/i,'ban'],[/гонк|трасс|круг|реванш гон/i,'flag'],[/реванш|ещ[её] раз|заново|переснять|повтор/i,'again'],[/бой|удар на|поединок/i,'fight'],[/рейтинг/i,'star'],[/деньг|₽|мой сч[её]т/i,'coin'],[/куда поехать|^карта/i,'map'],[/ехать самому/i,'route'],[/перенестись/i,'jump'],[/с высоты/i,'sky'],[/главное меню/i,'home'],[/обычный экран/i,'small'],[/весь экран/i,'full'],[/другую машину|^машин|гараж/i,'car'],[/клавиш/i,'keys'],[/^игра$/i,'game'],[/расставить/i,'arrange'],[/^кнопки$/i,'btns'],[/при[её]мы/i,'moves'],[/^нет$/i,'none'],[/^тихо/i,'low'],[/^средне|^средн/i,'mid'],[/^громко/i,'loud'],[/^сама$/i,'auto'],[/^быстр/i,'fast'],[/^красив/i,'gem'],[/^лето/i,'sun'],[/^осень/i,'leaf'],[/^зима/i,'snow'],[/^московск/i,'tower'],[/^день/i,'sun'],[/^вечер/i,'dusk'],[/^ночь/i,'moon'],[/60 кадров/i,'bolt'],[/не греть/i,'cool'],[/^л[её]гкая/i,'soft'],[/^сильная/i,'hard'],[/^джойстик/i,'stick'],[/^наклон/i,'tilt'],[/^выключен/i,'off'],[/^включ[её]н/i,'check'],[/^слева/i,'left'],[/^справа/i,'right'],[/^горизонтально/i,'land'],[/^как держу/i,'free'],[/микрофон/i,'mic'],[/чат|сообщен|написать/i,'chat'],[/^привет/i,'hi'],[/^иди сюда/i,'come'],[/^погнали/i,'bolt'],[/^подожди/i,'wait'],[/^пока/i,'hi'],[/фото|файл/i,'photo'],[/камер|селфи|сн[ия]т|снимок/i,'camera'],[/случайн/i,'dice'],[/сохран/i,'save'],[/сброс|отменить/i,'undo'],[/л[её]гк/i,'easy'],[/обычн|нормальн/i,'norm'],[/сложн|тяж[её]л|мастер|ж[её]стк/i,'evil'],[/волос|прич[её]ск/i,'hair'],[/лицо|крупный|глаз/i,'face'],[/полный рост|тело|фигур/i,'body'],[/одежд|образ/i,'shirt'],[/голов|шапк/i,'hat'],[/обув/i,'shoe'],[/вещи|очки/i,'glass'],[/супер/i,'super'],[/джеки/i,'dog'],[/метл|подмести|отработ|снег|тачк|контейнер/i,'broom'],[/врем/i,'clock'],[/подробн|справк|помощ/i,'info']];
+const W=[[/^радио/i,'music'],[/^бои$/i,'fight'],[/^часы работы/i,'clock'],[/^диана/i,'woman'],[/созвон/i,'phone'],[/админ|^права$/i,'shield'],[/братв/i,'star'],[/^управлять/i,'arrange'],[/^свернуть/i,'small'],[/^принять бой|^впустить/i,'check'],[/^не сейчас/i,'ban'],[/^выгнать/i,'out'],[/^в этой комнате/i,'door'],[/^все (игроки|зарег)/i,'crew'],[/^все$/i,'globe'],[/^апперкот/i,'jump'],[/^бросок/i,'again'],[/^подсечка/i,'shoe'],[/^рука/i,'fist'],[/^нога/i,'leg'],[/^блок/i,'shield'],[/^супер(\s|$|пр)/i,'super'],[/^(войти|играть)$|^играть дальше|^в кампус$|^на старт|^начать|^поехали/i,'play'],[/^выйти|^выход|прервать/i,'out'],[/по сети/i,'globe'],[/(^|\s)бот/i,'bot'],[/^парень|^мужч/i,'man'],[/^девушка|^женщ/i,'woman'],[/^бров/i,'brow'],[/^глаза?$/i,'eyes'],[/^губы/i,'lips'],[/^нос/i,'nose'],[/^уши/i,'ears'],[/^кожа/i,'drop'],[/^овал/i,'oval'],[/^основа/i,'face'],[/^(возле|перед|сзади|у входа)/i,'broom'],[/против компьютера|компьютер/i,'bot'],[/^вдво[её]м|^двое/i,'two'],[/кубок|турнир|лучшие|рекорд/i,'cup'],[/профил|сменить ник|никнейм/i,'user'],[/свой герой|сменить героя|^герои?$|создать/i,'hero'],[/^выйти|^выход|прервать/i,'out'],[/^назад|^отмена|не сейчас|не надо|^вернуть$/i,'back'],[/^закрыть|убрать метку|^удалить/i,'close'],[/^готово|^сохранить$|^да\b|^разрешить|^принять|^хорошо|^понятно/i,'check'],[/ссылк|в chrome/i,'link'],[/другая комната|комнат[ыау]? друз|^комнат|общая/i,'door'],[/новая|создать комнату|добавить/i,'plus'],[/парол|закрыт/i,'lock'],[/открыть в браузере/i,'link'],[/открыт/i,'open'],[/почт|жалоб/i,'mail'],[/забан|^бан|отказать/i,'ban'],[/гонк|трасс|круг|реванш гон/i,'flag'],[/реванш|ещ[её] раз|заново|переснять|повтор/i,'again'],[/бой|удар на|поединок/i,'fight'],[/рейтинг/i,'star'],[/деньг|₽|мой сч[её]т/i,'coin'],[/куда поехать|^карта/i,'map'],[/ехать самому/i,'route'],[/перенестись/i,'jump'],[/с высоты/i,'sky'],[/главное меню/i,'home'],[/обычный экран/i,'small'],[/весь экран/i,'full'],[/другую машину|^машин|гараж/i,'car'],[/клавиш/i,'keys'],[/^игра$/i,'game'],[/расставить/i,'arrange'],[/^кнопки$/i,'btns'],[/при[её]мы/i,'moves'],[/^нет$/i,'none'],[/^тихо/i,'low'],[/^средне|^средн/i,'mid'],[/^громко/i,'loud'],[/^сама$/i,'auto'],[/^быстр/i,'fast'],[/^красив/i,'gem'],[/^лето/i,'sun'],[/^осень/i,'leaf'],[/^зима/i,'snow'],[/^московск/i,'tower'],[/^день/i,'sun'],[/^вечер/i,'dusk'],[/^ночь/i,'moon'],[/60 кадров/i,'bolt'],[/не греть/i,'cool'],[/^л[её]гкая/i,'soft'],[/^сильная/i,'hard'],[/^джойстик/i,'stick'],[/^наклон/i,'tilt'],[/^выключен/i,'off'],[/^включ[её]н/i,'check'],[/^слева/i,'left'],[/^справа/i,'right'],[/^горизонтально/i,'land'],[/^как держу/i,'free'],[/микрофон/i,'mic'],[/чат|сообщен|написать/i,'chat'],[/^привет/i,'hi'],[/^иди сюда/i,'come'],[/^погнали/i,'bolt'],[/^подожди/i,'wait'],[/^пока/i,'hi'],[/фото|файл/i,'photo'],[/камер|селфи|сн[ия]т|снимок/i,'camera'],[/случайн/i,'dice'],[/сохран/i,'save'],[/сброс|отменить/i,'undo'],[/л[её]гк/i,'easy'],[/обычн|нормальн/i,'norm'],[/сложн|тяж[её]л|мастер|ж[её]стк/i,'evil'],[/волос|прич[её]ск/i,'hair'],[/лицо|крупный|глаз/i,'face'],[/полный рост|тело|фигур/i,'body'],[/одежд|образ/i,'shirt'],[/голов|шапк/i,'hat'],[/обув/i,'shoe'],[/вещи|очки/i,'glass'],[/супер/i,'super'],[/джеки/i,'dog'],[/метл|подмести|отработ|снег|тачк|контейнер/i,'broom'],[/врем/i,'clock'],[/подробн|справк|помощ/i,'info']];
 const iconFor=t=>{for(const [r,k] of W)if(r.test(t))return k;return''};window.iconFor=iconFor;
 const skip='#disc,#select0,#select1,.char,#dock,#people,#talk,.actions,#bigMap .tools,.ib,.shut,#pads,#mechStrip,.paints,#trickList,#lifeChip,.tile,.sw,#sayTo,#sayFast,#talkFast,#meet,#note';
 function dress1(b){if(b.closest(skip)||b.querySelector(':scope>i,:scope>img,:scope>canvas,:scope>svg'))return;const t=b.textContent.trim();if(t.length<2)return;let k=iconFor(t);if(!k&&b.closest('#talkWith'))k='user';if(!k){b.dataset.bare=1;return}const i=document.createElement('i');i.className='bi s-'+k;b.prepend(i);delete b.dataset.bare;b.classList.add('iconed')}
 const all=r=>{if(r.nodeType!==1)return;if(r.matches('button,a.btn,#outBtn'))dress1(r);else for(const b of r.querySelectorAll('button,#outBtn'))dress1(b)};all(document.body);
 let todo=new Set(),queued=false;new MutationObserver(l=>{for(const m of l){if(m.type==='childList'){const b=m.target.closest?.('button');if(b)todo.add(b);else for(const n of m.addedNodes)if(n.nodeType===1)todo.add(n)}}if(todo.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;const q=todo;todo=new Set();for(const n of q)if(n.isConnected)all(n)})}}).observe(document.body,{childList:true,subtree:true});}
+/* ---------- what is what: explanations in the main menu, in the choice of a fight and in the list of moves ---------- */
+{// the words stand in an attribute, because net.js writes its own text into the button
+const ABOUT={start:'гулять, ездить и зарабатывать',netBtn:'с друзьями в одной комнате',raceBtn:'трасса, машина и соперники',duel:'один бой, соперника выбираешь сам',cup:'6 боёв подряд, в конце кубок',regBtn:'никнейм и вход в аккаунт',introFull:'убрать строку браузера',allBtn:'список и права',outBtn:'там работает вход через Google'};
+setTimeout(()=>{for(const id in ABOUT)if($(id))$(id).dataset.about=ABOUT[id]});   // some of the lines are made later than this file runs
+
+const was=selection;selection=(two,tournament=false)=>{was(two,tournament);if($('choose').hidden)return;
+ $('vs').textContent=tournament?'Турнир':two?'Вдвоём':'Поединок';
+ $('chooseAbout').textContent=tournament?'6 боёв подряд против братвы':'Один бой до двух побед'};
+const about=document.createElement('p');about.id='chooseAbout';$('vs').after(about);
+document.querySelector('#choose>small').hidden=true;
+document.querySelector('#choose .tip').textContent='Ходить: A D, прыжок W, присесть S. Удары: J K U I O, блок L, суперудар: пробел. Всё это есть в бою под кнопкой «Приёмы»';
+
+// after a fight there are two ways on, on a phone the way out was hidden in the settings
+const out=document.createElement('button');out.id='againOut';out.type='button';out.textContent='В кампус';out.onclick=()=>$('exitRing').click();$('again').after(out);
+
+// the list of moves: the names of the buttons on a phone, the keys on a computer
+const MOVES=PHONE?[['Идти, рывок','Джойстик в сторону, рывок: два раза быстро'],['Прыжок, присесть','Джойстик вверх, джойстик вниз'],['Удар рукой','«Рука», три раза подряд: серия'],['Удар ногой','«Нога»'],['Низкий удар','Джойстик вниз и «Рука» или «Нога»'],['Удар в прыжке','Джойстик вверх, потом «Рука» или «Нога»'],['Апперкот','«Апперкот»'],['Бросок, блок от него не спасает','«Бросок» вблизи'],['Подсечка','«Подсечка»'],['Блок, нижний блок','Держи «Блок», вниз и «Блок»'],['Суперудар','«Супер», когда шкала полная']]
+ :[['Идти, рывок','A D, рывок: два раза быстро'],['Прыжок, присесть','W, S'],['Удар рукой','J, три раза подряд: серия'],['Удар ногой','K'],['Низкий удар','S и J или K'],['Удар в прыжке','W, потом J или K'],['Апперкот','U'],['Бросок, блок от него не спасает','I вблизи'],['Подсечка','O'],['Блок, нижний блок','L, S и L'],['Суперудар','Пробел, когда шкала полная']];
+const help=$('moveHelp'),t=document.createElement('table');for(const row of MOVES){const r=t.insertRow();for(const c of row)r.insertCell().textContent=c}help.querySelector('table').replaceWith(t);
+const say=['Нижняя шкала растёт от ударов, своих и чужих. Полная шкала даёт суперудар. От чужого суперудара держи блок: урон меньше.','Суперудары: '+names.slice(0,7).map((n,i)=>n+' «'+(s=>s[0]+s.slice(1).toLowerCase())(movesSuperName[movesByHero[i]]||'Сессия')+'»').join(', ')+'. У своего героя общий суперудар «Сессия». Хочешь личный, напиши Коле.','Улицы и пруд: © участники OpenStreetMap.'];
+help.querySelector('p').replaceChildren(...say.flatMap((s,i)=>i?[document.createElement('br'),s]:[s]));
+{const h=document.createElement('header'),b=document.createElement('b');b.textContent='Приёмы';h.append(b,$('helpClose'));help.prepend(h)}
+}
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
 const studio=new T.Scene(),eye=new T.PerspectiveCamera(33,1,.04,25);
@@ -7355,17 +7948,17 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  if(SIT.at&&(delta.lengthSq()>0||keys.has('Space')))sitUp();if(lifeHold())delta.set(0,0,0);siteWalk(delta);let pressed=delta.lengthSq()>0;const face=Math.atan2(delta.x,delta.z);
  if(mech.driving){mech.update(dt);moving=sprint=false;}
  else if(SPORT.on){mech.update(dt);CAM.base=null;const step=sportWalk(dt,delta,held('ShiftLeft','ShiftRight'));moving=step.moving;sprint=step.sprint}
- else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;camTrail(dt,now,pressed,face)}
+ else{mech.update(dt);const step=mech.walk(dt,delta,!lifeSlow()&&!stHungry()&&(held('ShiftLeft','ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94));moving=step.moving;sprint=step.sprint;camTrail(dt,now,pressed,face)}
  const nearest=metas.reduce((a,b)=>Math.hypot(player.x-b.x,player.z-b.z)<Math.hypot(player.x-a.x,player.z-a.z)?b:a);
  near=Math.hypot(player.x-nearest.x,player.z-nearest.z)<3.25?nearest:null;if($('inspect').hidden===!!near)$('inspect').hidden=!near;
- $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(campus.north.street(player.x,player.z)||'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6;$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
+ $('place').textContent=(Math.abs(player.x)<4&&Math.abs(player.z)<5.9)?'Вестибюль':near?.title||(campus.north.street(player.x,player.z)||'Заокский университет');if(now>noticeUntil){$('note').hidden=!near||player.z<6||mech.driving;$('note').classList.add('near');$('note').textContent=near?(PHONE?'':'E / ')+'Осмотреть · '+near.title:'';}
  if(pressed)overview=false;if(pressed||overview||mech.driving)portraitMode=false;
  if(portraitMode){mark.visible=true;tmp.set(player.x+Math.sin(mark.rotation.y+faceYaw)*faceZoom*3.35,1.82*body.scale.y+jump+faceHeight,player.z+Math.cos(mark.rotation.y+faceYaw)*faceZoom*3.35);camPos.lerp(tmp,Math.min(1,dt*8.5));aim.set(player.x,1.81*body.scale.y+jump,player.z);}
  else if(SPORT.on)sportCam(dt,camPos,aim);
  else if(!overview)mech.follow(dt,camPos,aim);
  else if(!mech.driving)mark.visible=!mech.firstPerson;
  }else{camPos.set(-11+Math.sin(t*.14)*1.6,4.2,27.4);aim.set(-1,6,4);}
- const rail=campus.north.railway;rail.foot=jump+floorY;if(!mech.driving){if(rail.carry&&rail.flat&&jump===0&&Math.abs(floorY-rail.lift(player.x,player.z))<.1&&rail.onFlat(player.x,player.z)){player.x+=rail.carry[0];player.z+=rail.carry[1]}const q=rail.touch(player.x,player.z,.32,rail.foot);if(q){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=mech.driving?mech.carY:campus.north.ground(player.x,player.z),up=lift-floorY;if(mech.driving)floorY=lift;else if(jump>0&&Math.abs(up)>.25){const n=Math.max(0,jump-up);floorY+=jump-n;jump=n}else floorY+=up*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);lifeStep(dt);tripStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();lifeAfter(dt);nickAbove();if(NET.on)netSeats();
+ const rail=campus.north.railway;rail.foot=jump+floorY;if(!mech.driving){if(rail.carry&&rail.flat&&jump===0&&Math.abs(floorY-rail.lift(player.x,player.z))<.1&&rail.onFlat(player.x,player.z)){player.x+=rail.carry[0];player.z+=rail.carry[1]}const q=rail.touch(player.x,player.z,.32,rail.foot);if(q){player.x+=q[0]*q[2];player.z+=q[1]*q[2]}}const lift=mech.driving?mech.carY:campus.north.ground(player.x,player.z),up=lift-floorY;if(mech.driving)floorY=lift;else if(jump>0&&Math.abs(up)>.25){const n=Math.max(0,jump-up);floorY+=jump-n;jump=n}else floorY+=up*Math.min(1,dt*14);if(duel)floorY=0;mark.position.copy(player);mark.position.y=jump+floorY;if(started){mech.body();if(mechAnim?.swim)WORLD.lay(mark,mechAnim.swim,mark.rotation.y);mech.peopleStep(dt);mech.hud();}else mech.peopleStep(dt);lifeStep(dt);tripStep(dt);studyStep(dt);pose(dt,moving,sprint,jump,t);mech.seat();lifeAfter(dt);studyAfter(dt);nickAbove();if(NET.on)netSeats();
  shadow.position.y=.104+(MFK.now?floorY-.07:0);shadow.position.x=player.x;shadow.position.z=player.z;shadow.material.opacity=(WORLD.frozen?.55:1)*(1-jump*.38)*(1-(mechAnim?.swim?.deep||0));
  pins.forEach((p,i)=>{p.pin.position.y=.75+Math.sin(t*2.3+i)*.15;p.pin.rotation.y=t+i;p.pin.visible=!seen.has(metas[i].id);});
  if(overview){
