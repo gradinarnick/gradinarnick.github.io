@@ -3071,12 +3071,12 @@ if(renderer.isWebGLRenderer){movesByHero[0]='broiler';setTimeout(broilerLoad,140
 /* The bodies of the brotherhood by their own measures: height in metres, then how far each part differs from the common figure.
    w — width, d — depth of the trunk at the hips, the waist, under the chest, at the chest; the rest in metres or as a factor */
 const BODIES=[
- {h:1.81,sh:.012,w:[1.05,1.05,1.08,1.10],d:[1.10,1.08,1.10,1.12],belly:0,   pec:.010,lat:.012,neck:1.15,up:1.27,fore:1.16,delt:.014,thigh:1.14,quad:.012,ham:.026,calf:1.12,calfB:.024,glute:.014},   // Марк: 95 кг, подкачан, икры и бицепс бедра
+ {h:1.81,sh:.010,w:[1.10,1.17,1.12,1.10],d:[1.10,1.10,1.10,1.11],belly:0,   pec:.004,lat:.008,neck:1.15,up:1.33,fore:1.27,bi:.015,delt:.012,thigh:1.12,quad:.010,ham:.024,calf:1.12,calfB:.023,glute:.012},   // Марк: 95 кг, подкачан, икры и бицепс бедра, пояс не узкий
  {h:1.80,sh:.002,w:[1.05,1.08,1.03,1.01],d:[1.06,1.06,1.03,1.02],belly:.044,pec:0,   lat:0,   neck:1.05,up:1.04,fore:1.03,delt:0,   thigh:1.04,quad:0,   ham:0,   calf:1.02,calfB:.003,glute:.004},   // Пол: небольшой пузик
- {h:1.85,sh:.024,w:[1.01,.95,1.08,1.17],d:[1.05,.97,1.10,1.18],belly:0,     pec:.024,lat:.024,neck:1.18,up:1.38,fore:1.22,delt:.020,thigh:1.17,quad:.016,ham:.014,calf:1.12,calfB:.015,glute:.010},   // Кэрюссо: атлет
- {h:1.87,sh:.024,w:[1.17,1.25,1.20,1.15],d:[1.18,1.22,1.18,1.14],belly:.056,pec:.006,lat:.012,neck:1.17,up:1.24,fore:1.17,delt:.012,thigh:1.18,quad:.006,ham:.006,calf:1.10,calfB:.007,glute:.012},   // Сергей: широкий, около 100 кг, пузик
- {h:1.78,sh:0,   w:[.89,.84,.87,.92],d:[.87,.81,.84,.87],belly:-.008,       pec:0,   lat:.004,neck:.93,up:.90,fore:.95,delt:.005,thigh:.84,quad:0,   ham:.003,calf:.94,calfB:.004,glute:0},            // Сэм: 70 кг, сухой и жилистый
- {h:0,   sh:.024,w:[.93,.86,.90,.97],d:[.93,.87,.86,.86],belly:-.004,       pec:-.010,lat:.006,neck:1.0,up:1.02,fore:1.0,delt:.010,thigh:.95,quad:0,   ham:0,   calf:.98,calfB:0,   glute:0},           // Тим: широкие плечи, узкая талия, плоская грудь
+ {h:1.86,sh:.010,w:[.98,1.0,1.05,1.09],d:[1.02,1.0,1.06,1.07],belly:0,      pec:.002,lat:.014,neck:1.15,up:1.30,fore:1.19,bi:.010,delt:.012,thigh:1.05,quad:.008,ham:.008,calf:1.08,calfB:.012,glute:.006},   // Кэрюссо: атлет, грудь без острых углов
+ {h:1.885,sh:.006,w:[1.06,1.15,1.09,1.05],d:[1.08,1.13,1.08,1.05],belly:.048,pec:0,  lat:.002,neck:1.09,up:1.08,fore:1.07,delt:.002,thigh:1.03,quad:0,  ham:0,   calf:1.03,calfB:.002,glute:.004},   // Сергей: самый высокий, крупный, пузик, ноги прямые
+ {h:1.78,sh:0,   w:[.89,.84,.87,.92],d:[.87,.81,.84,.87],belly:-.008,       pec:0,   lat:.004,neck:.93,up:.90,fore:.97,bi:.005,delt:.005,thigh:.84,quad:0,   ham:.003,calf:.94,calfB:.004,glute:0},            // Сэм: 70 кг, сухой и жилистый
+ {h:1.82,   sh:.024,w:[.93,.86,.90,.97],d:[.93,.87,.86,.86],belly:-.004,       pec:-.010,lat:.006,neck:1.0,up:.95,fore:1.03,bi:.008,delt:.008,thigh:.95,quad:0,   ham:0,   calf:.98,calfB:0,   glute:0},           // Тим: широкие плечи, узкая талия, плоская грудь
  {h:1.76,sh:-.012,w:[.91,.91,.88,.89],d:[.90,.90,.86,.86],belly:.026,       pec:-.006,lat:0,  neck:.92,up:.81,fore:.87,delt:-.004,thigh:.85,quad:0,  ham:0,   calf:.86,calfB:0,   glute:-.004}];      // Клаус: худой, лёгкий пузик
 const BODY_TALL=1.88,broTall=id=>BODIES[id]?.h?BODIES[id].h/BODY_TALL:1,broRow=[[.93,0],[1.10,1],[1.23,2],[1.37,3]],
  broAt=(a,y)=>{if(y<=broRow[0][0])return a[0];for(let i=1;i<4;i++)if(y<=broRow[i][0])return a[i-1]+(a[i]-a[i-1])*meStep(broRow[i-1][0],broRow[i][0],y);return a[3]},broHill=(y,c,s)=>Math.exp(-(((y-c)/s)**2));
@@ -3084,24 +3084,25 @@ function broMove(B){
  const armP=[[.2216,1.4994,.0229],[.267,1.232,.0175],[.2864,.9555,.0562]],legP=[[.117,1.002,-.004],[.1627,.5475,.0328],[.2095,.0836,.0202]],
   axis=(P,y)=>{const [a,b]=y>P[1][1]?[P[0],P[1]]:[P[1],P[2]],t=Math.max(-.3,Math.min(1.2,(y-a[1])/(b[1]-a[1])));return[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]},
   armX=B.sh+.16*(broAt(B.w,1.3)-1)+Math.max(0,B.lat)*.5+(B.up-1)*.022,hip=.09*(B.w[0]-1);
- return(x,y,z,arm)=>{const s=x<0?-1:1,a=x*s,top=1-meStep(1.45,1.55,y),front=meStep(-.02,.07,z),back=1-meStep(-.08,.0,z);
+ return(x,y,z,arm,shirt)=>{const s=x<0?-1:1,a=x*s,top=1-meStep(1.45,1.55,y),front=meStep(-.02,.07,z),back=1-meStep(-.08,.0,z);
   // trunk
   let X=x*(1+(broAt(B.w,y)-1)*top)+s*B.sh*meStep(1.24,1.46,y)*(1-meStep(1.52,1.57,y))*meStep(.05,.2,a),Z=-.005+(z+.005)*(1+(broAt(B.d,y)-1)*top);
   X+=s*B.lat*broHill(y,1.33,.09)*meStep(.09,.17,a);
   Z+=B.belly*broHill(y,1.075,y>1.075?.135:.095)*front*Math.max(0,1-(x/.21)**2);
   Z+=B.pec*(broHill(y,1.375,.062)*(a<.02?.55+a*22:1)*Math.max(0,1-(Math.max(0,a-.085)/.11)**2))*front;
   Z-=B.glute*broHill(y,.955,.075)*back*broHill(a,.085,.075);
+  if(arm<.5){const hem=shirt?.075*(1-meStep(.98,1.13,y)):0,hipIn=shirt?0:.075*broHill(y,.905,.075)*meStep(.09,.16,a);X*=1+hem-hipIn;Z=-.005+(Z+.005)*(1+hem*1.15-hipIn*.5)}
   // neck, together with the skin of the head mesh
   const nk=1+(B.neck-1)*meStep(1.47,1.56,y)*(1-meStep(1.60,1.675,y));X*=nk;Z=.004+(Z-.004)*nk;
   if(y<.95){const [ax,az]=axis(legP,y),q=1-meStep(.70,.95,y),th=meStep(.50,.66,y),cf=(1-meStep(.44,.56,y))*meStep(.10,.24,y),k=1+(B.thigh-1)*th+(B.calf-1)*cf,u=a-ax,inner=u<0?.3+.7*(1-meStep(.45,.72,y)):1;
-   let LX=ax+hip-.048*Math.min(1,(.95-y)/.87)+u*(1+(k-1)*inner),LZ=az+(z-az)*k;const b=meStep(.0,.06,az-z),f=meStep(.0,.06,z-az);
+   let LX=(ax+hip+u*(1+(k-1)*inner))*(1-.075*broHill(y,.905,.075)*meStep(.09,.16,a))-.048*Math.min(1,(.95-y)/.87),LZ=az+(z-az)*k;const b=meStep(.0,.06,az-z),f=meStep(.0,.06,z-az);
    LZ-=B.ham*broHill(y,.70,.105)*b+B.calfB*broHill(y,.385,.085)*b;LZ+=B.quad*broHill(y,.74,.12)*f;LX+=(B.calfB*.35*broHill(y,.39,.09)+B.ham*.22*broHill(y,.70,.12))*Math.sign(u)*Math.min(1,Math.abs(u)/.05);
    X+=(s*LX-X)*q;Z+=(LZ-Z)*q}
   if(arm>0){const [ax,az]=axis(armP,y),up=meStep(1.20,1.29,y),fo=(1-up)*meStep(.985,1.06,y),k=1+(B.up-1)*up*(.72+.28*broHill(y,1.36,.07))+(B.fore-1)*fo*(.55+.45*broHill(y,1.17,.07)),u=a-ax;
-   let AX=ax+armX+u*k,AZ=az+(z-az)*k;AX+=B.delt*broHill(y,1.455,.05)*meStep(-.02,.05,u);AZ+=(B.up-1)*.03*broHill(y,1.35,.05)*meStep(0,.04,z-az);X+=(s*AX-X)*arm;Z+=(AZ-Z)*arm}
+   let AX=ax+armX+u*k,AZ=az+(z-az)*k;AX+=B.delt*broHill(y,1.455,.05)*meStep(-.02,.05,u);AZ+=(B.bi||0)*broHill(y,1.345,.048)*meStep(-.005,.035,z-az)-(B.bi||0)*.6*broHill(y,1.375,.06)*meStep(-.005,.035,az-z);X+=(s*AX-X)*arm;Z+=(AZ-Z)*arm}
   return[X,y,Z]}}
-function broShape(geo,id,rest=MARK3D.meta.bones){const B=BODIES[id];if(!B)return null;const p=geo.attributes.position,si=geo.attributes.skinIndex.array,sw=geo.attributes.skinWeight.array,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=broMove(B);
- for(let i=0;i<p.count;i++){let arm=0;for(let k=0;k<4;k++)arm+=sw[i*4+k]*isArm[si[i*4+k]];const q=move(p.getX(i),p.getY(i),p.getZ(i),Math.min(1,arm));p.setXYZ(i,q[0],q[1],q[2])}
+function broShape(geo,id,rest=MARK3D.meta.bones){const shirtN=rest===MARK3D.meta.bones?MARK3D.meta.body[0].n:0;const B=BODIES[id];if(!B)return null;const p=geo.attributes.position,si=geo.attributes.skinIndex.array,sw=geo.attributes.skinWeight.array,names=Object.keys(MARK3D.meta.bones),isArm=names.map(n=>/^(arm|elbow|palm)/.test(n)?1:/^clav/.test(n)?.35:0),move=broMove(B);
+ for(let i=0;i<p.count;i++){let arm=0;for(let k=0;k<4;k++)arm+=sw[i*4+k]*isArm[si[i*4+k]];const q=move(p.getX(i),p.getY(i),p.getZ(i),Math.min(1,arm),i<shirtN);p.setXYZ(i,q[0],q[1],q[2])}
  const bones={};for(const k in rest){const [x,y,z]=rest[k];bones[k]=/^(neck|head|hips|spine|chest)$/.test(k)?[x,y,z]:move(x,y,z,/^(arm|elbow|palm)/.test(k)?1:0)}geo.computeVertexNormals();return bones}
 /* ---------- own hero, part two: wardrobe catalogue, assembly of the dressed hero (wardrobe.js holds the body and the cloth) ---------- */
 // cfg.wear: slot -> [item, colour, second colour, pattern]; slots without an entry are empty.
@@ -7085,7 +7086,7 @@ function crPortrait(){
   renderer.setViewport(v);renderer.setScissor(s);renderer.setScissorTest(st);renderer.shadowMap.autoUpdate=au;crStage.sc.remove(g);actors.delete(g);a.model.geometry.dispose();a.model.skeleton.dispose();
   const url=c.toDataURL('image/webp',.86);portraitUrl[ME_ID]=url;const im=$('disc').querySelectorAll('img')[ME_ID];if(im)im.src=url;const b=$('disc').querySelectorAll('b')[ME_ID];if(b)b.textContent=names[ME_ID];if(selected===ME_ID)mechCard();return true}catch(e){console.warn(e);return false}}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=106;
+const UI_VERSION=107;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
