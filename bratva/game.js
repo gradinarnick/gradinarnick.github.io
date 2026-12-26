@@ -7667,7 +7667,7 @@ function lkBox(){const box=document.createElement('div');box.className='item loo
  const o=M[LK.at];if(o){const r=document.createElement('div');r.className='chips';const bt=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;r.append(b)};if(o.h&&BW.edit<0)bt('Весь герой',()=>lkPut(o,true),'on');bt('Только одежда',()=>lkPut(o,false),o.h&&BW.edit<0?'':'on');bt('Заменить этим',()=>lkSave(LK.at));bt('Удалить',()=>{M.splice(LK.at,1);LK.at=-1;lkStore(M);crPage()});box.append(r)}
  return box}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=114;
+const UI_VERSION=115;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -8138,7 +8138,7 @@ function facSet(k){const was=ST.fac;ST.fac=k;if(REG.acc)ST.u=REG.acc.u;facForm.h
 // after the nickname; who has chosen already goes straight on
 const facFirst=then=>facOk(ST.fac)?then?.():facAsk(then);
 // who registered before the faculties is asked once, when he is free
-let facLate=2;function facStep(roam){if(facOk(ST.fac)||!roam||!REG.me?.n||NET_CONFIG.test&&!window.FAC_TEST||!regBox.hidden||!stShut()||NET.ask)return;if(--facLate<0)facAsk(()=>{if(!ST.on)stStart()})}
+let facLate=2;function facStep(roam){if(CO.on||MIS.m||facOk(ST.fac)||!roam||!REG.me?.n||NET_CONFIG.test&&!window.FAC_TEST||!regBox.hidden||!stShut()||NET.ask)return;if(--facLate<0)facAsk(()=>{if(!ST.on)stStart()})}
 /* ---------- places of the study: simple figures, the canteen, the service in Skydom ---------- */
 // many small parts in one mesh; every part has its own colour
 function stMerge(parts){const P=[],N=[],C=[],I=[],m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),n3=new T.Matrix3(),c=new T.Color();
@@ -9190,6 +9190,116 @@ function dayTiles(){const d=document.createElement('section');d.className='day';
  d.append(h,g);return d}
 {const was=misOpen;misOpen=function(){was();const w=misEl.misWin;if(!w.hidden&&DAY.l.length)w.querySelector('.box>header').after(dayTiles())}}
 {const was=misBar;misBar=function(){was();const e=misEl.misBar,o=DAY.l.find(q=>!q.ok);if(MIS.m||MIS.hide||misNext()||!o||!misFree()||MIS.talk)return;e.hidden=false;const [small,big]=e.querySelectorAll('small,b');misText(small,'Задание дня');misText(big,dayText(o));misText(e.querySelector('em'),dayPart(o));e.classList.remove('hot')}}
+/* ---------- missions for two friends in one room ----------
+   The one who invites is the host: he counts, the friend shows what the host has sent. Letters {k:'co',a:..}:
+   ask m | yes | no b | off | s (the state) | say v (a word of the navigator) | end w */
+const CO_LIST={
+ plates:{name:'Две кнопки',icon:'two',text:'Встаньте на две кнопки одновременно, каждый на свою.',time:170,goal:'Встань на кнопку, пока друг стоит на второй',
+  pts:[[[-13,27],[13,27]],[[-21,14],[24,13]],[[-22,-13],[26,-13]],[[-31,-10],[8,-31]],[[-6,-44],[29,-32]]]},
+ guide:{name:'Штурман',icon:'wheel',text:'Один ведёт и не видит дороги. Второй сидит рядом, видит ворота и подсказывает.',time:260,goal:'Проедьте все ворота',
+  pts:[[-130,56],[-342,131],[-605,213],[-862,93],[-927,199],[-1098,276],[-1220,206]]},
+ tag:{name:'Догонялки',icon:'fast',text:'Сначала один убегает, другой ловит. Потом наоборот. Кто продержится дольше?',time:75,goal:'',r:85}};
+const CO_FIRST=[8,500],CO_MORE=[2,50],CO_SAY=[['Налево','left'],['Прямо','right co-up'],['Направо','right'],['Стой','hand']];
+const CO={on:'',id:'',host:false,s:null,asked:null,from:null,marks:[],k:{},wait:0};window.CO=CO;
+const coFriend=()=>NET.players.get(CO.id),coName=()=>coFriend()?.name||'Друг',coSend=(a,o={})=>NET.bus?.send(CO.id,{k:'co',a,...o});
+const coFree=()=>NET.on&&regBox.hidden&&misFree()&&!MIS.m&&!MIS.talk&&!CO.on&&!JOB.on&&!VOL.on;
+
+/* ---- the call ---- */
+function coAsk(id,m){const p=NET.players.get(id);if(!p||!coFree())return;if(p.busy){notify(p.name+' сейчас занят');return}
+ misShut();CO.asked={id,m,till:performance.now()+40000};NET.bus.send(id,{k:'co',a:'ask',m});notify('Зову: '+p.name+'. Ждём ответа')}
+function coAnswer(yes){const q=CO.from;CO.from=null;misShut();if(!q||!NET.players.has(q.id))return;
+ if(!yes||performance.now()>q.till||!coFree()){NET.bus.send(q.id,{k:'co',a:'no'});return}
+ NET.bus.send(q.id,{k:'co',a:'yes'});coBegin(q.id,q.m,false)}
+function coGot(id,p,m){
+ if(m.a==='ask'){if(!Object.hasOwn(CO_LIST,m.m))return;if(!coFree()||CO.from||!misEl.misWin.hidden){NET.bus.send(id,{k:'co',a:'no',b:1});return}
+  CO.from={id,m:m.m,till:performance.now()+38000};lifeAudio();haptic('call');const c=CO_LIST[m.m];misCard(p.name+' зовёт тебя','Миссия вдвоём «'+c.name+'». '+c.text,[['cono','close','Не сейчас'],['coyes','check','Играем',1]]);return}
+ if(m.a==='off'&&CO.from?.id===id){CO.from=null;misShut();notify(p.name+' передумал');return}
+ const q=CO.asked;
+ if(q?.id===id&&(m.a==='yes'||m.a==='no')){CO.asked=null;if(m.a==='no'){notify(p.name+(m.b?' сейчас занят':' пока не хочет'));return}if(coFree())coBegin(id,q.m,true);else NET.bus.send(id,{k:'co',a:'end',w:'gone'});return}
+ if(!CO.on||CO.id!==id)return;
+ if(m.a==='s'&&!CO.host)coTake(m);else if(m.a==='say')coHear(m.v);else if(m.a==='end')coEnd(String(m.w),m)}
+
+/* ---- the course ---- */
+function coBegin(id,m,host){
+ Object.assign(CO,{on:m,id,host,k:{sent:0,far:0},s:{i:0,l:CO_LIST[m].time,g:0,p:0,a:-1,b:-1}});WORLD.setTarget(null);misPill('');haptic('good');
+ if(m!=='guide'){if(mech.driving)mech.toggleOut();if(BATH.has(player.x,player.z)||misFar(0,24)>45)tripMove(host?-2:2,25,undefined,CO_LIST[m].name,'Вдвоём: '+coName());if(m==='tag')CO.s.l=CO_LIST.tag.time}
+ else if(host)CO.k.car=1;
+ document.body.classList.add('co-on');notify('Вдвоём: '+coName());coMarks()}
+function coTake(m){const c=CO_LIST[CO.on],n=c.pts?.length||2,s=CO.s,i=s.i;s.i=Math.round(netNum(+m.i,0,n-1));s.l=netNum(+m.l,0,999);s.g=netNum(+m.g,0,9);s.p=Math.round(netNum(+m.p,0,9));s.a=netNum(+m.x,-1,999,-1);s.b=netNum(+m.y,-1,999,-1);if(i!==s.i){haptic('good');movesNote(660,0,.16,.1,'sine',880);coMarks()}CO.k.at=performance.now()}
+function coTell(now){if(CO.k.sent>now)return;CO.k.sent=now+250;const s=CO.s;coSend('s',{i:s.i,l:netRound(s.l,10),g:netRound(s.g,10),p:s.p,x:netRound(s.a,10),y:netRound(s.b,10)})}
+function coNext(){CO.s.i++;CO.s.g=0;CO.k.sent=0;haptic('good');movesNote(660,0,.16,.1,'sine',880);const c=CO_LIST[CO.on];if(CO.s.i>=c.pts.length){CO.s.i--;coStop('win')}else coMarks()}
+function coStop(w){coSend('end',{w,x:netRound(CO.s.a,10),y:netRound(CO.s.b,10)});coEnd(w)}
+function coClean(){for(const o of CO.marks){scene.remove(o);const i=MIS.props.indexOf(o);if(i>=0)MIS.props.splice(i,1);o.material.dispose()}CO.marks=[];coSayEl.hidden=true;document.body.classList.remove('co-guide');if(WORLD.target?.keep)WORLD.setTarget(null)}
+function coEnd(w,m){
+ if(!CO.on)return;const c=CO_LIST[CO.on],id=CO.id,name=coName(),host=CO.host,s=CO.s,kind=CO.on;if(m){s.a=netNum(+m.x,-1,999,s.a);s.b=netNum(+m.y,-1,999,s.b)}
+ coClean();CO.on='';document.body.classList.remove('co-on');CO.last={id,m:kind};misPill('');
+ if(w==='win'){const key='co-'+kind,first=!LIFE.mi.includes(key);if(first)LIFE.mi.push(key);lifeAdd(...(first?CO_FIRST:CO_MORE),'Вдвоём «'+c.name+'»');[392,494,587,784].forEach((f,i)=>movesNote(f,i*.14,.4,.1,'sine',f));haptic('good');
+  let t='Отличная команда: ты и '+name+'.';if(kind==='tag'){const mine=host?s.a:s.b,his=host?s.b:s.a;t='Ты продержался '+Math.round(mine)+' с, '+name+' '+Math.round(his)+' с. '+(Math.abs(mine-his)<.5?'Ничья!':mine>his?'Победа твоя!':'Победа: '+name+'.')}
+  misCard(kind==='tag'?'Финиш':'Получилось!',t,[['x','check','Хорошо'],['coagain','again','Ещё раз',1]])}
+ else misCard('Миссия окончена',w==='time'?'Время вышло. Попробуйте ещё раз, вы уже знаете как.':w==='gone'?name+' больше не играет.':w==='quit'?'Прервано.':'Миссия прервана.',w==='time'?[['x','out','Хватит'],['coagain','again','Ещё раз',1]]:[['x','check','Хорошо',1]])}
+
+/* ---- marks on the ground ---- */
+function coMark(x,z,r){const o=misMesh('ring',x,z);o.material=o.material.clone();o.scale.setScalar(r/4.6);CO.marks.push(o);return o}
+const coSpot=q=>siteFree(...q);
+function coMarks(){coClean();const c=CO_LIST[CO.on],q=c.pts?.[CO.s.i];if(CO.on==='plates'){CO.k.two=q.map(coSpot);for(const p of CO.k.two)coMark(...p,1.5)}else if(CO.on==='guide')CO.k.shown=null}
+const coDriver=()=>mech.atWheel&&!mech.car.spec.bike,coBeside=()=>mech.riding?.id===CO.id;
+function coStep(dt){
+ const c=CO_LIST[CO.on],s=CO.s,k=CO.k,p=coFriend(),now=performance.now();k.note='';k.hot=false;
+ if(!p){coEnd('gone');return}if(now-(p.seen||now)>14000){coStop('gone');return}
+ if(duel||mechRace||window.sporting){coStop('gone');return}
+ if(!CO.host){s.l=Math.max(0,s.l-(s.p||CO.on==='plates'?dt:0));if(k.at&&now-k.at>15000){coStop('gone');return}k.at??=now}
+ if(CO.on==='plates'){
+  const [A,B]=k.two,at=(o,q)=>Math.hypot(o.x-q[0],o.z-q[1])<1.7,me=mech.driving?-1:at(player,A)?0:at(player,B)?1:-1,he=p.buf?.at(-1)?.length>=13?-1:at(p,A)?0:at(p,B)?1:-1,ok=me>=0&&he>=0&&me!==he;
+  CO.marks.forEach((o,i)=>o.material.color.set(me===i||he===i?'#5dff8a':'#ffffff'));
+  if(CO.host){s.l-=dt;s.g=ok?s.g+dt:Math.max(0,s.g-dt*2);if(s.g>=1.6){coNext();if(!CO.on)return}else if(s.l<=0){coStop('time');return}}
+  const own=he===0?1:he===1?0:Math.hypot(player.x-A[0],player.z-A[1])+Math.hypot(p.x-B[0],p.z-B[1])<=Math.hypot(player.x-B[0],player.z-B[1])+Math.hypot(p.x-A[0],p.z-A[1])?0:1;
+  if(CO.on&&k.own!==own+':'+s.i){k.own=own+':'+s.i;misMark(...k.two[own])}
+  k.note=mech.driving?'Выйди из машины':ok?'Стойте оба…':me>=0?'Стой, ждём: '+p.name:he>=0?p.name+' на кнопке. Встань на вторую':c.goal;k.c=s.i+1+' / '+c.pts.length+' · '+misTime(s.l)}
+ else if(CO.on==='guide'){
+  const drive=coDriver(),beside=coBeside(),mine=drive&&netRiders(NET.bus.id).some(q=>q.id===CO.id),ready=beside||mine;
+  if(k.car&&!mech.driving&&!mech.cars.some(o=>o.root.visible&&!o.spec.bike&&!o.taken&&Math.hypot(o.x-player.x,o.z-player.z)<30)&&misFar(p.x,p.z)<60){k.car=0;mech.call('sedan','#2a5a8a')}
+  if(CO.host){if(ready){s.p=1;s.l-=dt;k.out=0;if(s.l<=0){coStop('time');return}if(misFar(...c.pts[s.i])<11){coNext();if(!CO.on)return}}}
+  const see=beside?s.i:-1;if(k.shown!==see){k.shown=see;coClean();if(see>=0){coMark(...c.pts[see],4.6);misMark(...c.pts[see])}}
+  document.body.classList.toggle('co-guide',beside);
+  k.note=beside?'Подсказывай дорогу':mine?'Слушай штурмана: '+p.name:drive?'Ждём, пока сядет '+p.name:misFar(p.x,p.z)>60?'Найди друга: '+p.name:'Один за руль, другой рядом';k.c=s.p?s.i+1+' / '+c.pts.length+' · '+misTime(s.l):''}
+ else{   // tag: in the first round the host runs away
+  const run=(s.i===0)===CO.host,d=misFar(p.x,p.z);
+  if(CO.host){if(!s.p){s.g+=dt;if(s.g>7){s.p=1;s.l=c.time;s.g=0}}else{s.l-=dt;const run0=s.i===0,ax=run0?player.x:p.x,az=run0?player.z:p.z,out=Math.hypot(ax,az-10)>c.r||(run0?mech.driving:p.buf?.at(-1)?.length>=13);k.far=out?k.far+dt:0;
+    if(d<2.1||s.l<=0||k.far>6){const t=c.time-Math.max(0,s.l);if(run0)s.a=t;else s.b=t;if(s.i===0){s.i=1;s.p=0;s.g=0;s.l=c.time;k.far=0;k.sent=0;haptic('good');notify('Теперь убегает '+p.name)}else{coStop('win');return}}}}
+  else if(s.i===1&&k.told!==1){k.told=1;notify('Теперь убегаешь ты')}
+  if(!run){if(k.aim!==WORLD.target||!k.aim){WORLD.setTarget(null);k.aim=WORLD.target={x:p.x,z:p.z,name:'',keep:1,bare:1}}k.aim.x=p.x;k.aim.z=p.z}else if(WORLD.target&&WORLD.target===k.aim){WORLD.setTarget(null);k.aim=null}
+  const out=Math.hypot(player.x,player.z-10)>c.r;k.hot=run&&(out||s.p&&d<9);
+  k.note=run?out?'Вернись к площади, иначе поражение':mech.driving?'Без машины!':s.p?'Убегай! '+p.name+' рядом: '+Math.round(d)+' м':'Беги, пока есть фора':s.p?'Лови: '+p.name+', '+Math.round(d)+' м':'Дай другу убежать';k.c=s.p?misTime(s.l):misTime(7-s.g)}
+ if(CO.on&&CO.host)coTell(now)}
+
+/* ---- the words of the navigator ---- */
+const coSayEl=document.createElement('div');coSayEl.id='coSay';coSayEl.hidden=true;document.body.append(coSayEl);
+const coPad=document.createElement('div');coPad.id='coPad';coPad.innerHTML=CO_SAY.map(([t,i],n)=>`<button type="button" data-v="${n}">${misBi(i)}${t}</button>`).join('');document.body.append(coPad);
+for(const n of ['pointerdown','touchstart'])coPad.addEventListener(n,e=>e.stopPropagation());
+coPad.onclick=e=>{const b=e.target.closest('button');if(!b||CO.on!=='guide')return;haptic('tap');coSend('say',{v:+b.dataset.v});misBack()};
+function coHear(v){const q=CO_SAY[Math.round(netNum(+v,0,3,3))];if(CO.on!=='guide')return;coSayEl.innerHTML=misBi(q[1])+'<b>'+q[0]+'</b>';coSayEl.hidden=false;haptic('call');movesNote(620,0,.12,.1,'sine',760);clearTimeout(CO.t);CO.t=setTimeout(()=>{coSayEl.hidden=true},2600)}
+addEventListener('keydown',e=>{const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);if(n<0||e.repeat||!document.body.classList.contains('co-guide')||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();coSend('say',{v:n})});
+
+/* ---- into the common course of things ---- */
+{const was=misStep;misStep=function(dt){
+ if(CO.from&&performance.now()>CO.from.till){CO.from=null;misShut()}if(CO.asked&&performance.now()>CO.asked.till){NET.bus?.send(CO.asked.id,{k:'co',a:'off'});CO.asked=null;notify('Ответа нет')}
+ if(!CO.on){was(dt);return}
+ for(const p of MIS.cast.values()){if(p.root)p.root.visible=false;if(p.tag)p.tag.visible=false}misPill('');coStep(dt);festStep();if((CO.wait-=dt)<0){CO.wait=.12;misBar()}}}
+{const was=misBar;misBar=function(){if(!CO.on){was();return}const e=misEl.misBar;e.hidden=!misFree()||!misEl.misWin.hidden;const [a,b]=e.querySelectorAll('small,b');misText(a,'Вдвоём · '+CO_LIST[CO.on].name);misText(b,CO.k.note||'');misText(e.querySelector('em'),CO.k.c||'');e.classList.toggle('hot',!!CO.k.hot)}}
+{const was=netMessage;netMessage=function(id,m){if(m?.k==='co'){const p=NET.players.get(id);if(p)coGot(id,p,m);return}was(id,m)}}
+{const was=netGone;netGone=function(id){was(id);if(CO.asked?.id===id)CO.asked=null;if(CO.from?.id===id){CO.from=null;misShut()}if(CO.on&&CO.id===id)coEnd('gone')}}
+setInterval(()=>{if(CO.on&&(!started||duel||!NET.on)){coSend('end',{w:'gone'});coClean();CO.on='';document.body.classList.remove('co-on')}},700);
+{const was=misEl.misWin.onclick;misEl.misWin.onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k?.startsWith('co')){was(e);return}haptic('tap');
+ if(k==='coyes'||k==='cono')coAnswer(k==='coyes');else if(k==='coagain'){const q=CO.last;misShut();if(q)coAsk(q.id,q.m)}else if(k==='costop'){misShut();coStop('quit')}else if(k==='conet'){misShut();$('netJoin').click()}else if(k.startsWith('com-'))coPick(k.slice(4));else if(k.startsWith('cop-'))coAsk(k.slice(4),CO.pick)}}
+function coPick(m){CO.pick=m;const l=[...NET.players.values()];if(!NET.on){misCard('Миссии вдвоём','Нужен друг. Войдите оба в игру по сети и встретитесь в кампусе.',[['x','close','Потом'],['conet','globe','Играть по сети',1]]);return}
+ if(!l.length){misCard('Пока никого нет','Позови друга: пусть зайдёт в игру по сети, в ту же комнату.',[['x','check','Хорошо',1]]);return}
+ misCard('С кем: «'+CO_LIST[m].name+'»',CO_LIST[m].text,[]);const f=misEl.misWin.querySelector('footer');f.className='cofriends';for(const p of l.slice(0,12)){const b=document.createElement('button');b.dataset.k='cop-'+p.id;b.disabled=!!p.busy;b.innerHTML=misBi('user')+'<span></span>';b.lastChild.textContent=p.name+(p.busy?' занят':'');f.append(b)}
+ const x=document.createElement('button');x.dataset.k='x';x.innerHTML=misBi('close')+'Назад';f.append(x)}
+{const was=misOpen;misOpen=function(){was();const w=misEl.misWin;if(w.hidden)return;const d=document.createElement('section');d.className='day';
+ if(CO.on){d.innerHTML=`<p class="dayhead"><b>Сейчас вдвоём: ${CO_LIST[CO.on].name}</b></p><button data-k="costop">${misBi('out')}Прервать</button>`;w.querySelector('.box>header').after(d);w.querySelectorAll('[data-go],[data-jump]').forEach(b=>b.remove());return}
+ d.innerHTML='<p class="dayhead"><b>Вдвоём с другом</b><span>За первую победу рейтинг +'+CO_FIRST[0]+' и '+CO_FIRST[1]+' ₽</span></p><div></div>';
+ for(const [k,c] of Object.entries(CO_LIST)){const b=document.createElement('button'),ok=LIFE.mi.includes('co-'+k);b.className='task';b.dataset.k='com-'+k;b.innerHTML=`${misBi(c.icon)}<p><b>${c.name}</b><span>${c.text}</span><small>${ok?'Пройдена':''}</small></p>`;d.lastChild.append(b)}
+ (MIS.m?w.querySelector('.list'):w.querySelector('.day')||w.querySelector('header')).after(d)}}
 /* ---------- the top of the screen: one rating button; every other button waits in the menu beside it ---------- */
 const TOP={log:[],n:'',el:{}};
 try{const o=JSON.parse(localStorage.getItem('bratva-rate')||'[]');if(Array.isArray(o))TOP.log=o.filter(q=>Array.isArray(q)&&typeof q[2]==='string').slice(0,6).map(q=>[+q[0]||0,+q[1]||0,q[2].slice(0,60)])}catch{}
@@ -9243,7 +9353,7 @@ function topPage(){const q=topRank(),n=studyNext(),E=stEsc;
  ${TOP.log.length?`<h3>За что начислили</h3><dl>${TOP.log.slice(0,innerWidth<700?2:innerHeight<560?3:6).map(([r,m,t])=>`<div><dt>${E(t)}</dt><dd class="${r<0?'down':''}">${[r?topSign(r):'',m?(m<0?'−':'')+topRub(Math.abs(m)):''].filter(Boolean).join(' и ')}</dd></div>`).join('')}</dl>`:'<p>Рейтинг растёт за отработку, волонтёрство, экзамены, спорт, бои и гонки. Он виден всем игрокам в списке «Лучшие».</p>'}`}
 function topNext(){const n=studyNext();lifeEl.lifeWin.hidden=true;if(Array.isArray(n[2]))studyGo(...n[2]);else ST.on?stPhone(n[2]):stStart()}
 // what is paid: rating and money, the same numbers as in the code
-const TOP_PAY=[['Отработка, 1 минута','+5 и 60 ₽'],['Подмести кучу','+2 и 15 ₽'],['Отвезти полную тачку','+5 и 60 ₽'],['Волонтёрство','+8, +9, +12'],['Подработка на доске','+1 и 100–180 ₽'],['Угостить едой','+3, за обед +5'],['Миссия братвы','от +3 и 200 ₽'],['Задание дня','+2 и 100 ₽'],['Все три задания дня','ещё +5 и 300 ₽'],['Экзамен','от +3 до +5'],['Спрятаться от коменданта','+2'],['Поздороваться','+1'],['Победить друга в бою','+3 и 60 ₽'],['Победить компьютер','+1 и 30 ₽'],['Победить прохожего','+2 и 15 ₽'],['Выиграть гонку','+3 и 100 ₽'],['Победить в спорте','до +4 и 110 ₽'],['Начать драку','−1'],['Ударить прохожего','−5']];
+const TOP_PAY=[['Отработка, 1 минута','+5 и 60 ₽'],['Подмести кучу','+2 и 15 ₽'],['Отвезти полную тачку','+5 и 60 ₽'],['Волонтёрство','+8, +9, +12'],['Подработка на доске','+1 и 100–180 ₽'],['Угостить едой','+3, за обед +5'],['Миссия братвы','от +3 и 200 ₽'],['Задание дня','+2 и 100 ₽'],['Все три задания дня','ещё +5 и 300 ₽'],['Миссия вдвоём','+8 и 500 ₽, потом +2 и 50 ₽'],['Экзамен','от +3 до +5'],['Спрятаться от коменданта','+2'],['Поздороваться','+1'],['Победить друга в бою','+3 и 60 ₽'],['Победить компьютер','+1 и 30 ₽'],['Победить прохожего','+2 и 15 ₽'],['Выиграть гонку','+3 и 100 ₽'],['Победить в спорте','до +4 и 110 ₽'],['Начать драку','−1'],['Ударить прохожего','−5']];
 const topPay=()=>`<p>Сначала рейтинг, потом деньги. За отработку и волонтёрство дают больше всего.</p><dl>${TOP_PAY.map(([t,v])=>`<div><dt>${t}</dt><dd class="${v[0]==='−'?'down':''}">${v}</dd></div>`).join('')}</dl>`;
 
 /* the station is shown for a few seconds after getting in and after a change, then only the menu and the keys remain */
