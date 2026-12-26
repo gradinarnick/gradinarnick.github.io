@@ -54,7 +54,7 @@ const figure=c=>{   // the measures of this very person
  for(const k of ['arm','elbow','palm']){J[k][1]-=v('slope')*.024;J[k][2]+=-v('pose')*(k==='arm'?.014:.010)}{const q=1+v('armL')*.11,y=J.arm[1];J.elbow[1]=y+(J.elbow[1]-y)*q;J.palm[1]=y+(J.palm[1]-y)*q}
  // the legs stand under the hips with room between them, whatever their size
  const r8=leg(.82),k8=r8/lerpT(F.leg,.82);J.leg[0]=r8*(s?1.10:1.16);J.knee[0]*=1+(k8-1)*.80;J.foot[0]*=1+(k8-1)*.55;
- const L=v('legL')*.065;return{w,f,b,leg,arm,J,L,s,bustY:1.318+v('bustY')*.030,bustX:.066*(1+v('bustW')*.22),bust:s?Math.max(.006,.033+v('bust')*(v('bust')>0?.040:.025)+big*.020-thin*.007):0,hand:F.hand*(1+v('hands')*.20+big*.03-thin*.02),foot:(s?.93:1)*(1+v('feet')*.18),neck:1+v('neck')*.22+big*.16-thin*.04+(s?-.05:.03)+mu*(s?.02:.10)}};
+ const L=v('legL')*.065;return{w,f,b,leg,arm,J,L,s,bustY:1.318+v('bustY')*.030,bustX:.066*(1+v('bustW')*.22),bust:s?Math.max(.006,.033+v('bust')*(v('bust')>0?.040:.025)+big*.020-thin*.007):0,hand:F.hand*(1+v('hands')*.20+big*.03-thin*.02),foot:(s?.93:1)*(1+v('feet')*.18),bic:v('bic'),neck:1+v('neck')*.22+big*.16-thin*.04+(s?-.05:.03)+mu*(s?.02:.10)}};
 let FB=[];   // the two resting bodies: base mesh, weights without steps, its own measures
 function figBase(s){if(FB[s])return FB[s];const n=B.n,P=Float32Array.from(B.P),jo={};
  if(s){const h=W.ch.sex;for(let i=0;i<h.i.length;i++)for(let a=0;a<3;a++)P[h.i[i]*3+a]+=h.d[i*3+a]*h.s;Object.assign(jo,h.j)}
@@ -78,6 +78,11 @@ function figBase(s){if(FB[s])return FB[s];const n=B.n,P=Float32Array.from(B.P),j
  for(let q=0;q<48;q++)if(lc[q]>3)lr[q]/=lc[q];else lr[q]=0;for(let q=0;q<26;q++)if(ac[q]>3)ar[q]/=ac[q];else ar[q]=0;smooth(fill(lr));smooth(fill(ar));
  const rl=y=>{const x=cl(y/.02,0,46.99),i=x|0;return lr[i]+(lr[i+1]-lr[i])*(x-i)},ra=t=>{const x=cl(t*10+2,0,24.99),i=x|0;return ar[i]+(ar[i+1]-ar[i])*(x-i)};
  return FB[s]={P,w,K,even,read,tw,tf,tb,axis,LA,AA,rl,ra,j,Jn}}
+// the lower edge of a rolled collar goes under the cloth: when it only touched the cloth, a dark slit was seen from near
+const rollOf=p=>p.roll??=(()=>{if(!/^(tee|longsleeve|sweater)$/.test(p.of||p.k))return[];const E=new Map(),w=p.weld,P=p.P,ok=i=>!p.main[i]&&p.cls[i]===9&&P[i*3+1]>1.5;for(let t=0;t<p.idx.length;t+=3)for(let q=0;q<3;q++){const a=w[p.idx[t+q]],b=w[p.idx[t+(q+1)%3]];if(a===b||!ok(a)||!ok(b))continue;const e=Math.min(a,b)*65536+Math.max(a,b);E.set(e,(E.get(e)||0)+1)}
+ const F=new Map(),face=new Set();for(let t=0;t<p.idx.length;t+=3)for(let q=0;q<3;q++){const a=w[p.idx[t+q]],b=w[p.idx[t+(q+1)%3]];if(a===b||!p.main[a]||!p.main[b]||P[a*3+1]<1.5||P[b*3+1]<1.5||Math.hypot(P[a*3],P[a*3+2])>.13)continue;const e=Math.min(a,b)*65536+Math.max(a,b);F.set(e,(F.get(e)||0)+1)}for(const [e,c] of F)if(c===1){face.add(e/65536|0);face.add(e%65536)}
+ p.facing=[];for(let i=0;i<p.n;i++)if(face.has(w[i])&&p.main[i])p.facing.push(i);   // the turned-in edge of the cloth itself
+ const rim=new Set();for(const [e,c] of E)if(c===1){rim.add(e/65536|0);rim.add(e%65536)}const cz=.0,at=i=>Math.atan2(P[i*3],P[i*3+2]-cz),r=i=>Math.hypot(P[i*3],P[i*3+2]-cz),L=[...rim],out=new Set(L.filter(i=>L.some(j=>{let d=Math.abs(at(i)-at(j));d=Math.min(d,6.2832-d);return d<.09&&r(i)-r(j)>.006})));const o=[];for(let i=0;i<p.n;i++)if(out.has(w[i]))o.push(i);return o})();
 const turnTo=(a,b)=>{const la=Math.hypot(...a),lb=Math.hypot(...b),u=a.map(v=>v/la),q=b.map(v=>v/lb),v=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]],c=u[0]*q[0]+u[1]*q[1]+u[2]*q[2],k=1/(1+c);return p=>{const x=[v[1]*p[2]-v[2]*p[1],v[2]*p[0]-v[0]*p[2],v[0]*p[1]-v[1]*p[0]],y=[v[1]*x[2]-v[2]*x[1],v[2]*x[0]-v[0]*x[2],v[0]*x[1]-v[1]*x[0]];return[p[0]+x[0]+y[0]*k,p[1]+x[1]+y[1]*k,p[2]+x[2]+y[2]*k]}};
 W.shape=(c,old)=>{if(old)return shapeOld(c);
  const Q=figure(c),A=figBase(c.sex?1:0),n=B.n,K=A.K,P=new Float32Array(n*3),D=new Float32Array(n*3),J={},{read,rl,ra}=A;
@@ -85,7 +90,7 @@ W.shape=(c,old)=>{if(old)return shapeOld(c);
  const up=y=>y<1.0?Q.L*ss(.05,1.0,y)*(y/1.0):Q.L*(1-ss(1.0,1.5,y)),Ty=y=>y+(y<1?Q.L*y:Q.L*(1-ss(1.0,1.5,y)));
  const nl=['leg','knee','foot'].map(k=>[Q.J[k][0],Ty(Q.J[k][1]),Q.J[k][2]]),na=['arm','elbow','palm'].map(k=>Q.J[k]),RL=[0,1].map(i=>turnTo([0,1,2].map(a=>A.LA[i+1][a]-A.LA[i][a]),[0,1,2].map(a=>nl[i+1][a]-nl[i][a]))),RA=[0,1].map(i=>turnTo([0,1,2].map(a=>A.AA[i+1][a]-A.AA[i][a]),[0,1,2].map(a=>na[i+1][a]-na[i][a])));
  const limb=(p,L,N,R,k)=>{const a=A.axis(L,p),d=[p[0]-a.c[0],p[1]-a.c[1],p[2]-a.c[2]];let r=R[a.i](d);const s=k(a,p);r=r.map(v=>v*s);const u=N[a.i],v=N[a.i+1];return[u[0]+(v[0]-u[0])*a.t+r[0],u[1]+(v[1]-u[1])*a.t+r[1],u[2]+(v[2]-u[2])*a.t+r[2]]};
- const kl=(a,p)=>Q.leg(p[1])/Math.max(.02,rl(p[1])),ka=(a,p)=>{const t=a.i+a.t;return Q.arm(cl(t,0,2))/Math.max(.012,ra(cl(t,-.1,2)))};
+ const kl=(a,p)=>Q.leg(p[1])/Math.max(.02,rl(p[1])),ka=(a,p)=>{const t=a.i+a.t;if(Q.bic&&t<1.05){const z=p[2]-a.c[2],r=Math.hypot(p[0]-a.c[0],p[1]-a.c[1],z)||1,f=z/r;return Q.arm(cl(t,0,2))/Math.max(.012,ra(cl(t,-.1,2)))*(1+Q.bic*bell(t,.56,.27)*(Q.bic>0?.62*ss(-.25,.85,f)+.16*ss(.1,-.8,f):.30*ss(-.25,.85,f)))}return Q.arm(cl(t,0,2))/Math.max(.012,ra(cl(t,-.1,2)))};
  for(let i=0;i<n;i++){const o=i*3,s=A.P[o]<0?-1:1,p=[Math.abs(A.P[o]),A.P[o+1],A.P[o+2]],w=A.w.subarray(i*K,i*K+K),r=[0,0,0],add=(q,k)=>{for(let a=0;a<3;a++)r[a]+=q[a]*k};
   if(w[0]>0){const y=p[1],tw=read(A.tw,y),tf=read(A.tf,y),tb=read(A.tb,y),kx=Q.w(y)/Math.max(.05,tw),f=Q.f(y),b=Q.b(y),mid=(tf+tb)/2,m2=(f+b)/2,h=(tf-tb)/2,h2=(f-b)/2,e=ss(1.50,1.57,y);let x=p[0]*kx,z=m2+(p[2]-mid)*h2/h;
     if(Q.bust&&z>m2){const g=Math.exp(-((Math.max(0,Math.hypot((x-Q.bustX)/1.08,(y-Q.bustY)*(y<Q.bustY?1.18:.80))-.012)/.047)**2))+.30*Math.exp(-((x/.10)**2)-(((y-Q.bustY)/.07)**2));z+=Q.bust*g*ss(m2,m2+.04,z)}
@@ -123,6 +128,14 @@ function recut(k,v){const o=piece(v.of),n=o.n,p={...o,k,of:v.of,loose:v.loose||1
  if(o.cov){p.cov=o.cov.slice();for(let i=0;i<B.n;i++){const y=B0[i*3+1],t=B.part[i];const cut=t===3?c[1]:t===1?(c[3]??c[0]):c[0];if(cut!==undefined&&y<cut+.022||v.over&&y>v.over-.02)p.cov[i>>3]&=~(1<<(7-(i&7)))}}
  pieces.set(k,p);return p}
 W.cuts=CUTS;
+// Below the hips a skirt or a coat goes with the thigh that is under it, as trousers do: otherwise a raised knee comes out through the cloth.
+// Between the legs the cloth belongs to both, so it stays one piece.
+function hang(p){const {P,n,si,sw}=p,names=['hips','spine','chest','neck','head'];for(const q of [-1,1])for(const a of ['clav','arm','elbow','palm','leg','knee','foot'])names.push(a+q);
+ const part=Array.from({length:20},(_,b)=>/^leg/.test(names[b])?1:/^(knee|foot)/.test(names[b])?2:0),H=.02,rows=W.legRows??=(()=>{const R=[];for(let v=0;v<B.n;v++){const y=B.P[v*3+1];if(y>1.08||B.part[v]===3)continue;let t=0,l=0;for(let j=0;j<4;j++){const w=B.sw[v*4+j]/255,z=part[B.si[v*4+j]];if(z)t+=w;if(z===2)l+=w}(R[y/H|0]??=[]).push([Math.abs(B.P[v*3]),y,B.P[v*3+2],t,l])}return R})(),acc=new Float32Array(20),L=names.indexOf('leg-1'),K=names.indexOf('knee-1'),R=names.indexOf('leg1'),K1=names.indexOf('knee1');
+ for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(p.cls[i]||y>1.03)continue;let s=1e-9,t=0,l=0;const c=y/H|0;for(let r=c-2;r<=c+2;r++)for(const q of rows[r]||[]){const d=(Math.abs(x)-q[0])**2+(y-q[1])**2+(z-q[2])**2,w=1/(d*d+1e-7);s+=w;t+=q[3]*w;l+=q[4]*w}
+  t/=s;l/=s;let top=0;for(const q of rows[c]||[])top=Math.max(top,q[2]);
+  // the front that stands away from the thigh sinks onto it when the knee goes up
+  t-=t*cl((z-top-.045)/Math.max(.12,.99-y)*.8,0,.15)*ss(-.02,.04,z);l=Math.min(l,t);const side=ss(-.055,.055,x),k=ss(1.03,.99,y);acc.fill(0);for(let j=0;j<4;j++)acc[si[i*4+j]]+=sw[i*4+j]/255*(1-k);acc[0]+=(1-t)*k;acc[L]+=(t-l)*(1-side)*k;acc[R]+=(t-l)*side*k;acc[K]+=l*(1-side)*k;acc[K1]+=l*side*k;if(side<.5){acc[R]+=acc[K1];acc[K1]=0}else{acc[L]+=acc[K];acc[K]=0}for(let b=0;b<20;b++)acc[b]*=255;top4(acc,si,sw,i)}}
 function piece(k){let p=pieces.get(k);if(p)return p;if(CUTS[k])return recut(k,CUTS[k]);const g=M.g[k];if(!g)return null;if(k==='sandals')g.foot=1;const n=g.n,q=new Uint16Array(raw,g.pos,n*3),P=new Float32Array(n*3);for(let i=0;i<q.length;i++)P[i]=M.lo[i%3]+q[i]/65535*M.sz[i%3];
  p={k,g,n,P,I:new Uint16Array(raw,g.b,n*3),bw:new Uint8Array(raw,g.bw,n*2),hem:new Uint8Array(raw,g.hem,n),zone:new Uint8Array(raw,g.zone,n),fz:new Uint8Array(raw,g.fz,n),cls:new Uint8Array(raw,g.cls,n),idx:new Uint16Array(raw,g.idx,g.ni),cov:g.cov===undefined?null:new Uint8Array(raw,g.cov,B.n+7>>3),si:new Uint8Array(n*4),sw:new Uint8Array(n*4)};
  p.w=new Float32Array(n*3);for(let i=0;i<n;i++){const a=p.bw[i*2]/255,b=p.bw[i*2+1]/255;p.w[i*3]=1-a-b;p.w[i*3+1]=a;p.w[i*3+2]=b}
@@ -135,6 +148,7 @@ function piece(k){let p=pieces.get(k);if(p)return p;if(CUTS[k])return recut(k,CU
   const arm=W.armBones??=(()=>{const x=new Float32Array(20),y=new Float32Array(20),c=new Float32Array(20);for(let i=0;i<B.n;i++)for(let j=0;j<4;j++){const w=B.sw[i*4+j],b=B.si[i*4+j];x[b]+=w*Math.abs(B.P[i*3]);y[b]+=w*B.P[i*3+1];c[b]+=w}return Array.from(c,(q,b)=>q>0&&x[b]/q>.185&&y[b]/q>.7?1:0)})();
   for(let i=0;i<n;i++)if(P[i*3+1]<1.0&&(p.cls[i]&15)===0){let t=0,o=i*4;for(let j=0;j<4;j++)if(arm[p.si[o+j]])p.sw[o+j]=0;else t+=p.sw[o+j];if(t<14){let b=0,d=9;for(let v=0;v<B.n;v+=2){let m=0;for(let j=0;j<4;j++)if(arm[B.si[v*4+j]])m+=B.sw[v*4+j];if(m>0)continue;const e=(B.P[v*3]-P[i*3])**2+(B.P[v*3+1]-P[i*3+1])**2+(B.P[v*3+2]-P[i*3+2])**2;if(e<d){d=e;b=v}}for(let j=0;j<4;j++){p.si[o+j]=B.si[b*4+j];p.sw[o+j]=B.sw[b*4+j]}}else for(let j=0;j<4;j++)p.sw[o+j]=Math.round(p.sw[o+j]*255/t)}}
  weldOf(p);p.main=new Uint8Array(n);for(let i=0;i<n;i++){p.main[i]=p.cls[i]&16?0:1;p.cls[i]&=15}
+ if(/skirt|pleated|pencil|dress|coat|parka|cardigan/.test(k))hang(p);
  if(!g.foot&&p.main.includes(0)){p.near=new Uint16Array(n*3);p.nw=new Float32Array(n*3);const L=[];for(let i=0;i<n;i++)if(p.main[i]&&p.weld[i]===i)L.push(i);for(let i=0;i<n;i++){if(p.main[i])continue;const b=[[9,0],[9,0],[9,0]];for(const j of L){const e=(P[i*3]-P[j*3])**2+(P[i*3+1]-P[j*3+1])**2+(P[i*3+2]-P[j*3+2])**2;if(e<b[2][0]){b[2]=[e,j];if(e<b[1][0]){b[2]=b[1];b[1]=[e,j];if(e<b[0][0]){b[1]=b[0];b[0]=[e,j]}}}}let s=0;for(let q=0;q<3;q++)s+=p.nw[i*3+q]=1/(b[q][0]+1e-6);for(let q=0;q<3;q++){p.nw[i*3+q]/=s;p.near[i*3+q]=b[q][1]}}}
  if(k==='sandals'){   // the pattern was tied to the shins: a sandal belongs to the foot under it
   const F=[];for(let v=0;v<B.n;v++)if(B.P[v*3+1]<.17)F.push(v);for(let i=0;i<n;i++){let b=F[0],d=9;for(const v of F){if(B.P[v*3]*P[i*3]<0)continue;const e=(B.P[v*3]-P[i*3])**2+(B.P[v*3+1]-P[i*3+1])**2+(B.P[v*3+2]-P[i*3+2])**2;if(e<d){d=e;b=v}}for(let q=0;q<3;q++){p.I[i*3+q]=b;p.w[i*3+q]=q?0:1}for(let q=0;q<4;q++){p.si[i*4+q]=B.si[b*4+q];p.sw[i*4+q]=B.sw[b*4+q]}}}
@@ -186,6 +200,8 @@ W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height
   for(let i=0;i<n;i++){const o=i*3,y=P[o+1];if(y>hi||y<lo-.03)continue;const an=Math.atan2(P[o],P[o+2]),r=Math.hypot(P[o],P[o+2]),t=cl((y-lo)/(hi-lo),0,1),a=A(an),c=C(an);if(!a||!c)continue;const R=a+(c-a)*t,q=cl(r,R-.002,R+.004),g=ss(hi,hi-.05,y);const w=r+(q-r)*g;P[o]=Math.sin(an)*w;P[o+2]=Math.cos(an)*w}}   // no teeth on the skirt
  if(S.fit&&/dress/.test(k)&&p.near){const NA=40,NY=14,Y0=.94,DY=.02,field=V=>{const R=new Float32Array(NA*NY),m=[];for(let i=0;i<n;i++)if(p.main[i]&&p.cls[i]===0&&V[i*3+1]>Y0-.04&&V[i*3+1]<Y0+NY*DY+.02)m.push(i);for(let a=0;a<NA;a++)for(let b=0;b<NY;b++){const an=a/NA*Math.PI*2-Math.PI,y=Y0+b*DY;let s=0,c=1e-9;for(const i of m){const x=V[i*3],z=V[i*3+2];let d=Math.atan2(x,z)-an;d-=Math.round(d/6.2832)*6.2832;const e=(V[i*3+1]-y)/.014,w=Math.exp(-(d*d/.012+e*e));if(w>.002){s+=w*Math.hypot(x,z);c+=w}}R[b*NA+a]=s/c}return(an,y)=>{const u=(an+Math.PI)/6.28319*NA,v=cl((y-Y0)/DY,0,NY-1.001),a=Math.floor(u),b=v|0,f=u-a,g=v-b,A=(a+NA)%NA,C=(A+1)%NA;return(R[b*NA+A]*(1-f)+R[b*NA+C]*f)*(1-g)+(R[b*NA+NA+A]*(1-f)+R[b*NA+NA+C]*f)*g}},R0=field(p.P),R1=field(P);
   for(let i=0;i<n;i++){const o=i*3;if(p.main[i]||p.P[o+1]<.96||p.P[o+1]>1.18)continue;const e=cl(Math.hypot(p.P[o],p.P[o+2])-R0(Math.atan2(p.P[o],p.P[o+2]),p.P[o+1]),-.002,.006)+.004,an=Math.atan2(P[o],P[o+2]),r=R1(an,P[o+1])+e;P[o]=Math.sin(an)*r;P[o+2]=Math.cos(an)*r}}   // the belt stays on top of the cloth
+ for(const i of rollOf(p)){const o=i*3,l=Math.hypot(P[o],P[o+2])||1;P[o]-=P[o]/l*.005;P[o+2]-=P[o+2]/l*.005;P[o+1]-=.006}
+ for(const i of p.facing||[]){const o=i*3,l=Math.hypot(P[o],P[o+2])||1;P[o]-=P[o]/l*.0045;P[o+2]-=P[o+2]/l*.0045}
  return P};
 /* ---- one heap of cloth: vertices of all pieces with colour, kind of cloth and pattern ---- */
 W.heap=()=>({n:0,pos:[],idx:[],col:[],c2:[],key:[],rest:[],plan:[],si:[],sw:[],nor:[]});
@@ -252,7 +268,7 @@ diffuseColor.rgb=mix(vec3(dot(A,vec3(.3,.59,.11))),A,.9)*.74;`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 {float far=smoothstep(8.,2.2,length(vViewPosition)),reg=vPl.y,hF=0.,fine=0.,soft=gFab<.5?1.:gFab<1.5?1.05:gFab<2.5?.55:gFab<3.5?1.:gFab<4.5?.7:gFab<5.5?.0:gFab<6.5?.75:0.;
  if(soft>0.&&reg<3.5)hF=folds(vR,reg)*soft;float hem=vK.x,rib=vK.w;
- float hS=0.;if(gFab<6.5&&hem<.06&&rib<.001&&gFab!=5.){hS-=(1.-smoothstep(.0005,.002,abs(hem-.016)))*.5;hS+=smoothstep(.0,.004,hem)*.2;}
+ float hS=0.;if(gFab<6.5&&hem<.06&&rib<.001&&gFab!=5.){hS-=(1.-smoothstep(.0005,.002,abs(hem-.016)))*.5;hS+=smoothstep(.0,.004,hem)*.2*(1.-smoothstep(.03,.058,hem));}
  vec2 w=vec2(vPl.x,vR.y);float tone=1.;
  if(gFab<.5)tone=.97+.06*n2(w*700.);
  else if(gFab<1.5)tone=.95+.09*n2(w*vec2(900.,420.));
@@ -269,7 +285,7 @@ diffuseColor.rgb=mix(vec3(dot(A,vec3(.3,.59,.11))),A,.9)*.74;`)
   float ax=abs(vR.x),pk=ax-(.078+.062*smoothstep(1.06,.955,vR.y)),pw=smoothstep(.945,.955,vR.y),fl=vR.x-.024*sqrt(clamp((vR.y-.945)/.03,0.,1.)),fw=smoothstep(.943,.948,vR.y),e=max(fwidth(vR.x),.0004),c0=(1.-smoothstep(.0006,.0006+e*1.5,abs(pk)))*pw,c1=(1.-smoothstep(.0005,.0005+e*1.2,abs(pk+.005)))*pw+(1.-smoothstep(.0005,.0005+e*1.2,abs(fl)))*fw,c2=(1.-smoothstep(.0006,.0006+e*1.5,abs(vR.x)))*smoothstep(.955,.965,vR.y);
   tone*=1.-.38*max(c0,c2)*far;tone*=1.+.30*c1*far;hS-=(c0+c2)*.6;}
  float H=hF*.0052+hS*.0011*far+fine*.0011;
- vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(H)*r1+dFdy(H)*r2);float lim=abs(det)*.9/max(length(g),1e-9);
+ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(H)*r1+dFdy(H)*r2)*(1.-smoothstep(1.2,2.4,fwidth(H)/max(length(fwidth(vR)),.00002)));float lim=abs(det)*.9/max(length(g),1e-9);
  normal=normalize(abs(det)*normal-g*min(1.,lim));
  if(!gl_FrontFacing)tone*=.55;
  diffuseColor.rgb*=tone*(gFab>4.5&&gFab<5.5?1.:(.95+.12*hF))*(1.+.16*hS*far)*(.82+.18*smoothstep(0.,.008,hem));}`);

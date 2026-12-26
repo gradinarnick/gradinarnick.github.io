@@ -691,9 +691,9 @@ function follow(dt,camPos,aim){
   // in a slide the view looks where the car is going, so the slide itself can be seen
   const slip=speed>3&&car.u>0?angle(Math.atan2(car.vx,car.vz)-car.h):0;sideView=damp(sideView,clamp(slip,-1.1,1.1)*.72,5,dt);
   c.yaw=angle(car.h+sideView+Math.PI+orbit);
-  focus.set(car.x,0,car.z);
-  distance=car.spec.bike?zoom*1.05+.5+Math.min(.8,speed*.06):zoom*1.62+1.1+Math.min(1.1,speed*.05);height=1.5+Math.sin(Math.max(.02,pitch+.14))*distance*.8;
-  pivot.set(car.x,1.55,car.z);
+  focus.set(car.x,0,car.z);rideUp=mechRace?.hilly?damp(snap?car.y||0:rideUp,car.y||0,(car.y||0)<rideUp?16:9,dt):0;   // on the hills of the off-road the view rises with the car
+  distance=car.spec.bike?zoom*1.05+.5+Math.min(.8,speed*.06):zoom*1.62+1.1+Math.min(1.1,speed*.05);height=1.5+Math.sin(Math.max(.02,pitch+.14))*distance*.8+rideUp;
+  pivot.set(car.x,1.55+rideUp,car.z);
  }else{
   if(snap)focus.set(player.x,0,player.z);
   focus.x=damp(focus.x,player.x,16,dt);focus.z=damp(focus.z,player.z,16,dt);
@@ -704,6 +704,7 @@ function follow(dt,camPos,aim){
  const ox=driving?car.x:focus.x,oz=driving?car.z:focus.z,sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);
  want.set(ox+sn*distance+cs*side,height+c.jump*.35-dip-bump*Math.abs(Math.sin(performance.now()*.06))*.5,oz+cs*distance-sn*side);
  if(inHall(player.x,player.z,.3))want.y=Math.min(2.63,want.y);
+ if(driving&&mechRace?.hilly)want.y=Math.max(want.y,liftAt(want.x,want.z)+1.1);
  // Pull in at once when something is in the way, ease back out afterwards.
  const free=reach(pivot,want);
  frac=snap?free:free<frac?free:damp(frac,free,3.5,dt);
@@ -713,13 +714,14 @@ function follow(dt,camPos,aim){
  want.y+=tight*.3;if(inHall(player.x,player.z,.3))want.y=Math.min(2.95,want.y);
  camPos.lerp(want,snap?1:1-Math.exp(-22*dt));
  if(!tight&&reach(pivot,camPos)<.97)camPos.copy(want);
- if(driving)aim.set(car.x-sn*2.2,1.05,car.z-cs*2.2);
+ if(driving)aim.set(car.x-sn*2.2,1.05+rideUp,car.z-cs*2.2);
  else aim.set(ox-sn*lerp(1.7,3,tight)+cs*side,lerp(zoom<4?1.36:1.76,1.5,tight)+c.jump*.3-dip*.6,oz-cs*lerp(1.7,3,tight)-sn*side);
  if(!driving)mark.visible=camPos.distanceTo(look.set(player.x,1.6+c.jump,player.z))>.6;
  for(const g of signs){  // a sign between the camera and the hero is not drawn
   const t=(g.z-pivot.z)/(camPos.z-pivot.z||1e-6),x=lerp(pivot.x,camPos.x,t);g.mesh.visible=!(t>0&&t<1.05&&x>g.a-.4&&x<g.b+.4);}
  snap=false;
 }
+let rideUp=0;
 function look_(dx,dy,touch){
  const k=touch?.0068:.0052;
  if(aboard()){orbit=angle(orbit-dx*k);lastDrag=performance.now()}
@@ -904,7 +906,7 @@ function call(kind,hex,tag){if(kind==='klaus'&&barred({name:kind}))return false;
  haptic('door');burst(300,.25,.14);return o;
 }
 const dropNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o&&o.owner===from)drop(o)},dropOf=from=>{for(const o of cars.filter(q=>q.owner===from))drop(o)};
-function parked(v,from){const o=Array.isArray(v)&&carNamed(v[0],from);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-3200,3200),z:clamp(v[2],-3200,3200),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
+function parked(v,from){const o=Array.isArray(v)&&carNamed(v[0],from);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-12000,12000),z:clamp(v[2],-12000,12000),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
 function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is driving
  const o=carNamed(name,id);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}

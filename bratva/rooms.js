@@ -14,12 +14,16 @@ const HALLS=(()=>{
  club.counter=[-3.2,-2.7];club.box(-3.2,-3.9,6.4,.8,1.15);club.box(5.4,-4.6,3.4,1,.8);
  [[-5.2,.4],[-1.6,.6],[2.2,-.6],[5.6,-1.2],[-4.4,3.6],[4.4,2.8]].forEach(([u,v],i)=>{club.tables.push([u,v]);club.box(u,v,.95,.95,.8);for(const a of [0,2.1,4.2])club.chairs.push([u+Math.sin(a+i)*.86,v+Math.cos(a+i)*.86,a+i+Math.PI])});
  // the dormitory: a corridor along u; behind it the kitchen, one's own room, the laundry; in front the hall with the duty desk
- const dorm=make('dorm','Общежитие «Красный дом»',-2880,24,16,3.2,[24,-38.6],0);dorm.walls=[[-10.32,-1.6,3.35,.16],[-4,-1.6,6.7,.16],[4,-1.6,6.7,.16],[10.32,-1.6,3.35,.16],[-4,-4.8,.16,6.4],[4,-4.8,.16,6.4],[-8,4.8,8,6.4],[8,4.8,8,6.4]];for(const [u,v,w,d] of dorm.walls)dorm.box(u,v,w,d,9);
+ const dorm=make('dorm','Общежитие',-2880,24,16,3.2,[24,-38.6],0);dorm.walls=[[-10.32,-1.6,3.35,.16],[-4,-1.6,6.7,.16],[4,-1.6,6.7,.16],[10.32,-1.6,3.35,.16],[-4,-4.8,.16,6.4],[4,-4.8,.16,6.4],[-8,4.8,8,6.4],[8,4.8,8,6.4]];for(const [u,v,w,d] of dorm.walls)dorm.box(u,v,w,d,9);
  dorm.beds=[[-3.35,-6.7],[3.35,-6.7],[3.35,-3.9]];for(const [u,v] of dorm.beds)dorm.box(u,v,1,2.05,.6);dorm.desks=[[-3.5,-3.7]];dorm.box(-3.5,-3.7,.8,1.3,.8);dorm.box(-2.7,-1.95,1.5,.55,2.1);
  dorm.box(-2.75,4.6,.9,2.7,1.1);dorm.box(3.45,5.4,.9,2.7,.8);dorm.box(2.15,5.4,.6,1.1,.4);dorm.box(-8.7,-7.6,6.2,.8,1);dorm.box(-8,-4,2.8,1.2,.8);dorm.box(7,-7.6,2.8,.7,.9);dorm.box(10,-7.3,2,.9,.9);
  for(const s of [-1,1])for(const a of [-.9,0,.9])dorm.chairs.push([-8+a,-4+s*.95,s>0?Math.PI:0]);dorm.chairs.push([-2.8,-3.7,-Math.PI/2],[3.3,4.8,-Math.PI/2],[3.3,6,-Math.PI/2]);
- const list=[lib,meet,club,dorm],of=x=>x<-2600?list.find(R=>R.has(x))||null:null;
- return{lib,meet,club,dorm,list,of,any:x=>x<-2600&&x>-4000,   // farther west lie the estates (land.js)
+ // the flat of a married couple in the family house «Красный дом»; its door outside comes from the map (campus.north.redhouse)
+ const home=make('home','Красный дом',-2720,15,11,2.9,[29.6,-38.6],0);home.walls=[[1.5,-3.25,.16,4.5],[1.85,-1,.7,.16],[5.5,-1,4,.16]];for(const [u,v,w,d] of home.walls)home.box(u,v,w,d,9);
+ home.bed=[5.9,-3.95];home.box(5.9,-3.95,1.85,2.1,.6);home.box(2.45,-5.1,1.6,.6,2.1);home.box(-3.9,-5.1,5,.7,1);home.box(-6.95,-5.05,.8,.8,1.9);home.box(-3.6,-1.5,1.3,.9,.8);home.box(6.75,2,.95,2.5,.8);home.box(4.9,2,.65,1.2,.4);home.box(-7.05,2.9,.75,1.5,.8);home.box(-4.6,5.1,1.8,.45,2);
+ home.chairs.push([-3.6,-.75,Math.PI],[-3.6,-2.25,0],[6.55,1.4,-Math.PI/2],[6.55,2.6,-Math.PI/2],[-6.3,2.9,-Math.PI/2]);
+ const list=[lib,meet,club,dorm,home],of=x=>x<-2600?list.find(R=>R.has(x))||null:null;
+ return{lib,meet,club,dorm,home,list,of,any:x=>x<-2600&&x>-4000,   // farther west lie the estates (land.js)
  
   // which hall is at the point; '' in the wall and outside
   where:(x,z)=>{const R=of(x);return R?Math.abs(x-R.X)<R.W/2-.05&&Math.abs(z-R.Z)<R.D/2-.05?R.id:'':STOL.where(x,z)},door:x=>(of(x)||STOL).DOOR,height:x=>(of(x)||STOL).H,title:x=>of(x)?.name||'Столовая',
