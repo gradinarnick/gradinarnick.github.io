@@ -4467,7 +4467,7 @@ function netMessage(id,m){
  else if(m.k==='heard')voiceHeard(p,m);
  else if(/^(call|callyes|callend|callring|callhi|callhold|callin|calladd|tel)$/.test(m.k))callGot(p,m);
  else if(m.k==='life')lifeGot(p,m);
- else if(m.k==='pal')studyPalGot(p);else if(m.k==='meal')treatGot(p,m);else if(m.k==='wed')wedGot(p,m.a);
+ else if(m.k==='pal')studyPalGot(p);else if(m.k==='meal')treatGot(p,m);else if(m.k==='mealok')treatThanks(p,m);else if(m.k==='wed')wedGot(p,m.a);
  else if(m.k==='hit')lifeHurt(p,m);
  else if(m.k==='dog')petGot(id,m);
  else if(m.k==='nip')petBite(m);
@@ -4703,7 +4703,7 @@ function netFrame(dt){
 // beside another player: his name and three small buttons
 const uiIcon=(b,icon,name)=>{b.className='ib i-'+icon;b.textContent='';b.title=name;b.setAttribute('aria-label',name);return b};
 const capBtn=(b,icon,text,key='')=>{uiIcon(b,icon,text+(PHONE||!key?'':' · '+key));b.classList.add('cap');b.dataset.t=text;return b};   // a picture and the word
-const meetEl=document.createElement('div');meetEl.id='meet';meetEl.className='meet';meetEl.hidden=true;{const b=document.createElement('b'),say=document.createElement('button');capBtn(netEl.netFight,'fight','На бой','G');uiIcon(askEl2.lastChild,'close','Отменить вызов');netEl.netFight.hidden=false;uiIcon(say,'chat','Написать лично');say.onclick=()=>NET.close&&sayShow(true,NET.close);meetEl.append(b,netEl.netFight,say);document.body.append(meetEl)}
+const meetEl=document.createElement('div');meetEl.id='meet';meetEl.className='meet';meetEl.hidden=true;{const b=document.createElement('b'),say=document.createElement('button');capBtn(netEl.netFight,'fight','На бой','G');uiIcon(askEl2.lastChild,'close','Отменить вызов');netEl.netFight.hidden=false;uiIcon(say,'chat','Написать лично');say.onclick=()=>NET.close&&sayShow(true,NET.close);const feed=uiIcon(document.createElement('button'),'st-food','Накормить с карточки');feed.id='meetFeed';feed.classList.add('s-st-food');feed.onclick=()=>{const p=NET.players.get(NET.close);if(p)treatOpen(p.name,p,null,p.id)};meetEl.append(b,netEl.netFight,feed,say);document.body.append(meetEl)}
 netEl.netFight.onclick=()=>{if(NET.close&&!NET.asked)netInvite(NET.close)};
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!duel&&NET.close&&!NET.asked)netInvite(NET.close)});
 const netShut=()=>{netEl.netPanel.hidden=true;document.body.classList.remove('netpanel');netEl.talkText.blur();if(!PHONE)renderer.domElement.focus()};
@@ -5577,7 +5577,7 @@ if(!PHONE){
  gear.onclick=()=>open(true);phoneLook=phoneCfg.look;
  box.oninput=e=>{phoneCfg[e.target.name]=+e.target.value;phoneLook=phoneCfg.look;uiTop();phoneSave()};
  box.onclick=async e=>{if(e.target===box){open(false);return}const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;show();return}
-  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='gfx'){if(phoneCfg.gfx!==b.dataset.v){phoneCfg.gfx=b.dataset.v;phoneSave();if(NET.on)netStop();location.reload()}return}if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
+  if(b.dataset.v!==undefined){const k=b.parentElement.dataset.seg,v=+b.dataset.v;if(k==='gfx'){if(phoneCfg.gfx!==b.dataset.v){phoneCfg.gfx=b.dataset.v;phoneSave();window.navAgain?.();if(NET.on)netStop();location.reload()}return}if(k==='season'||k==='clock'){phoneCfg[k]=b.dataset.v;WORLD.touch()}else if(k==='drift')mech.setDrift(!!v);else if(k==='engine')mech.setEngine(!!v);else{phoneCfg.music=v;musicBox.start();musicBox.volume()}phoneSave();show();return}
   const d=b.dataset.do;if(d==='full'){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});else await document.documentElement.requestFullscreen?.().catch(()=>{});show();return}
   open(false);if(d==='reg')regOpen();else if(d==='life')lifeOpen();else if(d==='garage')NET.garage();else if(d!=='close')$(d).click()};
  addEventListener('keydown',e=>{if(e.repeat||/INPUT/.test(e.target.tagName)&&e.target.type!=='range')return;if(!box.hidden){if(e.code==='KeyO'||e.code==='Escape'){e.preventDefault();open(false)}e.stopImmediatePropagation();return}if(e.code==='KeyO'&&can()){e.preventDefault();open(true)}},true);
@@ -7667,7 +7667,7 @@ function lkBox(){const box=document.createElement('div');box.className='item loo
  const o=M[LK.at];if(o){const r=document.createElement('div');r.className='chips';const bt=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;r.append(b)};if(o.h&&BW.edit<0)bt('Весь герой',()=>lkPut(o,true),'on');bt('Только одежда',()=>lkPut(o,false),o.h&&BW.edit<0?'':'on');bt('Заменить этим',()=>lkSave(LK.at));bt('Удалить',()=>{M.splice(LK.at,1);LK.at=-1;lkStore(M);crPage()});box.append(r)}
  return box}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=116;
+const UI_VERSION=117;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -7942,7 +7942,7 @@ function stTime(dt){
  const was=stSlot(),wasM=stMonth();ST.t+=dt;ST.hun=Math.min(100,ST.hun+dt*(56/ST_DAY)*(ST.own.includes('thermos')?.85:1));
  if(stSlot()!==was){const p=stPart(),n=ST_FOOD[p];if(p===1&&stDay()%ST_MONTH%2===1)setTimeout(()=>notify('Собрание началось. Приходи в зал собраний'),3000);if(p===0)notify('Новый день. '+n[0]+' в столовой до 12:00');else notify(ST_PARTS[p]+'. '+n[0]+' в столовой'+(p===1?' до 18:00':''));const ready=ST.ord.filter(o=>ST.t>=o[1]).length;if(ready>(stTime.ready||0))setTimeout(()=>notify('Заказ приехал в пункт выдачи'),3200);stTime.ready=ready;studyKeep()}
  if(stMonth()!==wasM||ST.paid<stMonth()||ST.fed<stMonth())stPay()}
-function stPay(){const m=stMonth();if(ST.fed<m){ST.fed=m;ST.card+=ST_CARD;setTimeout(()=>notify('На карточку столовой пришло '+ST_CARD+' ₽ на весь месяц'),ST.paid<m?5400:0);studyKeep()}if(ST.paid>=m)return;ST.paid=m;const back=Math.min(ST.debt,ST_PAY);ST.debt-=back;LIFE.m+=ST_PAY-back;haptic('good');setTimeout(()=>notify('Стипендия '+ST_PAY+' ₽'+(back?', из них '+back+' ₽ ушло на долг':'')),ST.paid?2700:0);studyKeep()}
+function stPay(){const m=stMonth();if(ST.fed<m){ST.fed=m;ST.card+=ST_CARD;setTimeout(()=>notify('На карточку питания пришло '+ST_CARD+' ₽ на весь месяц'),ST.paid<m?5400:0);studyKeep()}if(ST.paid>=m)return;ST.paid=m;const back=Math.min(ST.debt,ST_PAY);ST.debt-=back;LIFE.m+=ST_PAY-back;haptic('good');setTimeout(()=>notify('Стипендия '+ST_PAY+' ₽'+(back?', из них '+back+' ₽ ушло на долг':'')),ST.paid?2700:0);studyKeep()}
 
 /* ---- what the first course asks for ---- */
 const stFriends=()=>Object.values(ST.fr).filter(v=>v>=3).length+Object.keys(ST.pals).length,stPassed=(c,s)=>[0,1,2,3].every(i=>ST.ex[c+'-'+s+'-'+i]>=3);
@@ -7957,7 +7957,7 @@ function studyNext(){
  if(LIB.book)return LIB.book.got?['Сядь за стол и почитай','st-book','home']:['Полка '+LIB.book.k+', шифр '+LIB.book.right,'st-book','home'];
  if(CAFE.on)return['Разноси заказы','st-mug','home'];
  if(MEAL.tray)return['Сядь за стол и поешь','st-food','home'];
- if(!ST.meals&&ST.card<food[1])return['Пополни карточку столовой','coin','money'];
+ if(!ST.meals&&ST.card<food[1])return['Пополни карточку питания','coin','money'];
  if((!ST.meals||ST.hun>60)&&can&&ST.card>=food[1])return[food[0]+' в столовой, '+food[1]+' ₽','st-food',[...STOL.DOOR,'Столовая']];
  if(ST.hun>60&&can&&LIFE.m>=food[1])return['Проголодался. Пополни карточку','coin','money'];
  if(ST.ord.some(o=>ST.t>=o[1]))return['Забери заказ','st-box',[...ST_PICK(),'Пункт выдачи']];
@@ -8018,7 +8018,7 @@ function studyAfter(dt){stMealAfter();stVolAfter(dt)}
 
 /* ---- the first screen of the study ---- */
 function stStart(){const b=stShow(`<header><b>Ты поступил!</b><button data-x>${stI('back')}Позже</button></header><p>Первый курс Заокского университета. Час отработки в игре длится одну минуту, сутки длятся час. Впереди две сессии.</p>
- <ul class="st-first"><li>${stI('coin')}<span><b>Стипендия ${ST_PAY} ₽</b>каждый месяц, первую получишь сейчас</span></li><li>${stI('st-card')}<span><b>Карточка столовой ${ST_CARD} ₽</b>каждый месяц: завтрак 125, обед 270, ужин 125 ₽ в день</span></li><li>${stI('broom')}<span><b>200 часов отработки</b>двор ждёт</span></li><li>${stI('st-church')}<span><b>20 богослужений</b>утром, днём и вечером в Скайдоме</span></li></ul>
+ <ul class="st-first"><li>${stI('coin')}<span><b>Стипендия ${ST_PAY} ₽</b>каждый месяц, первую получишь сейчас</span></li><li>${stI('st-card')}<span><b>Карточка питания ${ST_CARD} ₽</b>каждый месяц: завтрак 125, обед 270, ужин 125 ₽ в день</span></li><li>${stI('broom')}<span><b>200 часов отработки</b>двор ждёт</span></li><li>${stI('st-church')}<span><b>20 богослужений</b>утром, днём и вечером в Скайдоме</span></li></ul>
  <p>Слева вверху всегда написано, что делать дальше. Нажми туда, и откроется смартфон.</p><button class="main big">${stI('st-cap')}Начать учёбу</button>`);
  b.querySelector('.big').onclick=()=>{ST.on=1;ST.w0=0;ST.paid=-1;if(REG.acc)ST.u=REG.acc.u;stClose();stPay();studyKeep();setTimeout(()=>{if(stShut()&&started)stPhone('home')},2600)}}
 
@@ -8043,8 +8043,8 @@ function stPlan(M){const p=stPart(),rows=[['Богослужение','Скай�
  M.innerHTML=`<div class="st-plan">${ST_PARTS.map((n,i)=>`<section class="${i===p?'on':i<p?'off':''}"><h3>${n}${i===p?' · сейчас':''}</h3>${rows.map(r=>`<p>${stI(r[2])}<span>${r[0]||ST_FOOD[i][0]+', '+ST_FOOD[i][1]+' ₽'}<small>${r[1]}</small></span>${r[4](i)?stI('check'):''}</p>`).join('')}</section>`).join('')}</div><p>Утро и день идут по 15 минут, вечер с ночью полчаса. Стипендия через ${ST_MONTH-stDay()%ST_MONTH} дн. Собрание в 12:00 на второй и четвёртый день месяца. Библиотека с 8:00 до 21:00. «Угадай фильм» вечером в Скайдоме. ${ST.home?'':'Общежитие закрывается в 23:00. '}Вечером можно лечь спать.${weekNow()?' Идёт молитвенная неделя: приходи на служение каждый вечер, сейчас '+weekCount()+' из 5.':''}</p><div class="st-acts"></div>`;
  const A=M.querySelector('.st-acts');for(const [t,i,q] of [[ST.home?'Домой':'В общежитие','home',homeAt()],['В библиотеку','st-book',[...HALLS.lib.DOOR,'Библиотека']],['В зал собраний','st-mic',[...HALLS.meet.DOOR,'Зал собраний']],['В ассоциацию','st-mug',[...HALLS.club.DOOR,'Студенческая ассоциация']],['В Скайдом','st-church',stAt('skydom')],['В столовую','st-food',[...STOL.DOOR,'Столовая']],['К волонтёрам','st-hands',[...stVolAt(),'Центр волонтёров']]]){const b=document.createElement('button');b.innerHTML=stI(i)+t;b.onclick=()=>studyGo(...q,1);A.append(b)}}
 function stMoney(M){
- M.innerHTML=`<div class="st-cards"><p>${stI('st-wallet')}<span>Деньги</span><b>${topRub(LIFE.m)}</b></p><p class="card">${stI('st-card')}<span>Карточка столовой</span><b>${ST.card} ₽</b></p><p>${stI('st-debt')}<span>Долг</span><b>${ST.debt} ₽</b></p></div>
- <p>Каждый месяц на карточку приходит ${ST_CARD} ₽: в день завтрак 125, обед 270 и ужин 125 ₽. Она платит только за еду. Можно угостить другого, и рейтинг вырастет.</p>
+ M.innerHTML=`<div class="st-cards"><p>${stI('st-wallet')}<span>Деньги</span><b>${topRub(LIFE.m)}</b></p><p class="card">${stI('st-card')}<span>Карточка питания</span><b>${topRub(ST.card)}</b></p><p>${stI('st-debt')}<span>Долг</span><b>${ST.debt} ₽</b></p></div>
+ <p>Каждый месяц на карточку приходит ${ST_CARD} ₽: в день завтрак 125, обед 270 и ужин 125 ₽. Это отдельные деньги: они идут только на еду. Можно накормить другого, и рейтинг вырастет.</p>
  <h3>Заработать</h3><div class="st-acts" data-k="gig"></div>
  <h3>Доплатить на карточку</h3><div class="st-acts" data-k="card"></div>
  <h3>Касса взаимопомощи</h3><div class="st-acts" data-k="loan"></div><p>Можно занять до ${ST_LOAN} ₽, а в столовой поесть в долг. Долг вычтут из следующей стипендии.</p>${ST.debt?`<button class="st-wo">${stI(ST.wo?'check':'close')}Половина заработка в счёт долга: ${ST.wo?'да':'нет'}</button>`:''}`;
@@ -8074,7 +8074,7 @@ function stOfNpc(p){let h=7;for(const c of p.name||'')h=h*31+c.charCodeAt(0)|0;c
 function stCard(p,npc){const s=p===null?stMine():npc?stOfNpc(p):p.study,name=p===null?nickMe.name||'Ты':p.name,pal=p&&!npc&&ST.pals[stUid(p)];
  const b=stShow(`<header><b>${stEsc(name)}${s?facBadge(s.k,s.c):''}</b><button data-x>${stI('close')}Закрыть</button></header>${s&&s.off?`<p>${s.k?FACS[s.k][0]+'. ':''}Ещё не начал учёбу.</p>`:s?`<p>${s.k?FACS[s.k][0]+', ':''}${stCourse(s.c)}, ${lifeRank(s.r).toLowerCase()}${pal?', твой друг':''}</p><div class="st-stat">${stStats(s)}</div>`:'<p>Этот игрок ещё не начал учёбу.</p>'}<div class="st-acts"></div>`);
  const A=b.querySelector('.st-acts'),add=(t,i,f)=>{const q=document.createElement('button');q.innerHTML=stI(i)+t;q.onclick=f;A.append(q)};
- if(p&&ST.on)add(treatLabel(),'st-food',()=>{if(treatDo(p.name,npc?null:p))stClose()});if(p&&!npc){if(!pal)add('Дружить','people',()=>{NET.bus?.send(p.id,{k:'pal'});p.palMe=1;stClose();if(p.palHim)stPal(p);else notify('Предложение отправлено: '+p.name)});wedCard(p,add);add('Написать','chat',()=>{stClose();sayShow(true,p.id)})}if(!A.children.length)A.remove()}
+ if(p&&ST.on)add('Накормить','st-food',()=>treatOpen(p.name,npc?null:p,null,npc?p.name:p.id));if(p&&!npc){if(!pal)add('Дружить','people',()=>{NET.bus?.send(p.id,{k:'pal'});p.palMe=1;stClose();if(p.palHim)stPal(p);else notify('Предложение отправлено: '+p.name)});wedCard(p,add);add('Написать','chat',()=>{stClose();sayShow(true,p.id)})}if(!A.children.length)A.remove()}
 function stPal(p){ST.pals[stUid(p)]=p.name;notify('Теперь вы друзья: '+p.name);haptic('good');studyKeep()}
 function studyPalGot(p){p.palHim=1;if(ST.pals[stUid(p)]){return}if(p.palMe){stPal(p);return}notify(p.name+' предлагает дружбу. Нажми на игрока и выбери «Дружить»')}
 function studyGot(p,o){if(!o||typeof o!=='object')return;p.study={k:facOk(o.k),off:o.off?1:0,c:stInt(o.c,1,5,1),m:stInt(o.m,0,1e7),d:stInt(o.d,0,1e6),h:netNum(+o.h,0,100),r:p.rating||0,f:netNum(+o.f,0,1000),w:netNum(+o.w,0,1e6),v:netNum(+o.v,0,1e6),sv:stInt(o.sv,0,1e5),i:stInt(o.i,0,1000),sk:stInt(o.sk,0,1000),x:o.x===1?1:0,wd:netTidy(o.wd,14)}}
@@ -8374,15 +8374,23 @@ function stExam(s,i){const [name,bank]=exOf(ST.c,s)[i],mix=a=>a.map(v=>[Math.ran
  done=()=>{const v=good<3?2:good,c=ST.c,k=c+'-'+s+'-'+i,was=ST.ex[k]||0;if(v>2&&was<3)ST.mind=Math.min(1000,ST.mind+2);ST.ex[k]=Math.max(ST.ex[k]||0,v);ST.exAt=stSlot();if(v>2)lifeAdd(v,0,'Экзамен сдан');const all=stPassed(c,s);if(all&&s)courseUp();studyKeep();
   stShow(`<header><b>${name}: ${v}</b></header><p class="st-say">${v===2?'Верных ответов '+good+' из 5. Не страшно: пересдача в следующую часть дня.':all?s?c===4?'Выпускная сессия сдана! Приходи на выпускной в зал собраний.':'Летняя сессия сдана. Ты переведён на '+COURSE_N[c+1].toLowerCase()+' курс!':'Зимняя сессия сдана. Впереди '+(c===4?'выпускная':'летняя')+'!':'Верных ответов '+good+' из 5. Оценка уже в зачётке.'}</p><div class="st-acts"><button data-x class="main">${stI('check')}Хорошо</button></div>`)};ask()}
 /* ---------- to share a meal: breakfast, lunch or supper is paid with one's own canteen card, and the rating grows ----------
-   Whom: a player or a passer-by (the card «Кто это»), or the hungry student who stands in the canteen. Once in a part of the day. */
+   Whom: a player or a passer-by (the card «Кто это»), or the hungry student who stands in the canteen. Everyone eats once in a part of the day. */
 const TREAT_R=[3,5,3],TREAT_WHAT=['завтраком','обедом','ужином'];
-const treatMay=()=>ST.on&&ST.gave!==stSlot();
-function treatDo(name,p){
- const i=stPart(),[,c]=ST_FOOD[i];if(!treatMay()){notify('Ты уже угощал. Следующий раз '+['днём','вечером','утром'][i]);return false}
- if(ST.card<c){notify('На карточке '+ST.card+' ₽, а нужно '+c+' ₽');return false}
- ST.card-=c;ST.gave=stSlot();ST.tr++;if(p)NET.bus?.send(p.id,{k:'meal',i});haptic('good');studyKeep(false);lifeAdd(TREAT_R[i],0,'Ты угостил '+TREAT_WHAT[i]+(name?': '+name:''));return true}
-function treatGot(p,m){const i=stInt(m.i,0,2),slot=stSlot();if(p.fed===slot)return;p.fed=slot;notify(p.name+' угощает тебя '+TREAT_WHAT[i]);haptic('good');if(ST.on){ST.hun=Math.max(0,ST.hun-ST_FOOD[i][2]);studyKeep()}}
-const treatLabel=()=>'Угостить '+TREAT_WHAT[stPart()]+', '+ST_FOOD[stPart()][1]+' ₽';
+const treatMay=()=>ST.on&&ST.gave!==stSlot();   // the rating is given once in a part of the day, to feed is allowed more often
+const treatFed=new Map();                       // who has been fed: name or id -> the part of the day
+function treatDo(name,p,i,key=name){
+ const c=ST_FOOD[i][1],slot=stSlot();if(treatFed.get(key)===slot){notify((name||'Студент')+' уже сыт. Угости позже');return false}
+ if(ST.card<c){notify('На карточке '+topRub(ST.card)+', а нужно '+topRub(c));return false}
+ const first=treatMay();treatFed.set(key,slot);ST.card-=c;ST.gave=slot;ST.tr++;if(p)NET.bus?.send(p.id,{k:'meal',i});haptic('good');studyKeep(false);const t='Ты угостил '+TREAT_WHAT[i]+(name?': '+name:'');if(first)lifeAdd(TREAT_R[i],0,t);else notify(t);return true}
+function treatGot(p,m){const i=stInt(m.i,0,2),slot=stSlot();if(p.fed===slot)return;p.fed=slot;notify(p.name+' угощает тебя '+TREAT_WHAT[i]);haptic('good');NET.bus?.send(p.id,{k:'mealok',i});if(ST.on){ST.hun=Math.max(0,ST.hun-ST_FOOD[i][2]);studyKeep()}}
+function treatThanks(p,m){sayBubble(p,'Спасибо за '+['завтрак','обед','ужин'][stInt(m.i,0,2)]+'!')}
+// the choice: what to feed with; the card has its own money
+function treatOpen(name,p,then,key){
+ if(!ST.on){notify('Карточка питания появится, когда начнёшь учёбу');return}
+ const b=stShow(`<header><b></b><button data-x>${stI('close')}Закрыть</button></header><div class="st-cards one"><p class="card">${stI('st-card')}<span>Карточка питания</span><b>${topRub(ST.card)}</b></p></div><p>${treatMay()?'Платит карточка, деньги не тратятся. Рейтинг вырастет.':'Платит карточка, деньги не тратятся. Рейтинг за угощение ты уже получил, следующий '+['днём','вечером','утром'][stPart()]+'.'}</p><div class="st-shop treat"></div>`);
+ b.querySelector('header b').textContent=name?'Накормить: '+name:'Накормить студента';
+ ST_FOOD.forEach(([n,c],i)=>{const q=document.createElement('button');q.disabled=ST.card<c;q.innerHTML=`${stI('st-food')}<span><b>${n}</b><small>${treatMay()?'Рейтинг +'+TREAT_R[i]:'Без рейтинга'}</small></span><em>${c} ₽</em>`;q.onclick=()=>{if(treatDo(name,p,i,key)){stClose();then?.()}};b.querySelector('.treat').append(q)});
+ if(ST.card<ST_FOOD[0][1]){const q=document.createElement('button');q.innerHTML=stI('st-card')+'Пополнить карточку';q.className='main';q.onclick=()=>stPhone('money');b.append(q)}}
 
 /* ---- somebody in the canteen has forgotten the card at home ---- */
 const HUNGRY={p:null,slot:-1,at:[1.7,-2.1],who:[['Лена',{coat:'#8c4b55',skirt:'#33465c',hair:'#6b4a26',bun:1}],['Миша',{coat:'#3f5f7a'}],['Оля',{coat:'#e3ddcf',skirt:'#5d7f69',hair:'#8a6a3c'}],['Данила',{coat:'#4f6b4a',hair:'#6b4a26'}],['Вера',{coat:'#6a5a86',skirt:'#40444c'}]]};
@@ -8390,7 +8398,7 @@ function hungryStep(dt){
  const here=ST.on&&STOL.has(player.x),s=stSlot(),H=HUNGRY;if(!here||H.p&&H.slot!==s||H.p&&H.gone&&performance.now()>H.gone){if(H.p){stGone(H.p);H.p=null}if(!here)return}
  if(!H.p&&treatMay()){H.slot=s;H.gone=0;const w=H.who[s%H.who.length];H.name=w[0];H.p=stPerson(w[1]);const [x,z]=STOL.at(...H.at);stMan(H.p,x,z,Math.PI/2,false,1)}
  if(H.p){const [x,z]=STOL.at(...H.at);stMan(H.p,x,z,Math.atan2(player.x-x,player.z-z),false,dt);H.p.root.position.y=.16}}
-stActs.push(()=>{const H=HUNGRY;if(!H.p||H.gone||MEAL.tray||SIT.at||!treatMay())return null;return Math.hypot(player.x-H.p.x,player.z-H.p.z)<1.7?{t:treatLabel(),i:'st-hands',go(){if(treatDo('')){const p=H.p;setTimeout(()=>{if(H.p===p)sayBubble(p,'Спасибо! Карточка дома осталась')},2700);H.gone=performance.now()+7500}}}:null});
+stActs.push(()=>{const H=HUNGRY;if(!H.p||H.gone||MEAL.tray||SIT.at||!treatMay())return null;return Math.hypot(player.x-H.p.x,player.z-H.p.z)<1.7?{t:'Накормить: '+H.name,i:'st-hands',go(){treatOpen(H.name,null,()=>{const p=H.p;setTimeout(()=>{if(H.p===p)sayBubble(p,'Спасибо! Карточка дома осталась')},2700);H.gone=performance.now()+7500},'hungry')}}:null});
 {const was=stMeal;stMeal=dt=>{was(dt);hungryStep(dt)}}
 /* ---------- small paid jobs: a board on the campus, everything within a minute's walk ----------
    The jobs themselves are played by the volunteers' engine (studywork.js, VOL); here are the place, the list and the pay.
@@ -8520,7 +8528,7 @@ function filmGo(){const l=FILMS.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0])
 
 /* ---- what one can do in the halls and at their doors ---- */
 stActs.push(()=>{const R=HALLS.of(player.x);
- if(!R){for(const q of HALLS.list)if(Math.hypot(player.x-q.DOOR[0],player.z-q.DOOR[1])<3.4)return{t:q.id==='meet'?meetNow()?'Войти на собрание':'Войти в зал собраний':q.id==='lib'?'Войти в библиотеку':q.id==='dorm'?'Войти в общежитие':q.id==='home'?'Войти в «Красный дом»':'Войти в ассоциацию',i:RM_ICON[q.id],go(){if(q.id==='lib'&&!libOpen()){notify('Библиотека открыта с 8:00 до 21:00');return}const [x,z]=q.at(0,q.D/2-1.9),go=()=>tripMove(x,z,Math.PI,q.name,q.id==='home'&&ST.flat?'Квартира '+ST.flat:'');if(q.id==='home')homeEnter(go);else if(q.id==='dorm'&&ST.room&&!ST.home)dormKnock(go);else go()}};return null}
+ if(R===HALLS.gal)return null;if(!R){for(const q of HALLS.list)if(q!==HALLS.gal&&Math.hypot(player.x-q.DOOR[0],player.z-q.DOOR[1])<3.4)return{t:q.id==='meet'?meetNow()?'Войти на собрание':'Войти в зал собраний':q.id==='lib'?'Войти в библиотеку':q.id==='dorm'?'Войти в общежитие':q.id==='home'?'Войти в «Красный дом»':'Войти в ассоциацию',i:RM_ICON[q.id],go(){if(q.id==='lib'&&!libOpen()){notify('Библиотека открыта с 8:00 до 21:00');return}const [x,z]=q.at(0,q.D/2-1.9),go=()=>tripMove(x,z,Math.PI,q.name,q.id==='home'&&ST.flat?'Квартира '+ST.flat:'');if(q.id==='home')homeEnter(go);else if(q.id==='dorm'&&ST.room&&!ST.home)dormKnock(go);else go()}};return null}
  if(CAFE.on)return null;const [u,v]=R.to(player.x,player.z);if(!SIT.at&&Math.hypot(u-R.exit[0],v-R.exit[1])<1.6)return{t:'Выйти на улицу',i:'out',go(){LIB.book=null;tripMove(...R.DOOR,R.turn,'Кампус','')}};
  if(R.id==='lib'){const B=LIB.book;if(LIB.read>0)return null;if(!B&&dipMay()&&Math.hypot(u-R.desk[0],v-R.desk[1])<2)return ST.libAt>=stSlot()?{t:'Писать диплом',i:'st-book',go:dipGo}:{t:'Взять книгу или писать диплом',i:'st-book',go:dipDesk};if(!B)return Math.hypot(u-R.desk[0],v-R.desk[1])<2?ST.libAt>=stSlot()?null:{t:'Взять задание',i:'st-book',go:libTask}:null;if(B.got)return SIT.at?{t:'Читать',i:'st-book',go(){LIB.read=12}}:null;return Math.abs(u-R.shelves[B.i])<1.5&&v<-.6?{t:'Искать на полке '+B.k,i:'st-book',go:libShelf}:null}
  if(R.id==='dorm'||R.id==='home')return dormAct(u,v,R);if(R.id==='meet'&&SIT.at&&initMay()&&!meetNow()&&!SV.on)return{t:'Начать посвящение',i:'st-cap',go:()=>svStart(INIT_P)};
@@ -8530,7 +8538,7 @@ const RM_ICON={lib:'st-book',meet:'st-mic',club:'st-mug',dorm:'home',home:'st-ke
 function rmStep(dt){const R=HALLS.of(player.x);cafeStep(dt);
  for(const k in RM.made){const E=RM.made[k],on=R?.id===k;if(E.g.visible!==on){E.g.visible=on;for(const o of [...E.crowd,...E.men.map(p=>p.root)])o.visible=on}}
  if(!RM.signs&&started&&!duel)rmDoors();if(!R){LIB.read=0;if(LIB.book&&!TRIP.busy)LIB.book=null;return}
- let E=RM.made[R.id];if(!E){E=RM.made[R.id]={lib:rmLib,meet:rmMeet,club:rmClub,dorm:rmDorm,home:rmHome}[R.id](R);E.g.position.set(R.X,.16,R.Z);scene.add(E.g)}WORLD.roof=true;{const d=WORLD.day?.value??1;E.glass.color.setRGB(.10+.80*d,.14+.80*d,.26+.70*d)}
+ let E=RM.made[R.id];if(!E){E=RM.made[R.id]={lib:rmLib,meet:rmMeet,club:rmClub,dorm:rmDorm,home:rmHome,gal:rmGal}[R.id](R);E.g.position.set(R.X,.16,R.Z);scene.add(E.g)}WORLD.roof=true;{const d=WORLD.day?.value??1;E.glass.color.setRGB(.10+.80*d,.14+.80*d,.26+.70*d)}
  for(const o of E.crowd)o.visible=!(R.id==='meet'&&SV.on);
  if(E.host&&CAFE.on){const [u,v]=R.to(player.x,player.z);if(v<0)stMan(E.host,E.host.x,E.host.z,Math.atan2(player.x-E.host.x,player.z-E.host.z),false,dt),E.host.root.position.y=.16}
  if(LIB.read>0){if(!SIT.at)LIB.read=0;else{const was=LIB.read;LIB.read=Math.max(0,was-dt);if(Math.floor(was/3)!==Math.floor(LIB.read/3))movesNoise(0,.12,.05,3400,2);const B=stEl.studyBar,l='Читаешь: '+LIB.book.title;B.hidden=!!LIB.read&&!stShut();B.classList.add('plain');if(B.dataset.t!==l){B.dataset.t=l;B.querySelector('b').textContent=l}B.querySelector('u').style.width=(1-LIB.read/12)*100+'%';if(!LIB.read){B.hidden=true;libDone()}}}else if(!CAFE.on&&!DORM.k)stEl.studyBar.classList.remove('plain');
@@ -8541,6 +8549,84 @@ function rmStep(dt){const R=HALLS.of(player.x);cafeStep(dt);
 // a plate beside every door outside, so that the place is seen from afar
 function rmDoors(){RM.signs=1;for(const R of HALLS.list){if(R.id==='home'&&campus.north.redhouse)continue;const g=new T.Group(),h=R.turn,[x,z]=R.DOOR;g.add(new T.Mesh(stMerge([[stG.box,-.8,.75,-.03,.06,1.5,.06,'#33383d'],[stG.box,.8,.75,-.03,.06,1.5,.06,'#33383d'],[stG.box,0,1.5,-.04,1.9,.62,.05,'#22272d']]),stMat));for(const [k,r] of [[0,0],[-.075,Math.PI]])rmBoard(g,1.8,.52,0,1.5,k,r,rmSign(R.name.toUpperCase()),512);g.position.set(x+Math.cos(h)*2.7,campus.north.ground(x,z),z-Math.sin(h)*2.7);g.rotation.y=h;scene.add(g)}}
 {const was=stHall;stHall=dt=>{was(dt);rmStep(dt)}}
+/* ---------- the picture gallery in Polenovo: the hall is HALLS.gal in rooms.js, the door is the exhibition hall of the estate ----------
+   Photographs of the paintings are in the public domain, their sources are in docs/kartiny.md. Files: art-<k>.webp (on the wall), art-<k>-b.webp (to look closely).
+   They are loaded only when somebody comes in, and the memory is freed when he leaves. */
+const ART=[
+ {k:'dvorik',a:1.215,t:'Московский дворик',y:'1878',m:'Третьяковская галерея, Москва',d:'Двор на Арбате, который художник увидел из окна, когда искал квартиру.'},
+ {k:'sad',a:1.128,t:'Бабушкин сад',y:'1878',m:'Третьяковская галерея, Москва',d:'Старый барский дом, заросший сад, пожилая хозяйка и девушка в розовом: старое и молодое рядом.'},
+ {k:'prud',a:1.642,t:'Заросший пруд',y:'1880',m:'Русский музей, Санкт-Петербург',d:'Тихий угол старого парка. У мостков стоит женщина в светлом платье. Первый вариант, 1879 года, висит в Третьяковской галерее.'},
+ {k:'melnica',a:1.603,t:'Старая мельница',y:'1880',m:'',d:'Водяная мельница под соломенной крышей у тихого заросшего пруда.'},
+ {k:'zima',a:1.794,t:'Зима. Имоченцы',y:'1880',m:'Киевская картинная галерея',d:'Имоченцы на реке Оять: там было имение родителей художника.'},
+ {k:'abramcevo',a:1.468,t:'Пруд в Абрамцеве',y:'1883',m:'Третьяковская галерея, Москва',d:'В Абрамцеве под Москвой художники гостили и работали вместе.'},
+ {k:'bolnaya',a:1.480,t:'Больная',y:'1886',m:'Третьяковская галерея, Москва',d:'Одна лампа горит в тёмной комнате. Полотно о тревоге за близкого человека.'},
+ {k:'greshnica',a:1.863,t:'Христос и грешница',y:'1888',m:'Русский музей, Санкт-Петербург',d:'Огромное полотно, больше шести метров в ширину. Ради него он ездил на Восток.'},
+ {k:'tiveriada',a:2.005,t:'На Тивериадском озере',y:'1888',m:'Третьяковская галерея, Москва',d:'Христос идёт по берегу Генисаретского озера, вокруг только вода, горы и свет.'},
+ {k:'derevnya',a:1.636,t:'Русская деревня',y:'1889',m:'Саратовский художественный музей имени Радищева',d:'Избы, речка и мостки: обычный летний день в деревне.'},
+ {k:'sneg',a:1.896,t:'Ранний снег. Бёхово',y:'1891',m:'Третьяковская галерея, Москва',d:'Бёхово рядом с этой усадьбой: туда можно дойти пешком или доехать верхом.'},
+ {k:'osen',a:1.643,t:'Золотая осень',y:'1893',m:'Музей-заповедник Поленово',d:'Берег Оки возле самой усадьбы. Выйди к реке и сравни.'},
+ {k:'stynet',a:1.490,t:'Стынет. Осень на Оке близ Тарусы',y:'1893',m:'',d:'Тот же край поздней осенью, перед самыми холодами.'},
+ {k:'mechty',a:0.906,t:'Мечты',y:'1894',m:'',d:'Христос сидит на камне над озером и думает.'},
+ {k:'uchitelya',a:1.871,t:'Среди учителей',y:'1896',m:'Третьяковская галерея, Москва',d:'Двенадцатилетний Иисус беседует с учителями в храме.'},
+ {k:'parfenon',a:1.524,t:'Парфенон',y:'1881–1882',m:'Третьяковская галерея, Москва',d:'Этюд из поездки в Афины: древний храм на скале, вокруг обломки мрамора.'}];
+const GAL={R:HALLS.gal,E:null,near:-1,tick:0,left:0,on:false,el:document.createElement('div')};
+{const b=GAL.btn=document.createElement('button');GAL.el.id='galMeet';GAL.el.className='meet';GAL.el.hidden=true;capBtn(b,'photo','Рассмотреть','E');b.dataset.t='';b.onclick=()=>{GAL.go?.();PHONE||renderer.domElement.focus()};GAL.el.append(b);document.body.append(GAL.el);for(const n of ['pointerdown','touchstart'])GAL.el.addEventListener(n,e=>e.stopPropagation());
+ addEventListener('keydown',e=>{if(e.repeat||e.code!=='KeyE'||GAL.el.hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();GAL.go?.()})}
+// places on the walls: six on the back wall, two on either end, three on each side of the door; the walk goes clockwise from the door
+const GAL_AT=(()=>{const {W,D}=GAL.R,L=[],f=.07;for(const u of [-3.9,-8.2,-12.5])L.push([u,D/2-f,Math.PI]);for(const v of [2.7,-2.7])L.push([-W/2+f,v,Math.PI/2]);for(let i=0;i<6;i++)L.push([-12.4+i*4.96,-D/2+f,0]);for(const v of [-2.7,2.7])L.push([W/2-f,v,-Math.PI/2]);for(const u of [12.5,8.2,3.9])L.push([u,D/2-f,Math.PI]);return L})();
+const galSize=a=>{const h=Math.min(2.1,3.5/a);return[h*a,h]};
+function rmGal(R){
+ const E=rmShell(R,{wall:'#66756c',low:'#4d5a53',rim:'#e9e4d6',top:'#f1eee4',door:'#6b4a30',floor:rmPlank('#a97f52','#b48a5c','#8d6841'),step:1.6,lamps:[-12,-7.2,-2.4,2.4,7.2,12].flatMap(x=>[[x,-3.6],[x,3.6]])}),{b,c,s}=E,Y=2.08,at=(u,v,h,x,z)=>[u+Math.cos(h)*x+Math.sin(h)*z,v-Math.sin(h)*x+Math.cos(h)*z];
+ E.pics=[];E.crowd=[];E.taken=new Set();
+ const cells=ART.length,cw=512,ch=112,label=tex(cw*2,ch*8,(q,w,h)=>{q.fillStyle='#f3efe3';q.fillRect(0,0,w,h);q.textAlign='center';q.textBaseline='middle';ART.forEach((p,i)=>{const x=(i%2)*cw+cw/2,y=(i>>1)*ch;let z=40;q.fillStyle='#2b2620';do q.font='700 '+z+'px Golos,system-ui';while(q.measureText(p.t).width>cw-36&&(z-=2));q.fillText(p.t,x,y+40);q.font='500 28px Golos,system-ui';q.fillStyle='#6d6455';q.fillText(p.y+(p.y[4]?' годы':' год'),x,y+84)})}),lp=[],lu=[],li=[];
+ ART.forEach((p,i)=>{const [u,v,h]=GAL_AT[i],[w,t]=galSize(p.a),box=(x,y,z,a,g,d,col)=>{const [X,Z]=at(u,v,h,x,z);b(X,y,Z,a,g,d,col,0,h)};
+  // the frame: dark gold with a light inner edge
+  for(const k of [-1,1]){box(k*(w/2+.08),Y,.02,.16,t+.32,.12,'#a07c3a');box(k*(w/2+.012),Y,.06,.03,t+.03,.06,'#e2c987');box(0,Y+k*(t/2+.08),.02,w,.16,.12,'#a98440');box(0,Y+k*(t/2+.012),.06,w,.03,.06,'#e2c987')}
+  box(0,Y+t/2+.34,.16,Math.min(1.1,w*.6),.05,.08,'#c9a85c');box(0,Y+t/2+.28,.08,.04,.05,.18,'#8d6f35');
+  const m=new T.MeshBasicMaterial({color:'#4a4f49',toneMapped:false}),o=new T.Mesh(new T.PlaneGeometry(w,t),m),[X,Z]=at(u,v,h,0,.045);o.position.set(X,Y,Z);o.rotation.y=h;E.g.add(o);E.pics.push(m);
+  // its label
+  const n=lp.length/3,y=Y-t/2-.36;for(const [x,dy] of [[-.46,.1],[.46,.1],[.46,-.1],[-.46,-.1]]){const [X2,Z2]=at(u,v,h,x,.03);lp.push(X2,y+dy,Z2)}const x0=(i%2)/2,y1=1-(i>>1)/8,y0=y1-1/8;lu.push(x0,y1,x0+.5,y1,x0+.5,y0,x0,y0);li.push(n,n+2,n+1,n,n+3,n+2)});
+ {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(lp,3));g.setAttribute('uv',new T.Float32BufferAttribute(lu,2));g.setIndex(li);E.g.add(new T.Mesh(g,new T.MeshBasicMaterial({map:label})))}void cells;
+ // a cornice, benches, plants, a stand with the name of the painter
+ for(const k of [-1,1]){b(k*(R.W/2-.08),R.H-.12,0,.12,.2,R.D,'#e9e4d6');b(0,R.H-.12,k*(R.D/2-.08),R.W,.2,.12,'#e9e4d6')}
+ for(const u of R.benches){b(u,.43,-.4,2.4,.1,.62,'#7a3b35');for(const k of [-1,1])b(u+k*.95,.2,-.4,.1,.38,.5,'#5b3f2a')}
+ for(const [x,z] of [[-14.3,-5.8],[14.3,-5.8],[-14.3,5.8],[14.3,5.8]]){c(x,.26,z,.22,.5,'#8d6f4a');for(let i=0;i<8;i++)s(x+Math.sin(i*2.4)*.2,.8+i*.14,z+Math.cos(i*2.4)*.2,.44,.32,.44,i%2?'#47704a':'#5b8656')}
+ {const o=new T.Mesh(new T.PlaneGeometry(R.W,R.D),new T.MeshBasicMaterial({color:'#d9d6cc'}));o.rotation.x=Math.PI/2;o.position.y=R.H-.03;E.g.add(o)}   // the ceiling is lit by the lamps, not by the floor
+ rmBoard(E.g,1.5,.62,-1.95,1.75,R.D/2-.08,Math.PI,(q,w,h)=>{q.fillStyle='#f3efe3';q.fillRect(0,0,w,h);q.textAlign='center';q.textBaseline='middle';q.fillStyle='#2b2620';q.font='800 '+h*.2+'px Golos,system-ui';q.fillText('Василий Поленов',w/2,h*.36);q.font='500 '+h*.14+'px Golos,system-ui';q.fillStyle='#6d6455';q.fillText('1844–1927, хозяин этой усадьбы',w/2,h*.66)},512);
+ E.g.add(new T.Mesh(stMerge(E.P),stMat));rmMan(E,R,2.1,5.5,Math.PI,{coat:'#3f5a6b',skirt:'#33383d',hair:'#8a7a6a',bun:1});return E}
+// photographs come one after another
+function galLoad(){const E=GAL.E;if(!E||E.busy)return;const i=GAL.order.find(i=>!E.pics[i].map&&!E.pics[i].bad);if(i===undefined)return;E.busy=true;new T.TextureLoader().load('art-'+ART[i].k+'.webp',t=>{E.busy=false;if(!GAL.on){t.dispose();return}t.colorSpace=T.SRGBColorSpace;t.anisotropy=PHONE?2:8;const m=E.pics[i];m.map=t;m.color.set('#ffffff');m.needsUpdate=true;galLoad()},undefined,()=>{E.busy=false;E.pics[i].bad=performance.now()})}
+function galFree(){for(const m of GAL.E?.pics||[]){if(m.map){m.map.dispose();m.map=null;m.color.set('#4a4f49');m.needsUpdate=true}m.bad=0}}
+function galView(i){const n=ART.length,p=ART[i=(i+n)%n],b=stShow(`<figure><img alt="${stEsc(p.t)}" src="art-${p.k}.webp"></figure><section><small>Картина ${i+1} из ${n}</small><h2>${stEsc(p.t)}</h2><p class="yr">Василий Поленов, ${p.y} ${p.y[4]?'годы':'год'}</p><p>${stEsc(p.d)}</p>${p.m?`<p class="mu">${stEsc(p.m)}</p>`:''}<nav><button data-n="-1" aria-label="Предыдущая картина">${stI('back')}</button><button data-n="1" aria-label="Следующая картина">${stI('back')}</button><button data-x class="main">${stI('close')}Закрыть</button></nav></section>`,1);b.classList.add('gal-view');
+ // the small photograph is already here, the big one takes its place when it has come
+ const img=b.querySelector('img'),big=new Image();big.onload=()=>{if(img.isConnected)img.src=big.src};big.src='art-'+p.k+'-b.webp';for(const q of b.querySelectorAll('[data-n]'))q.onclick=()=>{haptic('tap');galView(i+ +q.dataset.n)}}
+function galStep(dt){const R=GAL.R,on=started&&R.has(player.x);
+ if(on!==GAL.on){GAL.on=on;GAL.left=0;if(on){GAL.order=ART.map((_,i)=>i).sort((a,b)=>Math.hypot(GAL_AT[a][0],GAL_AT[a][1]-4)-Math.hypot(GAL_AT[b][0],GAL_AT[b][1]-4))}else{GAL.left=8;if(!stShut()&&stEl.studyWin.querySelector('.gal-view'))stClose()}}
+ if(GAL.left>0&&!on&&(GAL.left-=dt)<=0)galFree();
+ if((GAL.tick-=dt)>0)return;GAL.tick=.15;
+ if(on&&(GAL.E=RM.made.gal))for(const m of GAL.E.pics)if(m.bad&&performance.now()-m.bad>6000)m.bad=0;if(on)galLoad();
+ let a=null;if(lifeRoam()&&!HIT.down&&!TRIP.busy&&stShut()&&!mech.riding&&!RIDE.on){
+  if(on){const [u,v]=R.to(player.x,player.z);if(Math.hypot(u-R.exit[0],v-R.exit[1])<1.5)a=['out','Выйти в усадьбу',()=>tripMove(...R.DOOR,R.turn,'Поленово','Усадьба художника')];
+   else{let best=2.9,n=-1;GAL_AT.forEach(([x,z,h],i)=>{if(i>=ART.length)return;const d=Math.hypot(x+Math.sin(h)*1.1-u,z+Math.cos(h)*1.1-v);if(d<best){best=d;n=i}});if(n>=0)a=['photo','Рассмотреть картину',()=>galView(n)]}}
+  else if(Math.hypot(player.x-R.DOOR[0],player.z-R.DOOR[1])<3.6)a=['door','Войти в галерею',()=>{const [x,z]=R.at(0,R.D/2-2.1);tripMove(x,z,Math.PI,R.name,'Поленово')}]}
+ GAL.go=a?.[2]||null;if(GAL.el.hidden===!!a)GAL.el.hidden=!a;if(a&&GAL.btn.dataset.t!==a[1])capBtn(GAL.btn,a[0],a[1],'E').classList.add('s-'+a[0])}
+{const was=stHall;stHall=dt=>{was(dt);galStep(dt)}}
+/* ---------- the words of Leo Tolstoy in Yasnaya Polyana ----------
+   The stands are built in yasnaya.js, places are YAS.words. Every text was compared with the works, the list is in docs/citaty.md.
+   The board gets its text when the player is near; a step closer and the words are on the screen as well. */
+const SLOVO={el:document.createElement('blockquote'),L:[],now:-1,tick:0};SLOVO.el.id='slovo';SLOVO.el.hidden=true;document.body.append(SLOVO.el);
+function slovoDraw(q,w,h,W){q.fillStyle='#f3ead6';q.fillRect(0,0,w,h);q.strokeStyle='#b39a6b';q.lineWidth=4;q.strokeRect(16,16,w-32,h-32);q.textAlign='center';q.textBaseline='middle';q.fillStyle='#2b2118';
+ let s=58,L;const wrap=()=>{q.font='600 '+s+'px Golos,system-ui';L=[''];for(const t of W[3].split(' ')){const n=L.at(-1)?L.at(-1)+' '+t:t;if(q.measureText(n).width>w-96&&L.at(-1))L.push(t);else L[L.length-1]=n}return L.length*s*1.28};while(wrap()>h-130)s-=2;
+ const y=(h-56)/2-(L.length-1)*s*.64+6;L.forEach((t,i)=>q.fillText(t,w/2,y+i*s*1.28));q.fillStyle='#6f5c44';q.font='500 25px Golos,system-ui';q.fillText(W[4],w/2,h-52)}
+function slovoStep(dt){if((SLOVO.tick-=dt)>0)return;SLOVO.tick=.2;const here=started&&typeof YAS!=='undefined'&&YAS&&YAS.words&&player.x<LAND.LINE&&LAND.of(player.x,player.z)===YAS;
+ if(!here&&!SLOVO.L.length&&SLOVO.now<0)return;let n=-1,best=3.4;
+ if(here&&!SLOVO.L.length)SLOVO.L=YAS.words.map(W=>{const [x,z]=YAS.at(W[0],W[1]);return{x,z,h:LAND.TURN+W[2],W,o:null}});
+ SLOVO.L.forEach((s,i)=>{const d=here?Math.hypot(player.x-s.x,player.z-s.z):1e9;
+  if(d<45&&!s.o){const g=new T.Group();s.o=g;s.m=new T.MeshLambertMaterial({map:tex(768,480,(q,w,h)=>slovoDraw(q,w,h,s.W)),emissive:'#2a261e'});for(const k of [0,1]){const p=new T.Mesh(new T.PlaneGeometry(1.44,.9),s.m);p.position.set(0,1.42,k?-.045:.045);p.rotation.y=k*Math.PI;g.add(p)}g.position.set(s.x,campus.north.ground(s.x,s.z),s.z);g.rotation.y=s.h;scene.add(g)}
+  else if(d>70&&s.o){scene.remove(s.o);s.m.map.dispose();s.m.dispose();for(const p of s.o.children)p.geometry.dispose();s.o=null}
+  if(d<best&&!mech.driving){best=d;n=i}});
+ if(n!==SLOVO.now){SLOVO.now=n;const E=SLOVO.el;clearTimeout(SLOVO.t);if(n<0){E.classList.add('off');SLOVO.t=setTimeout(()=>{E.hidden=true},380)}else{const W=SLOVO.L[n].W,p=document.createElement('p'),c=document.createElement('cite');p.textContent='«'+W[3]+'»';c.textContent='Лев Толстой. '+W[4];E.replaceChildren(p,c);E.hidden=false;E.classList.remove('off')}}}
+{const was=stHall;stHall=dt=>{was(dt);slovoStep(dt)}}
 /* ---------- the family house «Красный дом»: after the wedding a couple moves there. The frame of the flat is HALLS.home in rooms.js ----------
    The house and its porch belong to the map: campus.north.redhouse=[x,z,turn] is the point before the door. Without it the door waits beside the main dormitory.
    Chores go through the same machine as in the dormitory (dorm.js) and count for the same goal. */
@@ -9337,8 +9423,8 @@ addEventListener('keydown',e=>{if(TOP.el.win.hidden)return;if(e.code==='Escape')
 const TOP_RANKS=[[-10,'Новичок'],[30,'Свой человек'],[100,'Помощник'],[250,'Хозяин двора'],[600,'Гордость кампуса']];
 function topRank(r=LIFE.r){let i=-1;TOP_RANKS.forEach((q,k)=>{if(r>=q[0])i=k});const a=i<0?-100:Math.max(0,TOP_RANKS[i][0]),next=TOP_RANKS[i+1],b=next?next[0]:0;return{i,name:lifeRank(r),next:next?.[1]||'',left:next?b-r:0,part:next?Math.max(0,Math.min(1,(r-a)/(b-a))):1}}
 const topRub=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,' ')+' ₽';
-function topChip(){const c=lifeEl.lifeChip,q=topRank(),n=studyNext(),sub=mech.driving||mech.riding||firstWait()&&!misEl.misBar.hidden?q.name:n[0].replace('карточку столовой','карточку'),key=[LIFE.r,LIFE.m,sub].join('|');if(TOP.n===key)return;TOP.n=key;
- c.querySelector('.ring').style.setProperty('--p',(q.part*100).toFixed(1)+'%');c.querySelector('.r').textContent=LIFE.r;c.querySelector('.m').textContent=topRub(LIFE.m);c.querySelector('small').textContent=sub;c.title='Рейтинг и деньги';c.setAttribute('aria-label','Рейтинг '+LIFE.r+', '+q.name+', '+topRub(LIFE.m))}
+function topChip(){const c=lifeEl.lifeChip,q=topRank(),n=studyNext(),sub=mech.driving||mech.riding||firstWait()&&!misEl.misBar.hidden?q.name:n[0].replace('карточку питания','карточку'),eat=ST.on&&!mech.driving&&!mech.riding?topRub(ST.card):'',key=[LIFE.r,LIFE.m,sub,eat].join('|');if(TOP.n===key)return;TOP.n=key;
+ c.querySelector('.ring').style.setProperty('--p',(q.part*100).toFixed(1)+'%');c.querySelector('.r').textContent=LIFE.r;c.querySelector('.m').textContent=topRub(LIFE.m);c.querySelector('small').textContent=sub;{let e=c.querySelector('.eat');if(!e){e=document.createElement('span');e.className='eat';e.innerHTML='<i class="bi s-st-card"></i><i>Питание</i><em></em>';c.append(e)}e.hidden=!eat;e.lastChild.textContent=eat}c.title='Рейтинг, деньги и карточка питания';c.setAttribute('aria-label','Рейтинг '+LIFE.r+', '+q.name+', '+topRub(LIFE.m)+(eat?', карточка питания '+eat:''))}
 function topGot(r,m,why){TOP.log.unshift([r,m,why.replace(/, вез.*/,'')]);TOP.log.length=Math.min(6,TOP.log.length);try{localStorage.setItem('bratva-rate',JSON.stringify(TOP.log))}catch{}
  if(!r)return;const p=TOP.el.plus;p.textContent=topSign(r);p.className='';void p.offsetWidth;p.className=r>0?'up':'down'}
 const topSign=v=>(v>0?'+':'−')+Math.abs(v);
@@ -9349,7 +9435,7 @@ function topPage(){const q=topRank(),n=studyNext(),E=stEsc;
  return`<div class="rate"><section class="big"><i class="ring" style="--p:${(q.part*100).toFixed(1)}%"><i class="bi s-star"></i></i><p><small>Твой рейтинг</small><b>${LIFE.r}</b><span>${E(q.name)}</span></p></section>
  <section class="go"><small>${q.next?`До звания «${E(q.next)}» ещё ${q.left}`:'Это высшее звание'}</small><b>${E(n[0])}</b><button type="button" class="main" data-next><i class="bi s-${n[1]}"></i>${Array.isArray(n[2])?'Показать дорогу':'Открыть'}</button></section></div>
  <ol class="ranks">${TOP_RANKS.map(([v,t],i)=>`<li class="${i===q.i?'on':i<q.i?'done':''}"><i></i><b>${t}</b><small>${i?'от '+v:'начало'}</small></li>`).join('')}</ol>
- <div class="sums"><p><span>Деньги</span><b>${topRub(LIFE.m)}</b></p><p><span>Отработано</span><b>${topTime(LIFE.s)}</b></p><p><span>Убрано мест</span><b>${LIFE.n}</b></p><p><span>Бои и гонки</span><b>${LIFE.f} и ${LIFE.w}</b></p></div>
+ <div class="sums"><p><span>Деньги</span><b>${topRub(LIFE.m)}</b></p>${ST.on?`<p><span>Карточка питания</span><b>${topRub(ST.card)}</b></p>`:''}<p><span>Отработано</span><b>${topTime(LIFE.s)}</b></p><p><span>Убрано мест</span><b>${LIFE.n}</b></p><p><span>Бои и гонки</span><b>${LIFE.f} и ${LIFE.w}</b></p></div>
  ${TOP.log.length?`<h3>За что начислили</h3><dl>${TOP.log.slice(0,innerWidth<700?2:innerHeight<560?3:6).map(([r,m,t])=>`<div><dt>${E(t)}</dt><dd class="${r<0?'down':''}">${[r?topSign(r):'',m?(m<0?'−':'')+topRub(Math.abs(m)):''].filter(Boolean).join(' и ')}</dd></div>`).join('')}</dl>`:'<p>Рейтинг растёт за отработку, волонтёрство, экзамены, спорт, бои и гонки. Он виден всем игрокам в списке «Лучшие».</p>'}`}
 function topNext(){const n=studyNext();lifeEl.lifeWin.hidden=true;if(Array.isArray(n[2]))studyGo(...n[2]);else ST.on?stPhone(n[2]):stStart()}
 // what is paid: rating and money, the same numbers as in the code
@@ -9389,6 +9475,11 @@ const heroMay=id=>id!==null&&heroOk(id)&&(id!==ME_ID||!!ME.cfg)&&(id===ME_ID||!!
  addEventListener('click',arm,true);   // a browser counts only the pages which were opened by a touch
  window.navBack=()=>{const b=top();if(b){b.click();return true}if(!$('intro').hidden)return false;if(duel||document.body.classList.contains('racing'))$('padGear').click();else if(!window.sporting&&started)topMenu();return true};
  addEventListener('popstate',()=>{if(!armed)return;armed=false;if(navBack())arm();else history.back()})}
+
+/* another graphics needs the page anew: who was on the campus gets back there by himself */
+{let again=false;try{again=sessionStorage.getItem('bratva-again')==='1';sessionStorage.removeItem('bratva-again')}catch{}
+ window.navAgain=()=>{if(started&&!duel)try{sessionStorage.setItem('bratva-again','1')}catch{}};
+ if(again){const wait=setInterval(()=>{if(started||choosing||duel||!regBox.hidden){clearInterval(wait);return}if($('start').disabled||document.querySelector('#load')||!heroMay(HERO_LAST.id))return;clearInterval(wait);$('start').click()},200)}}
 /* ---------- the first minutes: one thing at a time. A newcomer is led to Mark, the study opens after the first mission ---------- */
 // who has begun the study, passed the mission or hidden the missions is not held back
 const firstWait=()=>!ST.on&&!MIS.hide&&!LIFE.mi.includes(MIS_LIST[0].id);

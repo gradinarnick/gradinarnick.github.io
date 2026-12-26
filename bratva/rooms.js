@@ -22,8 +22,11 @@ const HALLS=(()=>{
  const home=make('home','Красный дом',-2720,15,11,2.9,[29.6,-38.6],0);home.walls=[[1.5,-3.25,.16,4.5],[1.85,-1,.7,.16],[5.5,-1,4,.16]];for(const [u,v,w,d] of home.walls)home.box(u,v,w,d,9);
  home.bed=[5.9,-3.95];home.box(5.9,-3.95,1.85,2.1,.6);home.box(2.45,-5.1,1.6,.6,2.1);home.box(-3.9,-5.1,5,.7,1);home.box(-6.95,-5.05,.8,.8,1.9);home.box(-3.6,-1.5,1.3,.9,.8);home.box(6.75,2,.95,2.5,.8);home.box(4.9,2,.65,1.2,.4);home.box(-7.05,2.9,.75,1.5,.8);home.box(-4.6,5.1,1.8,.45,2);
  home.chairs.push([-3.6,-.75,Math.PI],[-3.6,-2.25,0],[6.55,1.4,-Math.PI/2],[6.55,2.6,-Math.PI/2],[-6.3,2.9,-Math.PI/2]);
- const list=[lib,meet,club,dorm,home],of=x=>x<-2600?list.find(R=>R.has(x))||null:null;
- return{lib,meet,club,dorm,home,list,of,any:x=>x<-2600&&x>-4000,   // farther west lie the estates (land.js)
+ // the picture gallery of the estate Polenovo: its door is the door of the exhibition hall there, the pictures are in gallery.js
+ const pol=LAND.list.find(L=>L.id==='pol'),gal=make('gal','Картинная галерея',-3240,30,13,4.4,[0,0],0);gal.benches=[-6,6];for(const u of gal.benches){gal.box(u,-.4,2.4,.6,.5);for(const s of [-1,1])for(const a of [-.7,0,.7])gal.chairs.push([u+a,-.4+s*.12,s>0?0:Math.PI])}
+ if(pol){const h=pol.houses.find(q=>q[0]==='Выставочный зал'),t=LAND.TURN+h[5],[x,z]=pol.at(h[1],h[2]),c=Math.cos(t),s=Math.sin(t);gal.DOOR=[x+.2*c+9.2*s,z-.2*s+9.2*c];gal.turn=t;const was=LAND.of;LAND.of=(x,z)=>gal.has(x)?pol:was(x,z)}   // inside one is still in Polenovo
+ const list=[lib,meet,club,dorm,home,gal],of=x=>x<-2600?list.find(R=>R.has(x))||null:null;
+ return{lib,meet,club,dorm,home,gal,list,of,any:x=>x<-2600&&x>-4000,   // farther west lie the estates (land.js)
  
   // which hall is at the point; '' in the wall and outside
   where:(x,z)=>{const R=of(x);return R?Math.abs(x-R.X)<R.W/2-.05&&Math.abs(z-R.Z)<R.D/2-.05?R.id:'':STOL.where(x,z)},door:x=>(of(x)||STOL).DOOR,height:x=>(of(x)||STOL).H,title:x=>of(x)?.name||'Столовая',

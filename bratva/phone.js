@@ -98,7 +98,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
  const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
-  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},dog:{t:'Джеки, взять!',r:158,b:204,d:56},look:{t:'Осмотр',r:222,b:112,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
+  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},dog:{t:'Джеки, взять!',r:158,b:210,d:56},look:{t:'Осмотр',r:236,b:176,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
   car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',l:180,b:180,d:82,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
@@ -226,7 +226,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   less:()=>{const s=store()[picked]??={};s.k=Math.max(.6,(s.k||1)-.1);place()},more:()=>{const s=store()[picked]??={};s.k=Math.min(1.8,(s.k||1)+.1);place()},
   back:()=>{delete phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')];picked=null;place();bar()},
   done:()=>{edit=false;picked=null;strip.hidden=true;layer.classList.remove('edit');mode=real;place();open(true)}};
- const pick={gfx:v=>{if(phoneCfg.gfx===v)return;phoneCfg.gfx=v;phoneSave();if(window.NET?.on)NET.bus?.close();location.reload()},season:v=>{phoneCfg.season=v;WORLD.touch()},clock:v=>{phoneCfg.clock=v;WORLD.touch()},power:v=>{phoneCfg.power=v},engine:v=>mechApi.setEngine(!!+v),music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
+ const pick={gfx:v=>{if(phoneCfg.gfx===v)return;phoneCfg.gfx=v;phoneSave();window.navAgain?.();if(window.NET?.on)NET.bus?.close();location.reload()},season:v=>{phoneCfg.season=v;WORLD.touch()},clock:v=>{phoneCfg.clock=v;WORLD.touch()},power:v=>{phoneCfg.power=v},trail:v=>{phoneCfg.trail=+v},engine:v=>mechApi.setEngine(!!+v),music:v=>{phoneCfg.music=+v;musicBox.start();musicBox.volume()},buzz:v=>{phoneCfg.buzz=+v;haptic('good')},left:v=>{phoneCfg.left=!!+v;place()},drift:v=>{if(+drift()!==+v)$('mechDrift').click()},
   wheel:async v=>{phoneCfg.wheel=v;phoneStick.wheel=0;if(v==='tilt'&&!await tiltOn()){phoneCfg.wheel='keys';alertNote('Этот телефон не отдаёт наклон. Поставил кнопки')}place()},
   view:v=>{phoneCfg.view=v;try{if(v==='free')screen.orientation?.unlock?.();else if(document.fullscreenElement)screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}phoneFit()}};
  const alertNote=t=>{const n=$('note');n.textContent=t;n.hidden=false};

@@ -12,6 +12,18 @@ YAS.open=(e,n)=>Math.hypot(e-250,n+155)<14;
 YAS.firs=.07;YAS.birch=.22;                        // the old wood is oak, linden and maple
 // who stands by the stables: kind, place, turn, coat, size
 YAS.herd=[['horse',-24,-26,-.8,3],['horse',-28,-30,-.7,1],['pony',-13,-16,-.9,2,.72],['pony',-9,-12,-1,0,.68],['pony',-5,-8.5,-.8,1,.7]];
+// the words of Tolstoy: east, north, turn, text, where it is from. Compared with the works letter by letter: docs/citaty.md
+YAS.words=[
+[239.4,-148.6,2.26,'Без своей Ясной Поляны я трудно могу себе представить Россию и мое отношение к ней.','«Лето в деревне», 1858'],
+[13.1,162.8,-.37,'Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему.','«Анна Каренина», часть первая, глава I'],
+[-81.9,85.5,2.11,'Чтоб жить честно, надо рваться, путаться, биться, ошибаться, начинать и бросать, и опять начинать, и опять бросать, и вечно бороться и лишаться. А спокойствие — душевная подлость.','Письмо А. А. Толстой, октябрь 1857'],
+[-60.6,-30.6,5.46,'Счастливая, счастливая, невозвратимая пора детства! Как не любить, не лелеять воспоминаний о ней?','«Детство», глава XV'],
+[-21.5,-17.4,3.76,'Слова: моя лошадь, относимые ко мне, живой лошади, казались мне так же странны, как слова: моя земля, мой воздух, моя вода.','«Холстомер», глава VI'],
+[24.4,53,-1.17,'…весна была весною даже и в городе.','«Воскресение», часть первая, глава I'],
+[178.6,28,4.71,'Счастие — вот что, — сказал он себе, — счастие в том, чтобы жить для других.','«Казаки», глава XX'],
+[-277.9,143.9,-.91,'Нет, жизнь не кончена в тридцать один год, — вдруг окончательно, беспеременно решил князь Андрей.','«Война и мир», том второй, часть третья, глава III'],
+[-327,209.9,5.06,'И нет величия там, где нет простоты, добра и правды.','«Война и мир», том четвёртый, часть третья, глава XVIII'],
+[-299.3,338.7,4.46,'…как сделать, чтобы все люди не знали никаких несчастий, никогда не ссорились и не сердились, а были бы постоянно счастливы, эта тайна была… написана им на зеленой палочке, и палочка эта зарыта у дороги, на краю оврага старого Заказа.','«Воспоминания»']];
 YAS.decor=(k,L)=>{
 const {T,put,solid,plain,rand,FAST,C,board,gravel,auto,wood,old,pale,woods,roadDist,inside}=k,{unit,cyl,cone4,blob}=k.geo,{glass,concrete}=k.mats,Q=LAND.site(k,L),{at,post,bench,bed,roofS,tile,stucco,stone,white}=Q,green=C('#37543f'),beam=C('#4a3527'),grey=C('#6d716f'),H=L.houses,seen=new Set(),take=n=>{const i=H.findIndex(h=>h[0]===n);seen.add(i);const h=H[i];return at(h[1],h[2],h[5])},nearB=(e,n)=>{let q=9,o=0;H.forEach((h,i)=>{const d=Math.hypot(h[1]-e,h[2]-n);if(d<q){q=d;o=i}});seen.add(o);return at(H[o][1],H[o][2],H[o][5])};
 const thatch=k.mats.surfaced(256,(g,w)=>{g.fillStyle='#a5946c';g.fillRect(0,0,w,w);for(let i=0;i<2600;i++){g.strokeStyle=['#7d6c4866','#c7b78a77','#62553a55'][i%3];g.lineWidth=1+rand();const x=rand()*w,y=rand()*w;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rand()-.5)*5,y+14+rand()*22);g.stroke()}},2.6),straw=C('#e8dcc0');
@@ -87,6 +99,8 @@ function inPond(q,e,n){return LAND.inPoly(q.p,e,n)}
 {const [e,n]=YAS.grave,b=at(e,n,.5),g=C('#56682a');b.box(plain,0,.24,0,.86,.48,2.1,g);b.box(plain,0,.52,0,.6,.16,1.84,C('#617530'));for(let i=0;i<(FAST?90:170);i++)b.f(blob,plain,(rand()-.5)*.94,.16+rand()*.44,(rand()-.5)*2.2,.2,.14,.2,C(['#5b6e2b','#6d8236','#4d5f24'][i%3]));b.S(0,0,1,2.2,.7);
  for(let i=0;i<20;i++){const a=i/20*Math.PI*2,x=Math.cos(a)*4.4,z=Math.sin(a)*4.4;if(i>3&&i<7)continue;b.box(plain,x,.2,z,.05,.4,.05,C('#6b5a45'));b.box(plain,Math.cos(a+.157)*4.4,.36,Math.sin(a+.157)*4.4,1.4,.04,.04,C('#6b5a45'),Math.PI/2-a-.157)}
  post(-291,380,.5,'Место тишины',1.7);for(let i=0;i<9;i++){const a=.5+i*.62,[x,z]=L.at(e+Math.cos(a)*(8.6+rand()*2),n+Math.sin(a)*(8.6+rand()*2));if(roadDist(x,z)>1.6)woods(x,z,15+rand()*4,2,.03)}}
+/* stands with the words of Tolstoy: two posts, a frame, a small roof; the text itself comes from slova.js */
+for(const [e,n,a] of YAS.words){const b=at(e,n,a),w=C('#5a4130');for(const s of[-1,1])b.box(wood,s*.8,.98,0,.1,1.96,.1,w);for(const y of[.94,1.9])b.box(wood,0,y,0,1.6,.06,.09,w);b.box(plain,0,1.42,0,1.5,.92,.06,C('#e6dabd'));for(const s of[-1,1])b.box(roofS,0,2.03,s*.13,1.95,.05,.32,green,0,s*.5);b.S(0,0,1.8,.2,2)}
 /* his bench of birch poles beyond the old wood */
 {const b=at(-318,209.5,-.9);for(let i=0;i<4;i++)birch(b,0,.48,-.18+i*.13,1.9,.1,0,Math.PI/2);for(const y of[.78,.95])birch(b,0,y,-.34,1.9,.09,0,Math.PI/2);for(const s of[-1,1]){birch(b,s*.75,.24,.12,.48,.11);birch(b,s*.75,.55,-.3,1.1,.11)}b.S(0,-.1,2,.6,.9);post(-314,212.5,-.9,'Любимая скамейка',1.9)}
 /* geese by the big pond and before the old house */
