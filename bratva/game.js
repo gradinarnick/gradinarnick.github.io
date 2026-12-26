@@ -4783,17 +4783,17 @@ function tuneLazy(root){const l=[...root.querySelectorAll('canvas[data-car]')],g
 const tuneCar=(k,p,l='00000')=>`${k}:${p.slice(1)}~t${l}view`;
 
 /* ---- the window ---- */
-const TUNE={open:false,first:0,tab:'cars',k:'',p:'',bike:1,bp:TUNE_COLORS[1],yaw:.72,then:null,wait:0};
+const TUNE={open:false,first:0,tab:'cars',k:'',p:'',bike:1,bp:TUNE_COLORS[1],yaw:.72,then:null};
 const tuneEl=document.createElement('div');tuneEl.id='tuneBox';tuneEl.className='rcwin';tuneEl.hidden=true;tuneEl.innerHTML='<div class="box"><header></header><div class="view"><canvas width="640" height="360" aria-label="Машина, поверни пальцем"></canvas><div class="about"></div></div><div class="pane"></div><footer></footer></div>';document.body.append(tuneEl);
 const tuneQ=s=>tuneEl.querySelector(s),tuneI=k=>`<i class="bi ${k.startsWith('s-')?k:'s-'+k}"></i>`;
 {const u=(d,f='')=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/>${f}</svg>`).replace(/'/g,'%27')}")`,C=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}'/>`,st=document.createElement('style');
  st.textContent=Object.entries({bike:['M6 16.500l3.500-7h6l2.500 7M9.500 9.500L13 16.500M8 7h3M15.500 9.500L14.700 6.500H17.500',C(6,16.5,3.8)+C(18,16.5,3.8)],motor:['M4 10v7M4 13.500h3M7 9h3l1.500-2.500H16V9h2l1 2h2v6h-2l-1.500 2H9L7 16.500zM12 3.500h4M14 3.500v3'],turbo:['M12 7a5.500 5.500 0 1 0 5.500 5.500V3.500H21M12 12.500l2.500-2M12 12.500l-3-1M12 12.500l.5 3.200',C(12,12.5,1)],tyre:['M12 3.300v3M12 17.700v3M3.300 12h3M17.700 12h3',C(12,12,8.7)+C(12,12,4.5)],disc:['M16.500 4.500l3.500 3.500M12 9.500v-3M9.800 13.300l-2.600 1.500M14.200 13.300l2.600 1.500',C(12,12,8)+C(12,12,2.4)],wing:['M3 7l18 2.500M7 8v7M16.500 9.500V15M4 15h16l1 4H3z'],rim:['M12 4v6M12 14l3.800 5.500M12 14l-3.800 5.500M10 11.500L4 9.500M14 11.500l6-2',C(12,12,8.7)+C(12,12,2)],stripe:['M7 3.500h10l1.500 5V20h-13V8.500zM10.500 3.500V20M13.500 3.500V20'],glass:['M4 17l3.500-9.500h9L20 17zM9 15l3-5M13 15l2-3.500'],neon:['M4 12.500l2-5h12l2 5v3H4zM5 19.500h14M8 22h8']}).map(([k,v])=>`.s-t-${k}{--i:${u(...v)}}`).join('');document.head.append(st)}
 const tuneBars=k=>{const u=tuneOf(k).u,own=!!LIFE.gar.o[k]||k==='klaus',g=tuneGain(k,own?u:'00000'),m=tuneGain('blue','33333'),w=(a,b)=>Math.round(34+66*(a-1)/(b-1));return[['Скорость',w(g.v,m.v)],['Разгон',w(g.d,m.d)],['Повороты',w(g.l,m.l)],['Тормоза',w(g.b,m.b)],['Прочность',w(2-g.h,2-m.h)]].map(([n,v])=>`<p><span>${n}</span><i><u style="width:${v}%"></u></i></p>`).join('')};
 const tuneSw=(l,on,key)=>`<div class="sws">${l.map(c=>`<button data-${key}="${c}" class="${c===on?'on':''}" style="--c:${c}" aria-label="Цвет"></button>`).join('')}</div>`;
-let tuneAsk=0;function tuneView(){if(tuneAsk)return;tuneAsk=requestAnimationFrame(()=>{tuneAsk=0;if(!TUNE.open)return;const bike=TUNE.first===1||!TUNE.first&&TUNE.tab==='bike',o=tuneOf(TUNE.k),cv=tuneQ('.view canvas'),k=Math.min(1.5,devicePixelRatio||1),w=Math.round(cv.clientWidth*k/8)*8,h=Math.round(cv.clientHeight*k/8)*8;if(w&&h&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h}try{tuneDraw(cv,bike?`bike${TUNE.bike}:${TUNE.bp.slice(1)}~view`:tuneCar(TUNE.k,LIFE.gar.o[TUNE.k]?o.p:TUNE.p,o.l),TUNE.yaw,{far:7.2*Math.max(1,1.62*cv.height/cv.width)})}catch(e){console.error(e)}})}
-function tuneShow(){const G=LIFE.gar,first=TUNE.first,k=TUNE.k,own=tuneOwn().includes(k),pane=tuneQ('.pane'),at=pane.scrollTop,bike=first===1||!first&&TUNE.tab==='bike',o=tuneOf(k),only=CARS.K[k]?.only||k==='klaus';tuneEl.classList.toggle('first',!!first);
+let tuneAsk=0;function tuneView(){if(tuneAsk)return;tuneAsk=requestAnimationFrame(()=>{tuneAsk=0;if(!TUNE.open)return;const bike=!TUNE.first&&TUNE.tab==='bike',o=tuneOf(TUNE.k),cv=tuneQ('.view canvas'),k=Math.min(1.5,devicePixelRatio||1),w=Math.round(cv.clientWidth*k/8)*8,h=Math.round(cv.clientHeight*k/8)*8;if(w&&h&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h}try{tuneDraw(cv,bike?`bike${TUNE.bike}:${TUNE.bp.slice(1)}~view`:tuneCar(TUNE.k,LIFE.gar.o[TUNE.k]?o.p:TUNE.p,o.l),TUNE.yaw,{far:7.2*Math.max(1,1.62*cv.height/cv.width)})}catch(e){console.error(e)}})}
+function tuneShow(){const G=LIFE.gar,first=TUNE.first,k=TUNE.k,own=tuneOwn().includes(k),pane=tuneQ('.pane'),at=pane.scrollTop,bike=!first&&TUNE.tab==='bike',o=tuneOf(k),only=CARS.K[k]?.only||k==='klaus';tuneEl.classList.toggle('first',!!first);
  const tabs=[['cars','Машины','car'],['parts','Детали','t-motor'],['look','Вид','drop'],['bike','Велосипед','t-bike']];
- tuneQ('header').innerHTML=first?`<h3>${first===1?'Выбери себе велосипед':'Выбери первую машину'}</h3><small>Шаг ${first} из 2</small><button data-x>${tuneI('close')}Потом</button>`:`<h3>Гараж</h3><nav>${tabs.map(([q,n,i])=>`<button data-tab="${q}" class="${TUNE.tab===q?'on':''}">${tuneI(i)}<span>${n}</span></button>`).join('')}</nav><b class="cash">${tuneI('coin')}${tuneRub(LIFE.m)}</b><button data-x aria-label="Закрыть">${tuneI('close')}<span>Закрыть</span></button>`;
+ tuneQ('header').innerHTML=first?`<h3>Выбери первую машину</h3><small>Бесплатно</small><button data-x>${tuneI('close')}Потом</button>`:`<h3>Гараж</h3><nav>${tabs.map(([q,n,i])=>`<button data-tab="${q}" class="${TUNE.tab===q?'on':''}">${tuneI(i)}<span>${n}</span></button>`).join('')}</nav><b class="cash">${tuneI('coin')}${tuneRub(LIFE.m)}</b><button data-x aria-label="Закрыть">${tuneI('close')}<span>Закрыть</span></button>`;
  const S=tuneSpeed(k,own?undefined:'00000');tuneQ('.about').innerHTML=bike?`<h4>${TUNE_BIKES[TUNE.bike-1]} <small>до ${Math.round(mech.specOf('bike1').vmax*3.6)} км/ч</small></h4><p class="hint">${['Лёгкий, тонкие колёса, низкий руль','Толстые колёса и широкий руль','Корзина, багажник и крылья'][TUNE.bike-1]}</p>`:`<h4>${tuneName(k)} <small>до ${Math.round(S.vmax*3.6)} км/ч</small></h4>${first?'<p class="hint">Дальше её можно прокачать: двигатель, шины, спойлер, диски, подсветка</p>':`<div class="bars">${tuneBars(k)}</div>`}`;
  const tile=(q,price)=>{const c=G.o[q],name=tuneCar(q,CARS.tint(q,c?c.p:q==='klaus'?'#7d868d':CARS.COLOR[q]||'#7d868d'),c?.l);return`<button data-car="${q}" class="tile ${q===k?'on':''}">${tuneImg(name)}<b>${tuneName(q)}</b>${price?`<small>${LIFE.m<price?tuneI('lock'):''}${tuneRub(price)}</small>`:''}</button>`};
  let h='';
@@ -4806,12 +4806,12 @@ function tuneShow(){const G=LIFE.gar,first=TUNE.first,k=TUNE.k,own=tuneOwn().inc
    return`<h5>${tuneI(i)}${n}<small>${tuneRub(price[1])}${price[2]>price[1]?' и '+tuneRub(price[2]):''}</small></h5><div class="${sw?'sws':'seg'}">${list.map((x,v)=>`<button data-look="${id}" data-v="${v}" class="${v===now?'on':''}${v?'':' zero'}"${LIFE.m<price[v]&&v!==now?' disabled':''} ${v&&sw?`style="--c:${x}" aria-label="Цвет"`:''}>${v&&sw?'':(v?tuneI(id==='tint'?'s-t-glass':'s-t-wing'):tuneI('undo'))+x}</button>`).join('')}</div>`}).join('')}</div>`;
  pane.innerHTML=h;pane.scrollTop=TUNE.top?0:at;TUNE.top=0;
  const price=tunePrice(k),short=price-LIFE.m,foot=tuneQ('footer');
- foot.innerHTML=first===1?`<button data-go="bike1" class="main">${tuneI('check')}Беру велосипед</button>`:first===2?`<button data-go="back">${tuneI('back')}Велосипед</button><button data-go="first" class="main">${tuneI('check')}Беру эту машину</button>`
+ foot.innerHTML=first?`<button data-go="first" class="main">${tuneI('check')}Беру эту машину</button>`
   :bike?`<button data-go="bike" class="main">${tuneI('t-bike')}${G.b?'Подать велосипед':'Беру велосипед'}</button>`:own?`<button data-go="call" class="main">${tuneI('car')}Подать машину</button>`:short>0?`<span>Не хватает ${tuneRub(short)}</span><button data-go="earn" class="main">${tuneI('coin')}Заработать</button>`:`<button data-go="buy" class="main">${tuneI('coin')}Купить за ${tuneRub(price)}</button>`;
  tuneLazy(pane);tuneView()}
-function tuneOpen(tab,k){if(!started||duel||choosing||mechRace||!$('choose').hidden||!$('intro').hidden)return;const G=LIFE.gar;if(!G.c){tuneFirst();return}keys.clear();Object.assign(TUNE,{open:true,first:0,tab:tab||'cars',k:k||G.c,p:TUNE.p||TUNE_COLORS[0],top:1});if(G.b){TUNE.bike=G.b[0];TUNE.bp=G.b[1]}tuneEl.hidden=false;tuneShow()}
-function tuneFirst(then=null){if(heroNeeded())return;keys.clear();const G=LIFE.gar;Object.assign(TUNE,{open:true,first:G.b?2:1,k:tuneStart()[0],p:TUNE_COLORS[0],then,top:1});tuneEl.hidden=false;tuneShow()}
-function tuneShut(){TUNE.open=false;TUNE.wait=1e9;tuneEl.hidden=true;if(started)renderer.domElement.focus()}
+function tuneOpen(tab,k){if(!started||duel||choosing||mechRace||!$('choose').hidden||!$('intro').hidden)return;const G=LIFE.gar;if(!G.c&&tab!=='bike'){tuneFirst();return}keys.clear();Object.assign(TUNE,{open:true,first:0,tab:tab||'cars',k:k||G.c||tuneStart()[0],p:TUNE.p||TUNE_COLORS[0],top:1});if(G.b){TUNE.bike=G.b[0];TUNE.bp=G.b[1]}tuneEl.hidden=false;tuneShow()}
+function tuneFirst(then=null){if(heroNeeded())return;keys.clear();const G=LIFE.gar;Object.assign(TUNE,{open:true,first:1,k:tuneStart()[0],p:TUNE_COLORS[0],then,top:1});tuneEl.hidden=false;tuneShow()}
+function tuneShut(){TUNE.open=false;tuneEl.hidden=true;if(started)renderer.domElement.focus()}
 const tunePay=n=>{if(LIFE.m<n)return false;LIFE.m-=n;return true};
 // the car that stands on the street gets the new look and the new parts at once
 function tuneRefit(k){const c=mech.cars.find(o=>o.tuned===k&&!o.taken);if(!c)return;if(mech.driving&&mech.car===c){Object.assign(c.spec,tuneSpeed(k));return}const [x,z,a]=[c.x,c.z,c.h];if(Math.hypot(x-player.x,z-player.z)<25&&!mech.driving&&!mech.riding)tunePut(k)}
@@ -4823,17 +4823,13 @@ tuneEl.onclick=e=>{const b=e.target.closest('button'),d=b?.dataset,G=LIFE.gar;if
  if(d.part){const j=+d.part,v=+o.u[j];if(v<3&&tunePay(TUNE_PART[v])){o.u=o.u.slice(0,j)+(v+1)+o.u.slice(j+1);lifeKeep();haptic('good');tuneRefit(TUNE.k)}tuneShow();return}
  if(d.paint){if(d.paint!==o.p&&tunePay(TUNE_PAINT)){o.p=d.paint;lifeKeep();tuneRefit(TUNE.k)}tuneShow();return}
  if(d.look){if(d.look==='spoiler')TUNE.yaw=2.45;else if(Math.cos(TUNE.yaw)<0)TUNE.yaw=.72;const j=TUNE_AT[d.look],v=+d.v,price=TUNE_LOOKS.find(q=>q[0]===d.look)[3][v];if(+o.l[j]!==v&&tunePay(price)){o.l=o.l.slice(0,j)+v+o.l.slice(j+1);lifeKeep();tuneRefit(TUNE.k)}tuneShow();return}
- if(d.go==='bike1'){G.b=[TUNE.bike,TUNE.bp];lifeKeep();if(G.c){tuneShut();tuneBike()}else{TUNE.first=2;TUNE.top=1;tuneShow()}}
- else if(d.go==='back'){TUNE.first=1;TUNE.top=1;tuneShow()}
- else if(d.go==='first'){G.o[TUNE.k]={p:CARS.tint(TUNE.k,TUNE.p),u:'00000',l:'00000'};G.c=TUNE.k;lifeKeep();const then=TUNE.then;tuneShut();haptic('good');if(then){then();return}tuneBike();tunePut(G.c);notify('Машина и велосипед рядом. Тюнинг и новые машины: кнопка «Гараж»')}
+ if(d.go==='first'){G.o[TUNE.k]={p:CARS.tint(TUNE.k,TUNE.p),u:'00000',l:'00000'};G.c=TUNE.k;lifeKeep();const then=TUNE.then;tuneShut();haptic('good');if(then){then();return}tunePut(G.c);notify('Машина рядом. Велосипед, тюнинг и новые машины: «Гараж» в меню')}
  else if(d.go==='bike'){G.b=[TUNE.bike,TUNE.bp];lifeKeep();if(tuneBike())tuneShut()}
  else if(d.go==='call'){if(tunePut(TUNE.k)){tuneShut();notify('«'+tuneName(TUNE.k)+'» подана')}}
  else if(d.go==='earn'){tuneShut();lifeOpen('earn')}
  else if(d.go==='buy'&&tunePay(tunePrice(TUNE.k))){G.o[TUNE.k]={p:CARS.tint(TUNE.k,TUNE.p),u:'00000',l:'00000'};G.c=TUNE.k;lifeKeep();haptic('good');notify('«'+tuneName(TUNE.k)+'» твоя');TUNE.top=1;tuneShow()}};
 {const c=tuneQ('.view canvas');let x=null;c.onpointerdown=e=>{x=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(x===null)return;TUNE.yaw+=(e.clientX-x)*.011;x=e.clientX;tuneView()};c.onpointerup=c.onpointercancel=()=>x=null}
 addEventListener('keydown',e=>{if(!TUNE.open)return;if(e.code==='Escape'||e.code==='KeyB'){e.preventDefault();tuneShut()}if(e.code!=='Tab'&&e.code!=='Enter'&&e.code!=='Space')e.stopImmediatePropagation()},true);
-// the first choice comes by itself, when the player has been standing in the campus for a while and nothing else is open
-function tuneStep(dt){if(TUNE.open||LIFE.gar.c&&LIFE.gar.b||!lifeRoam()||TUNE.wait>1e8)return;if(document.querySelector('.rcwin:not([hidden]),.win:not([hidden]),#garage:not([hidden]),#netPanel:not([hidden]),#journal:not([hidden])')||!regBox.hidden||!meBox.hidden||mech.riding||JOB.on||NET.ask||rcAsk){TUNE.wait=0;return}if((TUNE.wait+=dt)>1.6)tuneFirst()}
 
 /* ---- in the menu of a race and on the invitation ---- */
 const tuneRow=(on,off)=>tuneRaces().map(k=>{const o=tuneOf(k);return`<button data-c="${k}" class="${k===on?'on':''}">${tuneImg(tuneCar(k,CARS.tint(k,o.p),o.l))}<b>${tuneName(k)}</b>${off?`<small>${offWord(k)}</small>`:''}</button>`}).join('');
@@ -5041,7 +5037,7 @@ const lifeAct=()=>HIT.down?'down':RIDE.on?RIDE.on:SIT.at?'sit':TRICK.k?TRICK.k:p
 let lifeWait=0,lifePrize=null;
 function lifeDuel(){if(duel?.done&&duel!==lifePrize){lifePrize=duel;const n=duel.net;if(!n?.watch&&(n||!duel.two)&&duel.winner===(n?n.side:0))setTimeout(()=>{LIFE.f++;lifeAdd(n?3:1,n?60:30,'Победа в бою')},600)}}
 function lifeStep(dt){   // before the pose of the own hero
- npcStep();tuneStep(dt);
+ npcStep();
  const now=performance.now(),roam=lifeRoam();
  lifeDuel();
  // working time: only while he moves or sweeps, a pause longer than ten seconds does not count
@@ -5540,7 +5536,7 @@ async function regOut(){if(NET.on)netStop();OWNER.off?.();REG.acc=null;regAccKee
 window.regUser=async()=>{if(!regNeed)return null;const app=await regFire(),u=app.auth().currentUser||await new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})});if(u&&!u.isAnonymous)return u;REG.acc=null;regAccKeep();regOpen(netStart);throw Error('Войди через Google')};
 // the profile in the account: works when the database allows it, otherwise everything stays on the device
 async function regCloudGet(uid){try{return JSON.parse((await netApp.database().ref('players/'+uid+'/p').get()).val()||'null')}catch{return null}}
-function regCloudPut(){{const u=netApp?.auth().currentUser;if(u&&!u.isAnonymous&&BC.uid!==u.uid){broSync();return}}if(nickGuess(REG.me)||regBox.classList.contains('first'))return;const u=REG.me?.g&&netApp?.auth().currentUser;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set((o=>JSON.stringify({...o,...broPack(JSON.stringify(o).length)}))({id:REG.me,me:ME.cfg,life:lifeAll(),study:studyAll()})).catch(()=>{})}
+function regCloudPut(){let u=null;try{u=netApp?.auth?.().currentUser}catch{return}if(u&&!u.isAnonymous&&BC.uid!==u.uid){broSync();return}if(nickGuess(REG.me)||regBox.classList.contains('first')||!REG.me?.g)return;if(!u||u.isAnonymous)return;netApp.database().ref('players/'+u.uid+'/p').set((o=>JSON.stringify({...o,...broPack(JSON.stringify(o).length)}))({id:REG.me,me:ME.cfg,life:lifeAll(),study:studyAll()})).catch(()=>{})}
 regBox.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(k==='close')regBox.hidden=true;if(k==='google')regGoogle();if(k==='out')regOut();
  if(k==='chrome'){const u=location.host+location.pathname+location.search;if(/Android/.test(navigator.userAgent))location.href='intent://'+u+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';else{navigator.clipboard?.writeText('https://'+u).catch(()=>{});regBad('Ссылка скопирована. Вставь её в Safari или Chrome.')}}};
 for(const n of ['keydown','keyup'])regBox.addEventListener(n,e=>{e.stopPropagation();if(n==='keydown'&&e.key==='Escape'&&REG.me?.n&&regIn()&&!regBox.classList.contains('first'))regBox.hidden=true});
@@ -7671,7 +7667,7 @@ function lkBox(){const box=document.createElement('div');box.className='item loo
  const o=M[LK.at];if(o){const r=document.createElement('div');r.className='chips';const bt=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;r.append(b)};if(o.h&&BW.edit<0)bt('Весь герой',()=>lkPut(o,true),'on');bt('Только одежда',()=>lkPut(o,false),o.h&&BW.edit<0?'':'on');bt('Заменить этим',()=>lkSave(LK.at));bt('Удалить',()=>{M.splice(LK.at,1);LK.at=-1;lkStore(M);crPage()});box.append(r)}
  return box}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=113;
+const UI_VERSION=114;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').map(p=>`<path d='${p}'/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -8883,14 +8879,15 @@ const MIS_LIST=[
   {t:'talk',lines:[[-1,'Из машины вышел рыбак с удочкой. Он просто ездит на пруд.'],[-1,'«Кубок? Нет. А вот собака тут всё утро яму роет. Одну, вторую…»'],['me','Земля на полу, маленький след, рычание… Кажется, я понял.']]}]},
  {id:'home',who:0,at:[62,-420],name:'Кубок дома',where:'у пруда «Маяк»',text:'Все улики сошлись. Осталось найти кубок и привезти его домой.',r:15,m:1500,steps:[
   {t:'talk',lines:[[0,'Я приехал, как только ты позвонил. Смотри, сколько ям вокруг!'],[0,'Проверь их все, кубок где-то рядом.']]},
-  {t:'pick',look:'hole',text:'Проверь ямы у пруда',pts:[[56,-414],[50,-424],[44,-436],[40,-450]]},
+  {t:'pick',look:'hole',press:'Проверить яму',text:'Проверь ямы у пруда',pts:[[56,-414],[50,-424],[44,-436],[40,-450]]},
   {t:'talk',lines:[[-1,'В последней яме пусто. А позади кто-то тихо зарычал.'],['me','Джеки! Так это ты унесла кубок!']]},
-  {t:'catch',who:'dog',time:100,text:'Догони Джеки',pts:[[38,-452],[62,-418],[30,-405],[60,-380],[90,-370],[70,-412]]},
+  {t:'catch',who:'dog',dodge:2,time:100,text:'Догони Джеки',pts:[[38,-452],[62,-418],[30,-405],[60,-380],[90,-370],[70,-412]]},
   {t:'go',at:[1,24],r:9,cup:1,text:'Отвези кубок на площадь'},
   {t:'talk',cast:[0,5,4,3,2,1,6],lines:[[0,'Кубок дома! Братва, все сюда!'],[6,'Джеки… Прости её, она решила, что это миска.'],[3,'Крепкая миска.'],[5,'А грязный след на конспекте был её!'],[0,'Ты теперь свой. Кубок Заокского сегодня твой по праву.']]}]}];
 if(!Array.isArray(LIFE.mi))LIFE.mi=[];
 const MIS={m:null,n:0,s:null,k:{},cast:new Map(),talk:null,far:false,wait:0,props:[],hide:false};window.MIS=MIS;
 try{MIS.hide=localStorage.getItem('bratva-mis-hide')==='1'}catch{}
+const MIS_CH={1:'Кто унёс кубок',2:'Ночная смена'};
 const misNext=()=>MIS_LIST.find(m=>!LIFE.mi.includes(m.id)),misNo=m=>MIS_LIST.indexOf(m)+1;
 // the story is told with names, so a guy stays himself even when the player has chosen the same hero
 const misWho=w=>w,misName=w=>w==='me'?nickMe.name||'Ты':w===-1?'':names[misWho(w)];
@@ -8932,8 +8929,8 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return
 const misBi=k=>`<i class="bi s-${k}"></i>`;
 function misShut(){misEl.misWin.hidden=true;delete misEl.misWin.dataset.hard;misBack()}
 function misOpen(){
- if(!misFree()||MIS.talk)return;keys.clear();const w=misEl.misWin,next=misNext(),all=LIFE.mi.filter(k=>MIS_LIST.some(m=>m.id===k)).length;delete w.dataset.hard;
- w.innerHTML=`<div class="box wide"><header><b>Миссии</b><button data-k="x">${misBi('close')}Закрыть</button></header><p>Глава 1. Кто унёс кубок. Пройдено ${all} из ${MIS_LIST.length}</p>${MIS.m?`<div class="now"><p><b></b><span></span></p><button data-k="stop">${misBi('out')}Прервать</button><button class="main" data-k="way">${misBi('route')}Показать путь</button></div>`:''}<div class="list"></div><footer><button data-k="hide">${misBi(MIS.hide?'eyes':'none')}${MIS.hide?'Показывать подсказку сверху':'Убрать подсказку сверху'}</button></footer></div>`;
+ if(!misFree()||MIS.talk)return;keys.clear();const w=misEl.misWin,next=misNext(),ch=(MIS.m||next)?.ch||(next?1:Object.keys(MIS_CH).length),own=MIS_LIST.filter(m=>(m.ch||1)===ch),all=own.filter(m=>LIFE.mi.includes(m.id)).length;delete w.dataset.hard;
+ w.innerHTML=`<div class="box wide"><header><b>Миссии</b><button data-k="x">${misBi('close')}Закрыть</button></header><p>Глава ${ch}. ${MIS_CH[ch]}. Пройдено ${all} из ${own.length}</p>${MIS.m?`<div class="now"><p><b></b><span></span></p><button data-k="stop">${misBi('out')}Прервать</button><button class="main" data-k="way">${misBi('route')}Показать путь</button></div>`:''}<div class="list"></div><footer><button data-k="hide">${misBi(MIS.hide?'eyes':'none')}${MIS.hide?'Показывать подсказку сверху':'Убрать подсказку сверху'}</button></footer></div>`;
  if(MIS.m){w.querySelector('.now b').textContent='Сейчас: '+MIS.m.name;w.querySelector('.now span').textContent=MIS.s.text||'Поговори: '+misName(MIS.m.who)}
  w.querySelector('.list').replaceChildren(...MIS_LIST.map((m,i)=>[m,i]).sort((a,b)=>LIFE.mi.includes(a[0].id)-LIFE.mi.includes(b[0].id)).map(([m,i])=>{const done=LIFE.mi.includes(m.id),open=done||m===next,b=document.createElement('article');b.className=done?'done':open?'open':'shut';b.innerHTML=`<i class="pic"></i><p><b></b><span></span><small></small></p>`;const [t,s,e]=b.querySelectorAll('b,span,small');
   t.textContent=(i+1)+'. '+m.name;s.textContent=open?m.text:'Откроется после миссии '+i;e.textContent=done?'Пройдена':open?'Рейтинг +'+m.r+', '+m.m+' ₽':'';if(open)misPic(b.firstElementChild,misWho(m.who));else b.firstElementChild.innerHTML=misBi('lock');
@@ -8960,10 +8957,11 @@ function misActors(dt,now){for(const [id,p] of MIS.cast){
  netTag(p);if(d<40)nickPut(p.tag,p.x,y+2.14,p.z);else p.tag.visible=false}}
 
 /* ---- things: sheets, holes, the ring on the road, the cup ---- */
-const misGeo={};
+const misGeo={},MIS_LOOK={};   // MIS_LOOK: more things to look for, made by the chapters
 function misMesh(kind,x,z){const G=misGeo;let o;const y=campus.north.ground(x,z);
  if(kind==='page'){G.page??=[new T.PlaneGeometry(.42,.58),new T.MeshStandardMaterial({roughness:.9,side:T.DoubleSide,emissive:'#5a5a52',map:tex(128,180,(g,w,h)=>{g.fillStyle='#fbfaf4';g.fillRect(0,0,w,h);g.fillStyle='#3b4a78';for(let i=0;i<11;i++)g.fillRect(14,18+i*14,60+(i*37)%42,4);g.fillStyle='#b5342c';g.fillRect(14,8,46,4)})})];o=new T.Mesh(...G.page);o.position.set(x,y+.75,z);o.spin=2}
  else if(kind==='hole'){G.hole??=[new T.CircleGeometry(.62,20),movesMat(0x17110b,{roughness:1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),new T.SphereGeometry(1,14,8,0,Math.PI*2,0,Math.PI/2),movesMat(0x59402a,{roughness:1})];o=new T.Group();const c=new T.Mesh(G.hole[0],G.hole[1]),h=new T.Mesh(G.hole[2],G.hole[3]);c.rotation.x=-Math.PI/2;c.position.y=.03;h.scale.set(.55,.26,.42);h.position.set(.85,-.02,.1);o.add(c,h);o.position.set(x,y+.05,z)}
+ else if(MIS_LOOK[kind])o=MIS_LOOK[kind](x,y,z);
  else if(kind==='cup'){G.cup??=[new T.LatheGeometry([[0,0],[.15,0],[.16,.03],[.05,.08],[.035,.17],[.05,.2],[.14,.28],[.18,.42],[.19,.5],[.17,.5],[.12,.3],[0,.25]].map(q=>new T.Vector2(...q)),28),new T.MeshStandardMaterial({color:'#d9a520',metalness:.85,roughness:.28,emissive:'#4a3505',side:T.DoubleSide}),new T.TorusGeometry(.085,.016,8,18,Math.PI*1.1)];o=new T.Group();o.add(new T.Mesh(G.cup[0],G.cup[1]));for(const s of [-1,1]){const q=new T.Mesh(G.cup[2],G.cup[1]);q.position.set(s*.17,.38,0);q.rotation.z=s>0?-Math.PI*.55:Math.PI*.45;o.add(q)}o.position.set(x,y,z)}
  else{G.ring??=[new T.RingGeometry(4.6,5.3,40),new T.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.75,depthWrite:false,side:T.DoubleSide,fog:false})];o=new T.Mesh(...G.ring);o.rotation.x=-Math.PI/2;o.position.set(x,y+.14,z)}
  scene.add(o);MIS.props.push(o);return o}
@@ -8987,33 +8985,34 @@ function misStepIn(n){
  else if(s.t==='go'){k.hits=0;misMark(...s.at)}
  else if(s.t==='ride')k.i=0;
  else if(s.t==='catch'){const pts=s.pts.map(q=>siteFree(...q));if(s.who==='dog'){k.dog=1;jackieLoad();const [x,z]=pts[0];k.who={x,z};k.cup=misMesh('cup',x,z);k.cup.scale.setScalar(.6)}else{k.who=misActor(s.who,...pts[0])}
-  k.way=[];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];if(k.dog)k.way.push(p);else k.way.push(...WORLD.way(p[0],p[1],q[0],q[1]).slice(0,-1))});k.i=1;k.breath=0;k.run=6;k.age=0;misChase(k.who)}
+  k.way=[];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];if(k.dog||s.free)k.way.push(p);else k.way.push(...WORLD.way(p[0],p[1],q[0],q[1]).slice(0,-1))});k.i=1;k.breath=0;k.run=6;k.age=0;misChase(k.who)}
  else if(s.t==='tail'){k.way=[s.from,...s.via,...WORLD.way(...s.via.at(-1),...s.to)].filter((p,i,l)=>!i||Math.hypot(p[0]-l[i-1][0],p[1]-l[i-1][1])>.6);k.car='sedan:23282f~mis7';k.i=1;k.u=0;k.wait=2;k.bad=0;const [x,z]=k.way[0],[a,b]=k.way[1];k.who={x,z,h:Math.atan2(a-x,b-z)};mech.ghost('mis',k.car,x,z,k.who.h,0,0,.016);misChase(k.who)}
  if(s.time)k.left=s.time}
 function misWin(){const m=MIS.m,first=!LIFE.mi.includes(m.id);misStop();[392,494,587,784].forEach((f,i)=>movesNote(f,i*.14,.4,.1,'sine',f));haptic('good');
- if(first){LIFE.mi.push(m.id);lifeAdd(m.r,m.m,'Миссия «'+m.name+'»')}const q=misNext();
- misCard(q?'Миссия пройдена':'Глава пройдена',(first?'Награда: рейтинг +'+m.r+', '+m.m+' ₽. ':'')+(q?'Дальше: «'+q.name+'». '+misName(q.who)+' ждёт '+q.where+'.':'Кубок Заокского на месте. Любую миссию можно пройти ещё раз.'),q?[['x','clock','Потом'],['next','route','Показать путь',1]]:[['x','check','Хорошо',1]])}
+ if(first){LIFE.mi.push(m.id);lifeAdd(m.r,m.m,'Миссия «'+m.name+'»')}const q=misNext(),end=first&&(!q||(q.ch||1)!==(m.ch||1));
+ misCard(end?'Глава '+(m.ch||1)+' пройдена':'Миссия пройдена',(first?'Награда: рейтинг +'+m.r+', '+m.m+' ₽. ':'')+(end&&q?'Впереди глава '+q.ch+' «'+MIS_CH[q.ch]+'». ':'')+(q?'Дальше: «'+q.name+'». '+misName(q.who)+' ждёт '+q.where+'.':'Любую миссию можно пройти ещё раз.'),q?[['x','clock','Потом'],['next','route','Показать путь',1]]:[['x','check','Хорошо',1]])}
 function misHasCar(){return mech.atWheel&&!mech.car.spec.bike}
 // moves a point along the way; the speed is given, returns false at the end of an open way
 function misMove(o,k,v,dt,loop){let left=v*dt;for(let g=0;left>0&&g<9;g++){const q=k.way[k.i];if(!q)return false;const x=q[0]-o.x,z=q[1]-o.z,d=Math.hypot(x,z);if(d>left){o.x+=x/d*left;o.z+=z/d*left;o.to=Math.atan2(x,z);return true}o.x=q[0];o.z=q[1];left-=d;k.i++;if(k.i>=k.way.length){if(!loop)return false;k.i=0}}return true}
 function misRun(dt){   // sets the thing of the step in motion and tells whether it is done
- {const q=!!MIS.s?.hits;if(q!==!!MIS.calmRail){MIS.calmRail=q;if(!mechRace)campus.north.railway.race=q}}   // no trains while the fragile load is on its way
+ {const q=!!MIS.s?.car;if(q!==!!MIS.calmRail){MIS.calmRail=q;if(!mechRace)campus.north.railway.race=q}}   // no trains while the player is driving for a mission
  const m=MIS.m,s=MIS.s,k=MIS.k;k.note='';k.hot=false;
  if(k.left!==undefined&&(k.left-=dt)<=0){misFail('Время вышло. Попробуй ещё раз, теперь дорога знакома.');return}
  if(s.t==='go'){const d=misFar(...s.at);if(s.car&&!misHasCar()){k.note='Сядь в машину';if(!k.called&&!mech.driving&&!mech.cars.some(o=>o.root.visible&&!o.spec.bike&&!/^klaus/.test(o.name)&&!o.taken&&Math.hypot(o.x-player.x,o.z-player.z)<40)){k.called=1;mech.call('sedan','#8a2f2a')}k.v=null;return}
-  if(s.hits){const c=mech.car;if(k.v){const q=Math.hypot(c.vx-k.v[0],c.vz-k.v[1]);if((k.calm=(k.calm||0)-dt)<0&&q>2.3&&q/Math.max(dt,.008)>45){k.calm=.9;k.hits++;movesNoise(0,.25,.2,5200,1.4,'bandpass',2600);haptic('hurt');notify('Чашки звенят! Удары: '+k.hits+' из '+s.hits);if(k.hits>=s.hits){misFail('Сервиз разбился. Езжай спокойнее и тормози заранее.');return}}}k.v=[c.vx,c.vz]}
+  if(s.hits){const c=mech.car;if(k.v){const q=Math.hypot(c.vx-k.v[0],c.vz-k.v[1]);if((k.calm=(k.calm||0)-dt)<0&&q>2.3&&q/Math.max(dt,.008)>45){k.calm=.9;k.hits++;movesNoise(0,.25,.2,5200,1.4,'bandpass',2600);haptic('hurt');notify((s.shake||'Чашки звенят!')+' Удары: '+k.hits+' из '+s.hits);if(k.hits>=s.hits){misFail(s.broke||'Сервиз разбился. Езжай спокойнее и тормози заранее.');return}}}k.v=[c.vx,c.vz]}
   if(d<(s.r||3.4)&&(!mech.driving||Math.hypot(mech.car.vx,mech.car.vz)<(s.car?4:9)))misStepIn(MIS.n+1);else if(s.car&&d<(s.r||4))k.note='Остановись'}
  else if(s.t==='ride'){if(!misHasCar()){k.note='Сядь в машину';if(!k.called&&!mech.driving){k.called=1;mech.call('sedan','#8a2f2a')}return}
   if(!k.on){k.on=1;let l=0,a=[mech.car.x,mech.car.z];for(const q of s.pts){const w=WORLD.way(...a,...q);for(let i=1;i<w.length;i++)l+=Math.hypot(w[i][0]-w[i-1][0],w[i][1]-w[i-1][1]);a=q}k.left=Math.round(l/s.pace+30);k.ring=misMesh('ring',...s.pts[0]);misMark(...s.pts[0]);notify('Поехали! Времени '+misTime(k.left))}
   if(misFar(...s.pts[k.i])<9){misDrop(k.ring);haptic('good');movesNote(660,0,.16,.1,'sine',880);if(++k.i>=s.pts.length){misStepIn(MIS.n+1);return}k.ring=misMesh('ring',...s.pts[k.i]);misMark(...s.pts[k.i])}}
- else if(s.t==='pick'){let near=null;for(const q of k.items){if(q.got)continue;if(q.o.spin){q.o.rotation.y+=dt*q.o.spin;q.o.position.y=campus.north.ground(q.x,q.z)+.78+.09*Math.sin(t*2.4+q.x)}if(misFar(q.x,q.z)<(s.look==='hole'?2.2:1.5)&&!mech.driving)near=q}
-  const take=q=>{q.got=true;k.got++;lifeAudio();haptic('pick');if(s.look==='hole'){movesPuff(q.x,.3,q.z,'dust',9,1.4,.06,2,.6);movesNoise(0,.3,.14,900,1,'lowpass')}else{movesNote(700+k.got*50,0,.12,.09,'sine');misDrop(q.o)}if(k.got>=s.pts.length){misPill('');misStepIn(MIS.n+1)}else{if(s.look==='hole')notify(['Пусто. Только старый мяч','Пусто. Чей-то тапок','Пусто. Но яма совсем свежая'][k.got-1]||'Пусто');misNearest()}};
-  if(near&&s.look!=='hole')take(near);else if(near)misPill('Проверить яму',()=>take(near));else misPill('')}
+ else if(s.t==='pick'){let near=null;for(const q of k.items){if(q.got)continue;if(q.o.spin){q.o.rotation.y+=dt*q.o.spin;q.o.position.y=campus.north.ground(q.x,q.z)+.78+.09*Math.sin(t*2.4+q.x)}if(misFar(q.x,q.z)<(s.look==='page'?1.5:2.2)&&!mech.driving)near=q}
+  const take=q=>{q.got=true;k.got++;lifeAudio();haptic('pick');if(s.look==='hole'){movesPuff(q.x,.3,q.z,'dust',9,1.4,.06,2,.6);movesNoise(0,.3,.14,900,1,'lowpass')}else{movesNote(700+k.got*50,0,.12,.09,'sine');if(!s.press)misDrop(q.o)}if(k.got>=s.pts.length){misPill('');misStepIn(MIS.n+1)}else{if(s.look==='hole')notify(['Пусто. Только старый мяч','Пусто. Чей-то тапок','Пусто. Но яма совсем свежая'][k.got-1]||'Пусто');misNearest()}};
+  if(near&&!s.press)take(near);else if(near)misPill(s.press,()=>take(near));else misPill('')}
  else if(s.t==='catch'){const o=k.who,d=misFar(o.x,o.z),dog=k.dog;let v=0;
   k.age+=dt;{if(k.run>0){k.run-=dt;v=k.age<6?(d<7?11:9):d<9?(dog?8.4:8.2):d>26?2.6:5;if(k.run<=0)k.breath=1.9}else{v=dog?3.2:2.8;if((k.breath-=dt)<=0)k.run=3+Math.random()*2}}
   misMove(o,k,v,dt,true);o.h=o.to??0;o.go=v;if(dog){const now=performance.now();PET.lease={id:'mis',until:now+4000};PET.got=now;PET.net=null;PET.x=o.x;PET.z=o.z;PET.h+=Math.atan2(Math.sin(o.h-PET.h),Math.cos(o.h-PET.h))*Math.min(1,dt*8);PET.v=v;PET.pose={sit:0,mouth:.5,ears:-.3,wag:.6,lunge:0};const c=k.cup;c.position.set(o.x+Math.sin(PET.h)*.62,campus.north.ground(o.x,o.z)+.5,o.z+Math.cos(PET.h)*.62);c.rotation.set(0,PET.h,1.2);if((k.woof=(k.woof||3)-dt)<0){k.woof=4+Math.random()*3;jackieBark(o,1,.6)}}
   if(k.breath>0&&k.run<=0)k.note=(dog?'Джеки':misName(s.who))+(dog?' устала':' устал')+', догоняй!';if(k.aim){k.aim.x=o.x;k.aim.z=o.z}
-  if(mech.driving&&d<14)k.note='На машине не поймать, выйди';else if(d<1.9&&!mech.driving&&k.age>6){o.go=0;if(!dog){MIS.keepAt=[o.x,o.z]}misStepIn(MIS.n+1)}}
+  if(mech.driving&&d<14)k.note='На машине не поймать, выйди';else if(d<1.9&&!mech.driving&&k.age>6&&(k.held=(k.held||0)+1)<(s.dodge||1)){k.age=0;k.run=6;k.left+=20;haptic('good');notify(dog?'Джеки вывернулась! Ещё раз':misName(s.who)+' вывернулся! Ещё раз')}
+  else if(d<1.9&&!mech.driving&&k.age>6){o.go=0;if(s.who===m.who)MIS.keepAt=[o.x,o.z];misStepIn(MIS.n+1)}}
  else if(s.t==='tail'){const o=k.who,d=misFar(o.x,o.z);if(!misHasCar()){k.note='Сядь в машину';if(!k.called&&!mech.driving){k.called=1;mech.call('sedan','#8a2f2a')}mech.ghost('mis',k.car,o.x,o.z,o.h,0,0,dt);if(k.on&&(k.lost=(k.lost||0)+dt)>12)misFail('Машина уехала.');return}
   k.on=1;k.lost=0;let go=true;if((k.wait-=dt)<0){const q=k.way[k.i+1]||k.way[k.i],turn=q&&k.way[k.i]?Math.abs(Math.atan2(Math.sin(Math.atan2(q[0]-o.x,q[1]-o.z)-o.h),Math.cos(Math.atan2(q[0]-o.x,q[1]-o.z)-o.h))):0,want=turn>.5?5:d>55?8:11;k.u=mix(k.u,want,1-Math.exp(-1.2*dt));go=misMove(o,k,k.u,dt)}
   const was=o.h;o.h+=Math.atan2(Math.sin((o.to??o.h)-o.h),Math.cos((o.to??o.h)-o.h))*Math.min(1,dt*3.2);mech.ghost('mis',k.car,o.x,o.z,o.h,T.MathUtils.clamp((o.h-was)/Math.max(dt,.004)*.8,-1,1),k.u,dt);if(k.aim){k.aim.x=o.x;k.aim.z=o.z}
@@ -9030,15 +9029,106 @@ function misStep(dt){
  if(MIS.talk){keys.clear();phoneStick.x=phoneStick.y=0;vel.set(0,0,0);if(mech.atWheel){mech.car.vx*=.9;mech.car.vz*=.9}}
  // the one who gives the mission stands at his place; at the end all come
  if(m&&!(MIS.s?.t==='catch'&&MIS.s.who===m.who)){const run=MIS.keepAt,p=misActor(m.who,...(run||m.at));p.go=0;if(run&&MIS.n>=2&&MIS.m){p.x=run[0];p.z=run[1]}
-  const cast=MIS.s?.cast;if(cast){const l=cast.filter(w=>misWho(w)===w).slice(0,PHONE?4:7);if(!MIS.k.cupAt){MIS.k.cupAt=siteFree(1,20);const c=misMesh('cup',...MIS.k.cupAt);c.scale.setScalar(1.6)}l.forEach((w,i)=>{const a=Math.PI+(i-(l.length-1)/2)*.5,q=misActor(w,0,0);q.go=0;[q.x,q.z]=[MIS.k.cupAt[0]+Math.sin(a)*3,MIS.k.cupAt[1]+Math.cos(a)*3];q.h=0})}
+  const cast=MIS.s?.cast;if(cast){const l=cast.filter(w=>misWho(w)===w).slice(0,PHONE?4:7);if(!MIS.k.cupAt){MIS.k.cupAt=siteFree(1,20);if(!MIS.s.nocup)misMesh('cup',...MIS.k.cupAt).scale.setScalar(1.6)}l.forEach((w,i)=>{const a=Math.PI+(i-(l.length-1)/2)*.5,q=misActor(w,0,0);q.go=0;[q.x,q.z]=[MIS.k.cupAt[0]+Math.sin(a)*3,MIS.k.cupAt[1]+Math.cos(a)*3];q.h=0})}
   if(!MIS.m){MIS.keepAt=null;const d=Math.hypot(p.x-player.x,p.z-player.z);if(!halt&&!MIS.talk&&d<3.2&&lifeRoam()&&!JOB.on&&!lifeHold())misPill('Поговорить: '+p.name,()=>{if(WORLD.target)WORLD.setTarget(null);misPill('');misBegin(m)});else misPill('')}}
- else if(MIS.s?.t==='catch'&&MIS.s.who!=='dog')MIS.k.who.keep=true;
+ if(MIS.s?.t==='catch'&&MIS.s.who!=='dog')MIS.k.who.keep=true;
+ if(MIS.s?.with!==undefined&&MIS.cast.has(MIS.s.with)){const q=MIS.cast.get(MIS.s.with);q.keep=true;q.go=0}
  if(MIS.m&&!MIS.talk&&!halt&&!MIS.k.over)misRun(dt);else if(MIS.m&&MIS.s?.t==='tail')mech.ghost('mis',MIS.k.car,MIS.k.who.x,MIS.k.who.z,MIS.k.who.h,0,0,dt);
  misActors(dt,now);if((MIS.wait-=dt)<0){MIS.wait=.15;misBar()}}
 {const was=lifeStep;lifeStep=function(dt){misStep(dt);was(dt)}}
 // the map: where the next mission waits and what is to be reached now
 {const was=WORLD.jobs;WORLD.jobs=()=>{const l=was(),m=MIS.m?null:misNext();if(m)l.push([...m.at,3,m.name]);if(MIS.k.who&&MIS.s)l.push([MIS.k.who.x,MIS.k.who.z,3]);if(MIS.k.items)for(const q of MIS.k.items)if(!q.got)l.push([q.x,q.z,0]);return l}}
 {const b=document.createElement('button');b.id='misOpen';b.type='button';b.title='Миссии'+(PHONE?'':' · L');b.setAttribute('aria-label','Миссии');b.onclick=()=>{haptic('tap');misOpen()};$('placesOpen').after(b)}
+/* ---------- chapter 2, «Ночная смена»: six missions in the dark ----------
+   Fields of a mission: night (it is dark while the mission goes on). Fields of a step: power (0 the lamps are out), guards (watchmen
+   with torches, each walks his own ring of points), with (somebody else stays for the talk), free (runs straight, not by the roads). */
+const NIGHT_LIST=[
+ {id:'dark',who:0,at:[2.5,27],night:1,name:'Свет погас',where:'на площади',text:'В кампусе темно. Найди щитки и включи фонари.',r:5,m:400,steps:[
+  {t:'talk',power:0,lines:[[0,'Хорошо, что ты не спишь. Свет пропал во всём кампусе!'],[0,'Щитков пять, на каждом мигает красный огонёк. Подойди и включи.'],['me','Беру фонарик и бегу.']]},
+  {t:'pick',power:0,look:'box',press:'Включить щиток',text:'Включи щитки',pts:[[-17,16],[24,13],[27,-13],[-8,-26],[-31,-19]]},
+  {t:'go',at:[2.5,24.5],text:'Вернись к Марку на площадь'},
+  {t:'talk',lines:[[0,'Горит! Только щитки не сломались. Их кто-то выключил.'],[0,'И со склада пропало сорок метров провода.'],['me','Кому ночью нужен провод?'],[0,'Спроси Сергея, он сегодня дежурит у МФК.']]}]},
+ {id:'watch',who:3,at:[4,63],night:1,name:'Мимо сторожа',where:'у МФК',text:'У НУКа остались следы, но сторож никого туда не пускает.',r:6,m:500,steps:[
+  {t:'talk',lines:[[3,'Я видел, как кто-то тащил моток провода к НУКу.'],[3,'Там сейчас сторож Петрович с фонарём. Поймает, отправит спать.'],[3,'Обойди НУК и посмотри, что осталось. В луч не попадайся и рядом с ним не беги.']]},
+  {t:'go',at:[-22,-16],text:'Подойди к НУКу'},
+  {t:'pick',look:'clue',text:'Осмотри следы, не попадись сторожу',guards:[[[-34,-21],[-34,-42],[-52,-42],[-52,-21]]],pts:[[-31,-46.5],[-51,-46.5],[-43,-18.5]]},
+  {t:'talk',lines:[[-1,'Обрезок провода, пустая коробка и чек.'],[-1,'«Лампочки цветные, 200 штук. Забрать до полуночи в пункте выдачи, торговый центр».'],['me','Двести лампочек? Спрошу Тима, он знает там всех.']]}]},
+ {id:'order',who:5,at:[-26,-10],night:1,name:'До полуночи',where:'у НУКа',text:'Пункт выдачи в торговом центре вот-вот закроется. Успей доехать.',r:7,m:600,steps:[
+  {t:'talk',lines:[[5,'Лампочки? Пункт выдачи в торговом центре, он закрывается в полночь!'],[5,'Прыгай в машину, ещё успеешь. И спроси, кто заказал.']]},
+  {t:'go',at:[-1290,40],r:14,car:1,time:210,text:'Успей в торговый центр'},
+  {t:'talk',lines:[[-1,'Девушка за стойкой уже гасит свет: «Лампочки? Их только что забрали».'],[-1,'«Высокий, вежливый, с тростью. Сказал, что поедет на станцию».'],['me','Это же Кэрюссо!']]}]},
+ {id:'bulbs',who:2,at:[-1352,-62],night:1,name:'Двести лампочек',where:'на станции Тарусская',text:'Кэрюссо просит отвезти коробку к пруду. Лампочки бьются!',r:8,m:700,steps:[
+  {t:'talk',lines:[[2,'Ах, ты меня нашёл. Да, лампочки у меня. Но это… для бабушки.'],['me','Двести штук?'],[2,'Она плохо видит. Отвези их к пруду «Маяк», там встретит Сэм. И не разбей!']]},
+  {t:'go',at:[88,-440],r:14,car:1,hits:5,text:'Довези лампочки до пруда',broke:'Лампочки разбились. Езжай спокойнее и тормози заранее.',shake:'Лампочки звенят!'},
+  {t:'talk',lines:[[-1,'Коробка цела. На берегу темно, только у воды мелькает чей-то фонарик.']]}]},
+ {id:'shade',who:4,at:[62,-420],night:1,name:'Тень у пруда',where:'у пруда «Маяк»',text:'Кто-то бегает по берегу с мотком провода. Догони его.',r:9,m:800,steps:[
+  {t:'talk',lines:[[4,'Тише! Видишь, вон там? Кто-то с проводом на плече.'],[4,'Я сегодня уже набегался. Давай ты!']]},
+  {t:'catch',who:6,free:1,dodge:2,time:110,text:'Догони незнакомца с проводом',pts:[[38,-452],[62,-418],[30,-405],[60,-380],[90,-370],[70,-412]]},
+  {t:'talk',with:6,lines:[[6,'Стой, стой, это я, Клаус!'],['me','Клаус? Зачем тебе провод?'],[6,'Рыбу… ловить. Очень длинная удочка.'],[4,'Он врать не умеет. Ладно, спроси у Марка. Он у МФК.'],[6,'Только на площадь не ходи! То есть… там скользко.']]}]},
+ {id:'lights',who:0,at:[4,63],night:1,name:'Огни над площадью',where:'у МФК',text:'На площадь никого не пускают. Проберись туда и узнай, что скрывает братва.',r:20,m:2000,steps:[
+  {t:'talk',lines:[[0,'На площадь? Нет, туда нельзя. Там… ремонт.'],['me','Ночью?'],[0,'Ночью удобнее. Всё, иди спать!'],['me','Ну уж нет. Сам посмотрю.']]},
+  {t:'go',at:[1,25],r:4,text:'Проберись на площадь мимо сторожей',guards:[[[18,48],[-18,48]],[[-18,39],[18,39]],[[-9,30],[12,30],[12,19],[-12,19]]]},
+  {t:'talk',lights:1,cast:[0,5,4,3,2,1,6],nocup:1,lines:[[0,'Ну вот, раньше времени! Братва, включай!'],[-1,'Над площадью загорелись двести цветных огней.'],['me','Так это всё вы? Провод, лампочки, щитки?'],[6,'И удочка.'],[3,'Мы гоняли тебя всю ночь, чтобы ты сюда не заглянул.'],[2,'Бабушка, кстати, тоже в восторге.'],[0,'Ты нашёл наш кубок. Это тебе спасибо от всей братвы. Огни теперь горят здесь каждую ночь.']]}]}];
+for(const m of NIGHT_LIST)m.ch=2;MIS_LIST.push(...NIGHT_LIST);
+// after the finale the night stays for a minute, to look at the lights
+let nightTill=0;window.misNight=()=>started&&(!!MIS.m?.night||performance.now()<nightTill);
+{const was=misWin;misWin=function(){if(MIS.m.id==='lights')nightTill=performance.now()+6e4;was()}}
+
+/* ---- things to look for ---- */
+MIS_LOOK.box=(x,y,z)=>{const G=misGeo.box??=[new T.BoxGeometry(.5,.75,.22),movesMat(0x5f6a70,{metalness:.4,roughness:.5}),new T.BoxGeometry(.08,1.1,.08),new T.SphereGeometry(.07,10,8)],o=new T.Group(),b=new T.Mesh(G[0],G[1]),p=new T.Mesh(G[2],G[1]),l=new T.Mesh(G[3],new T.MeshBasicMaterial({color:'#ff3a2e',fog:false}));b.position.y=1.25;p.position.y=.5;l.position.set(0,1.75,0);o.add(b,p,l);o.lamp=l;o.position.set(x,y,z);return o};
+MIS_LOOK.clue=(x,y,z)=>{const G=misGeo.clue??=[new T.TorusGeometry(.2,.035,8,20),movesMat(0xd8d2c0,{roughness:.6}),new T.RingGeometry(.5,.62,28),new T.MeshBasicMaterial({color:'#ffd766',transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false,fog:false})],o=new T.Group(),a=new T.Mesh(G[0],G[1]),r=new T.Mesh(G[2],G[3]);a.rotation.x=r.rotation.x=-Math.PI/2;a.position.y=.06;r.position.y=.09;o.add(a,r);o.position.set(x,y,z);return o};
+
+/* ---- the watchmen: a man, a torch, a patch of light in front of him ---- */
+const GUARD={r:10,half:.45,pace:1.7};
+// two seconds in the light at first; after every failure he notices a little slower
+const guardEye=()=>Math.max(.2,.5-.1*(MIS.caught||0));
+function guardMake(ring){
+ GUARD.geo??=(()=>{const g=new T.BufferGeometry(),p=[0,0,0],c=[1,1,1],ix=[],N=18;for(let i=0;i<=N;i++){const a=(i/N*2-1)*GUARD.half,e=1-Math.abs(i/N*2-1)**3;for(const [r,k] of [[GUARD.r*.55,.55],[GUARD.r,.16]]){p.push(Math.sin(a)*r,0,Math.cos(a)*r);c.push(k*e,k*e,k*e)}if(i){const n=1+i*2;ix.push(0,n-2,n,n-2,n-1,n,n,n-1,n+1)}}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);return g})();
+ const pts=ring.map(q=>siteFree(...q)),p=stPerson({coat:'#27364a',legs:'#1c222b',hair:'#5a5f66'}),cone=new T.Mesh(GUARD.geo,new T.MeshBasicMaterial({color:'#ffe9b0',vertexColors:true,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+ cone.renderOrder=2;scene.add(cone);const [x,z]=pts[0],[a,b]=pts[1];stMan(p,x,z,Math.atan2(a-x,b-z),false,1);p.h=Math.atan2(a-x,b-z);return{p,cone,pts,i:1,wait:0,look:0}}
+const guardClear=(a,b,x,z)=>{const d=Math.hypot(x-a,z-b),n=Math.ceil(d/.7);for(let i=1;i<n;i++)if(campus.blocked(a+(x-a)*i/n,b+(z-b)*i/n))return false;return true};
+function guardStep(g,dt){
+ const p=g.p,dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz),to=Math.atan2(dx,dz),off=Math.abs(Math.atan2(Math.sin(to-p.h),Math.cos(to-p.h))),open=d<GUARD.r+1&&guardClear(p.x,p.z,player.x,player.z);
+ const sees=open&&(d<1.6||off<GUARD.half&&d<GUARD.r);
+ // he hears one who runs near him and turns round
+ if(open&&!sees&&d<7&&Math.hypot(vel.x,vel.z)>5.2&&g.look<=0){g.look=2.4;if(!p.bubble)sayBubble(p,'Кто здесь?')}
+ let x=p.x,z=p.z,h=p.h,go=false;
+ if(sees){const q=Math.atan2(Math.sin(to-p.h),Math.cos(to-p.h));p.h+=Math.max(-.6*dt,Math.min(.6*dt,q));h=p.h}   // he stops and turns slowly: a step aside is enough
+ else if(g.look>0){g.look-=dt;h=to}
+ else if(g.wait>0)g.wait-=dt;
+ else{const q=g.pts[g.i],a=q[0]-x,b=q[1]-z,l=Math.hypot(a,b),v=GUARD.pace*dt;if(l<=v){[x,z]=q;g.i=(g.i+1)%g.pts.length;g.wait=.9}else{x+=a/l*v;z+=b/l*v;h=Math.atan2(a,b);go=true}}
+ stMan(p,x,z,h,go,dt*.45);g.cone.position.set(p.x,campus.north.ground(p.x,p.z)+.1,p.z);g.cone.rotation.y=p.h;g.cone.material.color.set(sees?'#ff8a7a':'#ffe9b0');return sees}
+function guardsOff(){for(const g of MIS.k.guards||[]){stGone(g.p);scene.remove(g.cone);g.cone.material.dispose()}if(MIS.k.guards)MIS.k.guards=null}
+{const was=misClean;misClean=function(){guardsOff();was()}}
+{const was=misRun;misRun=function(dt){const s=MIS.s;was(dt);const k=MIS.k;if(MIS.s!==s||!s.guards||k.over)return;
+ k.guards??=s.guards.map(guardMake);let seen=false;for(const g of k.guards)if(guardStep(g,dt))seen=true;
+ k.seen=Math.max(0,(k.seen||0)+(seen?dt*guardEye():-dt*.6));if(seen){if(!k.saw){haptic('hurt');movesNote(420,0,.18,.1,'sine',300)}k.note='Тебя видят, уходи из луча!';k.hot=true}k.saw=seen;
+ if(mech.driving){misFail('Машину слышно за версту. Иди пешком.');return}
+ if(k.seen>=1){MIS.caught=(MIS.caught||0)+1;if(k.items)MIS.kept=[MIS.m.id,k.items.map(q=>!!q.got)];misFail('Сторож тебя поймал. Подожди, пока он отвернётся, и иди за спиной.')}}}
+// what has been found stays found when he is caught
+{const was=misStepIn;misStepIn=function(n){was(n);const k=MIS.k,q=MIS.kept;if(!MIS.s?.guards||!k.items)return;if(q?.[0]===MIS.m.id)k.items.forEach((o,i)=>{if(q[1][i]){o.got=true;k.got++;misDrop(o.o)}});MIS.kept=null;misNearest(true)}}
+
+/* ---- night and power ---- */
+{const was=misBegin;misBegin=function(m){if(m.night)tripVeil('Ночная смена','23:40',900);was(m)}}
+const nightPower=()=>{const s=MIS.s;return s?.power===undefined?1:s.t==='pick'?(MIS.k.got||0)/s.pts.length:s.power};
+{const was=misStep;misStep=function(dt){was(dt);const p=nightPower();if(p!==WORLD.power){WORLD.power=p;WORLD.relight()}
+ if(MIS.s?.look==='box'&&MIS.k.items)for(const q of MIS.k.items)q.o.lamp.material.color.set(q.got?'#5dff8a':Math.sin(t*6)>0?'#ff3a2e':'#4a0f0c');festStep()}}
+
+/* ---- the present of the brothers: strings of lights over the square, they stay for good ---- */
+const FEST={g:null,at:[[-15,17],[15,17],[15,33],[-15,33]],on:()=>LIFE.mi.includes('lights')||!!MIS.s?.lights};
+function festMake(){
+ const g=new T.Group(),H=5.2,P=FEST.at.map(([x,z])=>siteFree(x,z)),mast=movesMat(0x2b3036,{metalness:.4,roughness:.5}),line=[],spots=[],rope=(a,b,n)=>{let was=null;for(let i=0;i<=n;i++){const k=i/n,p=[a[0]+(b[0]-a[0])*k,H-Math.sin(Math.PI*k)*1.1,a[1]+(b[1]-a[1])*k];if(was)line.push(...was,...p);was=p;if(i&&i<n)spots.push([p[0],p[1]-.12,p[2]])}};
+ for(const [x,z] of P){const m=new T.Mesh(new T.CylinderGeometry(.05,.08,H,8),mast);m.position.set(x,campus.north.ground(x,z)+H/2,z);g.add(m)}
+ for(let i=0;i<4;i++)rope(P[i],P[(i+1)%4],i%2?24:42);rope(P[0],P[2],44);rope(P[1],P[3],44);
+ const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(line,3));g.add(new T.LineSegments(lg,new T.LineBasicMaterial({color:'#1c2126'})));
+ const C=['#ffe08a','#ff5a66','#6cc8ff','#7df0a0','#f29bff'].map(c=>new T.Color(c)),M=new T.Matrix4(),bulbs=new T.InstancedMesh(new T.SphereGeometry(.085,8,6),new T.MeshBasicMaterial({fog:false,toneMapped:false}),spots.length),hp=[],hc=[];
+ spots.forEach((p,i)=>{const c=C[i%5];bulbs.setMatrixAt(i,M.makeTranslation(...p));bulbs.setColorAt(i,c);hp.push(...p);hc.push(c.r,c.g,c.b)});bulbs.frustumCulled=false;g.add(bulbs);
+ const n=document.createElement('canvas');n.width=n.height=64;const x=n.getContext('2d'),q=x.createRadialGradient(32,32,1,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.3,'#ffffff70');q.addColorStop(1,'#fff0');x.fillStyle=q;x.fillRect(0,0,64,64);
+ const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(hp,3));hg.setAttribute('color',new T.Float32BufferAttribute(hc,3));
+ const glow={map:new T.CanvasTexture(n),transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false},halo=new T.Points(hg,new T.PointsMaterial({...glow,vertexColors:true,size:.95,opacity:.8})),pg=new T.PlaneGeometry(1,1);halo.frustumCulled=false;pg.rotateX(-Math.PI/2);
+ const pool=new T.Mesh(pg,new T.MeshBasicMaterial({...glow,color:'#ffdfa8',opacity:.34,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));pool.scale.set(44,1,30);pool.position.set(0,.11,25);g.add(halo,pool);
+ g.traverse(o=>{o.userData.noCast=true});FEST.lit=[halo,pool];FEST.bulbs=bulbs;scene.add(g);FEST.g=g}
+function festStep(){const near=FEST.on()&&Math.hypot(player.x,player.z-25)<170;if(near&&!FEST.g)festMake();if(!FEST.g)return;FEST.g.visible=near;const lit=WORLD.night>.15&&WORLD.power>0&&!(MIS.s?.lights&&!LIFE.mi.includes('lights')&&MIS.talk?.i<1);for(const o of FEST.lit)o.visible=lit;FEST.bulbs.material.color.setScalar(lit?1:.32)}
 /* ---------- tasks of the day: three short things, new ones every morning of the game ----------
    They are kept on the device. A task is a record in DAY_ALL: [name, icon, how much, unit, hint, where to go].
    The first is about moving, the second is a good deed, the third is a place or a contest. */
@@ -9117,7 +9207,7 @@ try{const o=JSON.parse(localStorage.getItem('bratva-rate')||'[]');if(Array.isArr
 const topBtn=(id,free)=>[()=>$(id)?.click(),()=>!!$(id)&&(free||!$(id).hidden)];
 const TOP_LIST=()=>[
  ['Карта','map',...topBtn('placesOpen'),'и быстрый переезд'],
- ['Смартфон','st-phone',()=>stEl.studyHud.onclick(),()=>!mech.driving&&!mech.riding,ST.on?'учёба, кошелёк, заказы':'начать учёбу'],
+ ['Смартфон','st-phone',()=>stEl.studyHud.onclick(),()=>!mech.driving&&!mech.riding,ST.on?'учёба, кошелёк, заказы':firstWait()?'после первой миссии':'начать учёбу'],
  ['Миссии','star',...topBtn('misOpen',1),'задания братвы'],
  ['Гараж','car',...topBtn('garageOpen'),'вызвать свою машину'],
  ['Гонка','flag',...topBtn('raceOpen'),'трассы и соперники'],
@@ -9137,7 +9227,7 @@ addEventListener('keydown',e=>{if(TOP.el.win.hidden)return;if(e.code==='Escape')
 const TOP_RANKS=[[-10,'Новичок'],[30,'Свой человек'],[100,'Помощник'],[250,'Хозяин двора'],[600,'Гордость кампуса']];
 function topRank(r=LIFE.r){let i=-1;TOP_RANKS.forEach((q,k)=>{if(r>=q[0])i=k});const a=i<0?-100:Math.max(0,TOP_RANKS[i][0]),next=TOP_RANKS[i+1],b=next?next[0]:0;return{i,name:lifeRank(r),next:next?.[1]||'',left:next?b-r:0,part:next?Math.max(0,Math.min(1,(r-a)/(b-a))):1}}
 const topRub=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,' ')+' ₽';
-function topChip(){const c=lifeEl.lifeChip,q=topRank(),n=studyNext(),sub=mech.driving||mech.riding?q.name:n[0].replace('карточку столовой','карточку'),key=[LIFE.r,LIFE.m,sub].join('|');if(TOP.n===key)return;TOP.n=key;
+function topChip(){const c=lifeEl.lifeChip,q=topRank(),n=studyNext(),sub=mech.driving||mech.riding||firstWait()&&!misEl.misBar.hidden?q.name:n[0].replace('карточку столовой','карточку'),key=[LIFE.r,LIFE.m,sub].join('|');if(TOP.n===key)return;TOP.n=key;
  c.querySelector('.ring').style.setProperty('--p',(q.part*100).toFixed(1)+'%');c.querySelector('.r').textContent=LIFE.r;c.querySelector('.m').textContent=topRub(LIFE.m);c.querySelector('small').textContent=sub;c.title='Рейтинг и деньги';c.setAttribute('aria-label','Рейтинг '+LIFE.r+', '+q.name+', '+topRub(LIFE.m))}
 function topGot(r,m,why){TOP.log.unshift([r,m,why.replace(/, вез.*/,'')]);TOP.log.length=Math.min(6,TOP.log.length);try{localStorage.setItem('bratva-rate',JSON.stringify(TOP.log))}catch{}
  if(!r)return;const p=TOP.el.plus;p.textContent=topSign(r);p.className='';void p.offsetWidth;p.className=r>0?'up':'down'}
@@ -9189,6 +9279,16 @@ const heroMay=id=>id!==null&&heroOk(id)&&(id!==ME_ID||!!ME.cfg)&&(id===ME_ID||!!
  addEventListener('click',arm,true);   // a browser counts only the pages which were opened by a touch
  window.navBack=()=>{const b=top();if(b){b.click();return true}if(!$('intro').hidden)return false;if(duel||document.body.classList.contains('racing'))$('padGear').click();else if(!window.sporting&&started)topMenu();return true};
  addEventListener('popstate',()=>{if(!armed)return;armed=false;if(navBack())arm();else history.back()})}
+/* ---------- the first minutes: one thing at a time. A newcomer is led to Mark, the study opens after the first mission ---------- */
+// who has begun the study, passed the mission or hidden the missions is not held back
+const firstWait=()=>!ST.on&&!MIS.hide&&!LIFE.mi.includes(MIS_LIST[0].id);
+let firstDue=false;
+{const next=studyNext,start=stStart,ask=facAsk,step=facStep,win=misWin;
+ studyNext=()=>{if(!firstWait())return next();const m=MIS_LIST[0];return MIS.m?['Пройди миссию «'+MIS.m.name+'»','star','start']:[misName(m.who)+' ждёт '+m.where,'star',[...m.at,misName(m.who)]]};
+ stStart=()=>{if(!firstWait()){start();return}misOpen();notify('Учёба откроется после первой миссии')};
+ facAsk=then=>firstWait()?then?.():ask(then);   // the faculty is a part of the study
+ misWin=()=>{const was=firstWait();win();if(was&&!firstWait())firstDue=true};
+ facStep=roam=>{if(firstDue){if(!roam||MIS.m||MIS.talk||!misEl.misWin.hidden||!stShut()||!regBox.hidden||NET.ask)return;firstDue=false;if(!ST.on)facFirst(()=>stStart());return}if(!firstWait()&&!MIS.m&&!MIS.talk&&misEl.misWin.hidden)step(roam)}}
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
 const studio=new T.Scene(),eye=new T.PerspectiveCamera(33,1,.04,25);

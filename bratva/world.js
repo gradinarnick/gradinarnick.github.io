@@ -2,7 +2,7 @@
 // Loaded before everything that makes materials: a few lines are added to the common surface shader, and one shared
 // array carries the state of the world to all of them, so a change of season or hour costs nothing per object.
 // WORLD.state: x snow 0..1, y fallen leaves 0..1, z light in the windows 0..1, w spare
-const WORLD={state:new Float32Array([0,0,0,0]),day:{value:1},ice:{value:0},season:'summer',hour:16,night:0,frozen:false,
+const WORLD={power:1,state:new Float32Array([0,0,0,0]),day:{value:1},ice:{value:0},season:'summer',hour:16,night:0,frozen:false,
  dir:[-84,66,82],sunMoved:false,frame(){},swim:()=>0,open(){},target:null};
 (()=>{if(typeof THREE==='undefined')return;
  // Most things never move, and three.js still multiplies their matrices for every picture. Here a thing that has not changed is passed by,
@@ -89,7 +89,7 @@ const worldMsk=()=>(Date.now()/36e5+3)%24;
 // Real Moscow time. In winter the sun rises late and sets early, so the light goes by its own table.
 const WORLD_WINTER=[[0,0],[7.4,4.6],[8.5,5.8],[9.3,7],[10.6,9.5],[12.5,13],[14.5,16],[15.5,18.6],[16.2,20.2],[17,21.4],[17.8,22.4],[24,24]];
 const worldLight=h=>{if(phoneCfg.clock!=='msk'||phoneCfg.season!=='winter')return h;let i=0;while(h>=WORLD_WINTER[i+1][0]&&i<WORLD_WINTER.length-2)i++;const [a,b]=WORLD_WINTER[i],[c,d]=WORLD_WINTER[i+1];return b+(d-b)*(h-a)/(c-a)};
-const worldHour=()=>{const k=phoneCfg.clock||'run';if(k==='msk')return worldLight(worldMsk());return k==='day'?15.6:k==='evening'?20.15:k==='night'?23.6:(window.studyHour?.()??Date.now()/150000%24)};
+const worldHour=()=>{if(window.misNight?.())return 23.4;const k=phoneCfg.clock||'run';if(k==='msk')return worldLight(worldMsk());return k==='day'?15.6:k==='evening'?20.15:k==='night'?23.6:(window.studyHour?.()??Date.now()/150000%24)};
 // hour, sun, its colour, sky light, its two colours, haze, sky above, sky at the horizon, night
 const WORLD_KEYS=[
  [0,.8,'#a3b6de',.78,'#6f83b0','#474c5c','#131b2c','#070c18','#1a2740',1],
@@ -164,13 +164,13 @@ function lights(h){
  let i=0;while(i<WORLD_KEYS.length-2&&h>=WORLD_KEYS[i+1][0])i++;const a=WORLD_KEYS[i],b=WORLD_KEYS[i+1],k=clamp((h-a[0])/(b[0]-a[0]),0,1),n=j=>a[j]+(b[j]-a[j])*k,winter=WORLD.season==='winter';
  const cloud=WORLD.air?.cloud||0;sun.intensity=n(1)*(1-.5*cloud);sun.color.copy(mixHex(a[2],b[2],k));hemi.intensity=n(3)*(winter?1.12:1);hemi.color.copy(mixHex(a[4],b[4],k));hemi.groundColor.copy(mixHex(a[5],b[5],k));if(winter)hemi.groundColor.lerp(hemi.color,.4);
  sky.copy(mixHex(a[6],b[6],k));if(winter)sky.lerp(B.set('#dfe6ec'),.75*(1-n(9)));scene.fog.color.copy(sky);
- WORLD.night=n(9);WORLD.day.value=.17+.83*Math.pow(clamp((n(1)*.55+n(3)-.72)/1.85,0,1),1.7);WORLD.state[2]=smooth(WORLD.night,.18,.7)*1.05;
+ WORLD.night=n(9);WORLD.day.value=.17+.83*Math.pow(clamp((n(1)*.55+n(3)-.72)/1.85,0,1),1.7);const on=WORLD.power;WORLD.state[2]=smooth(WORLD.night,.18,.7)*1.05*on;
  // the sun goes from the east over the south to the west; at night the moon stands where it is brightest
  const night=h<5.3||h>21.6,w=night?.62:clamp((h-5.6)/15.6,0,1),phi=Math.PI*(.06+.88*w),lift=night?.75:.52+.42*Math.sin(Math.PI*w),east=[.8829,-.4695],south=[.4695,.8829],q=Math.cos(phi),r=Math.sin(phi)*.75,d=[east[0]*q+south[0]*r,lift,east[1]*q+south[1]*r],l=134/Math.hypot(...d);
  const was=WORLD.dir;WORLD.dir=d.map(v=>v*l);if(Math.hypot(...was.map((v,i)=>v-WORLD.dir[i]))>2)WORLD.sunMoved=true;else WORLD.dir=was;
- const nightly=WORLD.night>.12;if(pools){pools.visible=heads.visible=nightly;pools.material.opacity=.5*smooth(WORLD.night,.12,.75);heads.material.opacity=.85*smooth(WORLD.night,.12,.6)}
+ const nightly=WORLD.night>.12;if(pools){pools.visible=heads.visible=nightly;pools.material.opacity=.5*smooth(WORLD.night,.12,.75)*on;heads.material.opacity=.85*smooth(WORLD.night,.12,.6)*on}
  if(stars){stars.visible=WORLD.night>.55;stars.material.opacity=smooth(WORLD.night,.55,1)*(WORLD.season==='winter'?.25:.8)}
- for(const m of glows)m.emissiveIntensity=.35+1.1*WORLD.night;
+ for(const m of glows)m.emissiveIntensity=(.35+1.1*WORLD.night)*(.12+.88*on);
  if(paper){const W=paper.width,H=paper.height,g=paper.getContext('2d'),top='#'+mixHex(a[7],b[7],k).getHexString(),low='#'+mixHex(a[8],b[8],k).getHexString(),haze='#'+sky.getHexString(),s=g.createLinearGradient(0,0,0,H);
   s.addColorStop(0,winter?'#'+A.set(top).lerp(B.set(low),.45).getHexString():top);s.addColorStop(.42,winter?'#'+A.set(low).lerp(B.set('#dfe6ec').multiplyScalar(1-.85*WORLD.night),.65).getHexString():low);s.addColorStop(.56,haze);s.addColorStop(1,haze);g.fillStyle=s;g.fillRect(0,0,W,H);
   const soft=1-.8*WORLD.night,z=W/1024;for(let i=0;i<112;i++){const x=(i*43%1080)*z,y=(113+42*Math.sin(i*43*.014)+36*Math.sin(i*43*.042))*z,R=67*z,t=g.createRadialGradient(x,y,0,x,y,R),col='#'+A.set(low).lerp(B.set('#ffffff'),.45).getHexString();t.addColorStop(0,col+Math.round((winter?70:58)*soft).toString(16).padStart(2,'0'));t.addColorStop(1,col+'00');g.fillStyle=t;g.fillRect(x-R,y-R,R*2,R*2)}
@@ -216,6 +216,7 @@ let ringAt=0,ringWait=0;
 WORLD.dive=on=>{for(const w of WORLD.under){const g=w.lie?.root;if(!g)continue;if(on){w.wasVisible=g.visible;if(w.lie.deep>.3)g.visible=false}else g.visible=w.wasVisible}for(const o of mech.cars)if(o.wet){if(on){o.wasVisible=o.root.visible;o.root.visible=false}else o.root.visible=o.wasVisible}};
 WORLD.ripple=(x,z,size=1)=>{const o=rings[ringAt=(ringAt+1)%Math.max(1,rings.length)];if(!o)return;o.visible=true;o.life=1;o.size=size;o.position.set(x,.075,z)};
 
+WORLD.relight=()=>{shown=1e9};
 WORLD.frame=(dt,t)=>{
  const h=worldHour(),k=phoneCfg.season||'summer';if(k!==wasSeason){wasSeason=k;season(k)}
  if(Math.abs(h-shown)>.12||h<shown){shown=h;lights(h)}
