@@ -85,9 +85,16 @@ gl_FragColor=vec4(paint*mix(1.,clamp(lum*1.15,.3,1.25),mix(lit,1.,limb))*mix(1.,
  };
  return m;
 }
-// Same buffers, without the loose-hair cards at the end of the index: those would throw square shadows.
-function headsShadow(geo,count){
- const g=new THREE.BufferGeometry();g.attributes=geo.attributes;g.index=geo.index;g.setDrawRange(0,count);return g;
+// Same vertices, without the loose-hair cards at the end of the index: those would throw square shadows.
+// The shadow lies flat on the ground and is a dark spot from far away, so vertices closer than 2.5 cm count as one: a tenth of the triangles is left.
+const headsThin=new WeakMap();
+function headsShadow(geo,count,key=geo){
+ let ix=headsThin.get(key);
+ if(!ix){const P=geo.attributes.position,I=geo.index,cell=new Map(),of=new Int32Array(P.count).fill(-1),seen=new Set(),out=[],M=P.count;
+  const at=i=>{if(of[i]<0){const k=(Math.round(P.getX(i)*40)+512)*1048576+(Math.round(P.getY(i)*40)+512)*1024+Math.round(P.getZ(i)*40)+512;let v=cell.get(k);if(v===undefined)cell.set(k,v=i);of[i]=v}return of[i]};
+  for(let t=0;t<count;t+=3){const a=at(I.getX(t)),b=at(I.getX(t+1)),c=at(I.getX(t+2));if(a===b||b===c||a===c)continue;const lo=Math.min(a,b,c),hi=Math.max(a,b,c),k=(lo*M+(a+b+c-lo-hi))*M+hi;if(seen.has(k))continue;seen.add(k);out.push(a,b,c)}
+  headsThin.set(key,ix=new THREE.BufferAttribute(M>65535?new Uint32Array(out):new Uint16Array(out),1))}
+ const g=new THREE.BufferGeometry();g.attributes=geo.attributes;g.index=ix;return g;
 }
 // Hands are stored once for all heroes; the head part follows them. Positions and weights are quantised.
 function headsUnpack(raw,hands,head){

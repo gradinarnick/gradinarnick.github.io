@@ -305,7 +305,8 @@ const SPECS={
  blue:{title:'Альфа-Братва',build:shell=>blueBody(shell),color:'#4d8dff',side:-1,half:2.34,wheelbase:2.8,axles:[1.28,-1.52],r:.385,drive:4.7,vmax:33.7,brake:14,reverse:6,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7,hybrid:true,seated:true}
 };
 SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(shell,['#cfd4da','#eef1f4','#101214']),color:'#ffffff'};
-SPECS.bike={title:'Велосипед Клауса',bike:true,shape:'bike',build:null,color:'#17408c',seated:true,side:1,half:.86,wide:.3,rad:.34,wheelbase:1,axles:[],r:BIKE.R,drive:2.3,vmax:12.2,brake:5.4,reverse:1.1,grip:16,lat:6.6,low:.95,high:.3,roll:0,yaw:8};
+SPECS.bike={title:'Велосипед Клауса',bike:true,shape:'bike',build:null,color:'#17408c',seated:true,side:1,half:.86,wide:.3,rad:.34,wheelbase:1,axles:[],r:BIKE.R,drive:5.2,vmax:24.4,brake:9.5,reverse:1.1,grip:16,lat:8.6,low:.95,high:.3,roll:0,yaw:8};
+['Шоссейный','Горный','Городской'].forEach((title,i)=>SPECS['bike'+(i+1)]={...SPECS.bike,title,bikeV:i+1});   // the bicycle every player chooses for himself
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
 // bodies from cars.js: the colour of the paint is the colour of the instance
 const needleGeo=new T.BoxGeometry(.0035,.034,.002).translate(0,.013,0),needleM=new T.MeshBasicMaterial({color:'#ff5a4a'});const dialMs={};
@@ -327,15 +328,15 @@ for(const k of CARS.NEW){const D=CARS.K[k],big=D.half>2.5;SPECS[k]={...common,ti
 Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96',cross:'#1a1c1f'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
 // Cars called from the garage are named kind:colour~owner, so every player can build the same car from the name alone.
-const CALLED=new RegExp(`^(blue|yellow|cross|sedan|wagon|jeep|van|bus|${CARS.NEW.join('|')}|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$`);
-function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=SPECS[q[1]]?q[1]:'cross',s={...SPECS[k],color:hex};if(s.glb)return s;
+const CALLED=new RegExp(`^(blue|yellow|cross|sedan|wagon|jeep|van|bus|bike[123]|${CARS.NEW.join('|')}|own[a-z0-9]{6}):([0-9a-f]{6})~([a-z0-9]{2,10})$`);
+function specOf(name){if(SPECS[name])return SPECS[name];const q=CALLED.exec(name);if(!q)return null;const hex='#'+q[2],k=SPECS[q[1]]?q[1]:'cross',s={...SPECS[k],color:hex};if(s.glb||s.bike)return s;
  if(k==='blue'){const a=new T.Color(hex),b=a.clone().lerp(new T.Color('#ffffff'),.16),d=a.clone().multiplyScalar(.09);s.title='Альфа';s.build=shell=>blueBody(shell,['#'+a.getHexString(),'#'+b.getHexString(),'#'+d.getHexString()])}
  else s.build=shapeCar(k,hex);
  return s;}
 // The bare model: metres, origin on the ground under the middle of the car, nose towards +z, driver side -x.
 function buildCar(name){
  const spec=specOf(name),root=new T.Group(),shell=new T.Group();root.add(shell);
- if(spec.bike)return {name,spec,root,shell,...BIKE.build(T,shell)};
+ if(spec.bike)return {name,spec,root,shell,...BIKE.build(T,shell,spec.bikeV,spec.color)};
  if(spec.glb)return{name,spec,root,shell,...spec.glb(T,root,shell)};
  const extra=spec.build(shell),wheels=[];
  for(const z of spec.axles||[spec.axle,-spec.axle])for(const s of [-1,1]){
@@ -345,6 +346,7 @@ function buildCar(name){
   wheels.push({pivot,wheel,front:z>0});
  }
  if(spec.hybrid)extra.needles=dials(shell,'blue');
+ CARS.dress({spec,root,shell,wheels},name);
  return {name,spec,root,shell,wheels,door:extra.door,helm:extra.wheel,needles:extra.needles};
 }
 function makeCar(name){
@@ -367,7 +369,7 @@ let bestJump=0;try{bestJump=+localStorage.getItem('bratva-jump')||0}catch{}
 function landing(o){const l=o.landed;burst(300,Math.min(.5,.12+l.hard*.05),.3);if(l.hard>2){haptic('bump');bump=Math.min(.3,l.hard*.035);o.pitch=.05}
  if(l.far<9)return;const n=Math.round(l.far),top=n>bestJump;if(top){bestJump=n;try{localStorage.setItem('bratva-jump',n)}catch{}}notify((l.over?'Перепрыгнул поезд! ':'Прыжок ')+n+' м'+(top?' · рекорд':''));if(l.over||top)haptic('good')}
 let carsReady=false;const coast=new Map();
-function place(o){if(!(carsReady&&o===car&&driving)&&!o.taken){o.y=o.g=liftAt(o.x,o.z);o.vy=0;o.air=null;o.tilt=slopeAt(o)}const deep=WORLD.swim(o.x,o.z);o.wet=deep>.2;o.root.position.set(o.x,.066+(o.y||0)-deep*(/^jeep/.test(o.name)?.45:.62)+(deep?Math.sin(performance.now()*.0021+o.x)*.02*deep:0),o.z);if(o.ride&&!(driving&&o===car)&&!o.taken&&!coast.has(o)){const p=P.cars[o.name],home=Math.hypot(o.x-p.x,o.z-p.z)<.4;o.roll=home?p.lean:1.43;o.lie=home?0:.2}else o.lie=o.lie>.002&&coast.has(o)?o.lie:0;o.root.rotation.set(o.tilt||0,o.h,0);o.shell.rotation.set(o.pitch,0,o.roll);o.shell.position.y=o.lie||0;
+function place(o){if(!(carsReady&&o===car&&driving)&&!o.taken){o.y=o.g=liftAt(o.x,o.z);o.vy=0;o.air=null;o.tilt=slopeAt(o)}const deep=WORLD.swim(o.x,o.z);o.wet=deep>.2;o.root.position.set(o.x,.066+(o.y||0)-deep*(/^jeep/.test(o.name)?.45:.62)+(deep?Math.sin(performance.now()*.0021+o.x)*.02*deep:0),o.z);if(o.ride&&!(driving&&o===car)&&!o.taken&&!coast.has(o)){const p=P.cars[o.name],home=!!p&&Math.hypot(o.x-p.x,o.z-p.z)<.4,st=o.ride.stand&&!o.fell;o.roll=st?-.13:home?p.lean:1.43;o.lie=st||home?0:.2}else o.lie=o.lie>.002&&coast.has(o)?o.lie:0;o.root.rotation.set(o.tilt||0,o.h,0);o.shell.rotation.set(o.pitch,0,o.roll);o.shell.position.y=o.lie||0;if(o.ride?.stand)o.ride.stand.visible=!o.fell&&!(driving&&o===car)&&!o.taken&&!coast.has(o);
  o.shade.position.set(o.x,.072+(o.g||0),o.z);o.shade.rotation.set(-Math.PI/2+(o.air?0:o.tilt||0),o.h,0);o.shade.visible=o.root.visible&&deep<.2;}
 function park_(o){const at=P.cars[o.name]||{x:0,z:0,h:0};Object.assign(o,{x:at.x,z:at.z,h:at.h,vx:0,vz:0,w:0,steer:0,roll:0,pitch:0,spin:0,u:0,slide:0,doorT:0});if(o.door)o.door.rotation.y=0;place(o);}
 let driving=false,hitCool=0;
@@ -409,7 +411,7 @@ function collideCar(){
   for(const o of cars)if(o!==car&&o.root.visible)for(const k of circles(o)){const [x,z]=at(),dx=x-o.x-Math.sin(o.h)*k,dz=z-o.z-Math.cos(o.h)*k,dist=Math.hypot(dx,dz),far=(R+(o.spec.rad||WIDE))*.975;
    if(dist<far&&dist>1e-4)hit(off,dx/dist,dz/dist,far-dist);}
   let [x,z]=at();c.north.push(x,z,R,(nx,nz,deep)=>hit(off,nx,nz,deep));
-  const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>1500)continue;if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
+  const [x1,x2,z1,z2]=P.bounds;[x,z]=at();if(x>1500||x<LAND.LINE)continue;if(x>x2-R)hit(off,-1,0,x-x2+R);if(x<x1+R)hit(off,1,0,x1+R-x);if(z>z2-R)hit(off,0,-1,z-z2+R);if(z<z1+R)hit(off,0,1,z1+R-z);
  }
 }
 // on a straight road without steering the car keeps to the road by itself
@@ -450,7 +452,7 @@ function drive(dt){
   let a=0;throttle=0;
   if(up){if(u<-.4)a=K.brake;else{const f=Math.max(0,u);a=(K.drive*(1-Math.pow(f/K.vmax,3))+.11*f)*(.35+.65*car.gas);throttle=1;
     // in a sharp turn the car slows down by itself to a speed at which it can make it
-    const bend=lerp(K.vmax,S.bike?6.4:12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
+    const bend=lerp(K.vmax,S.bike?8.5:12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
   if(down){if(u>.4)a=-K.brake;else{a=u>-K.reverse?-5:0;throttle=.6}}
   if(hand&&Math.abs(u)>.05)a-=Math.sign(u)*5.5;
   u+=a*h;
@@ -477,7 +479,7 @@ function drive(dt){
  car.pitch=damp(car.pitch,clamp(-accel*.0028,-.03,.034),7,dt);
  car.spin+=car.u*dt/(K.r||.37);
  for(const w of car.wheels){w.wheel.rotation.x=hand&&!w.front?w.wheel.rotation.x:car.spin;if(w.front)w.pivot.rotation.y=S.bike?clamp(car.steer*lerp(.5,.09,clamp(Math.abs(car.u)/8,0,1)),-.6,.6):clamp(car.steer*.42-lead*.6,-.6,.6)+(mechRace?0:w.toe||0);}
- if(S.bike){BIKE.spin(car.ride,car.u*dt,up&&car.u>-.1);bikeTick(car,up,dt)}
+ if(S.bike){BIKE.spin(car.ride,car.u*dt,up&&car.u>-.1,car.u);bikeTick(car,up,dt)}
  const brake=down&&car.u>5;car.stopping=brake;trail(car,!car.air&&(car.slide>2||hand&&car.u>3),brake&&!car.air,car.slide/7+(brake?.35:0)+(hand?.3:0),dt);driftScore(Math.abs(lead),dt);
  engineTune(car.u,throttle,car.slide,dt);
  if(car.helm)car.helm.rotation.z=-car.steer*1.9;
@@ -567,7 +569,7 @@ function coastStep(dt){for(const [o,k] of coast){if(o.taken||driving&&o===car||!
  for(const a of [-.8,0,.8]){const px=x+fx*e+fz*a,pz=z+fz*e-fx*a;if(blocked(px,pz)||cars.some(q=>q!==o&&q.root.visible&&onCar(px,pz,.05,q))||people.some(p=>Math.hypot(p.x-px,p.z-pz)<.6)||!aboard()&&Math.hypot(player.x-px,player.z-pz)<.55){hit=true;break}}rolling=null;
  if(hit){if(Math.abs(u)>2&&Math.hypot(player.x-o.x,player.z-o.z)<60)burst(240,Math.min(.6,Math.abs(u)*.04),.25);u*=-.22;if(Math.abs(u)<.8)u=0}else{o.x=x;o.z=z}
  o.u=u;o.vx=fx*u;o.vz=fz*u;o.steer=damp(o.steer||0,0,2,dt);if(o.ride){o.roll=damp(o.roll,1.43,3.4,dt);o.lie=.2*Math.min(1,o.roll/1.43);if(o.roll>.9)u-=Math.sign(u)*Math.min(Math.abs(u),5*dt),o.u=u}o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.steer*.42+(w.toe||0)}o.pitch=damp(o.pitch||0,0,6,dt);place(o);
- if(Math.abs(u)<.25&&(!o.ride||o.roll>1.38)){o.u=o.vx=o.vz=0;coast.delete(o);place(o);tell(o)}else if((k.told-=dt)<0){k.told=.2;tell(o)}}}
+ if(Math.abs(u)<.25&&(!o.ride||o.roll>1.38)){o.u=o.vx=o.vz=0;coast.delete(o);if(o.ride)o.fell=true;place(o);tell(o)}else if((k.told-=dt)<0){k.told=.2;tell(o)}}}
 function toggle(){
  if(!c.active())return;
  if(mechRace){mechRace.exit();return}
@@ -577,12 +579,12 @@ function toggle(){
  if(driving){
   const spot=exitSpot();if(!spot){notify('Здесь не выйти, отъедь немного');return}
   const vx=car.vx,vz=car.vz,V=Math.hypot(vx,vz);   // at any speed: the car rolls on without him, he falls and slides
-  car.w=0;car.pitch=car.roll=0;if(V>1.5||car.ride){coast.set(car,{told:0});car.air=null}else car.vx=car.vz=car.u=0;place(car);car.doorT=1;tell(car);
+  car.w=0;car.pitch=car.roll=0;if(V>1.5||car.ride&&!car.ride.stand){coast.set(car,{told:0});car.air=null}else car.vx=car.vz=car.u=0;place(car);car.doorT=1;tell(car);
   player.set(spot[0],0,spot[1]);vel.set(0,0,0);mark.rotation.set(0,car.h,0);
   c.yaw=angle(car.h+Math.PI);setDriving(false);snap=true;keys.delete('Space');burst(300,.2,.14);if(V>1.5)c.tumble(vx,vz);
  }else{
   const next=nearCar();if(!next){notify('Подойди ближе к машине');return}
-  if(next.spec.bike){if(!c.mine()){notify('Это личный велосипед Клауса');return}if(!BIKE.can(c.actor()?.joints)){notify('Этот герой на велосипеде не умеет');return}next.roll=next.lie=0}
+  if(next.spec.bike){if(next.name==='bike'&&!c.mine()){notify('Это личный велосипед Клауса');return}if(!BIKE.can(c.actor()?.joints)){notify('Этот герой на велосипеде не умеет');return}next.roll=next.lie=0;next.fell=false}
   if(barred(next))return;const u=coast.has(next)?next.u:0;coast.delete(next);car=next;car.vx=Math.sin(car.h)*u;car.vz=Math.cos(car.h)*u;car.u=u;car.doorT=1;setDriving(true);c.jumpReset();vel.set(0,0,0);player.set(car.x,0,car.z);c.yaw=angle(car.h+Math.PI);orbit=0;snap=true;burst(300,.25,.14);
   notify(car.spec.bike?car.spec.title+(PHONE?'':' · W педали, S тормоз'):'«'+car.spec.title+'»'+(PHONE?'':' · W газ, S тормоз, пробел ручник'));
  }
@@ -603,7 +605,7 @@ function walk(dt,dir,running){
  const input=dir.lengthSq()>0;
  if(running&&input&&!tired){stamina=Math.max(0,stamina-(vel.length()>4.6?8.5:0)*dt);if(!stamina){tired=true;notify('Дыхание сбилось')}}
  else{stamina=Math.min(100,stamina+(input?11:22)*dt);if(stamina>30)tired=false}
- const run=running&&!tired,deep=WORLD.swim(player.x,player.z),icy=WORLD.frozen&&c.north.wet(player.x,player.z);if(deep>.45&&c.jump===0)c.vert=0;
+ const run=running&&!tired,deep=WORLD.aboard?0:WORLD.swim(player.x,player.z),icy=WORLD.frozen&&c.north.wet(player.x,player.z)||ICEHALL.icy(player.x,player.z);if(deep>.45&&c.jump===0)c.vert=0;
  let speed=vel.length(),a=speed>.01?Math.atan2(vel.x,vel.z):mark.rotation.y,accel=0;
  const grounded=c.jump===0,top=icy?lerp(6.2,17.5,iceBoost):lerp(run?8.2:4.3,run?2.7:1.7,deep);skates=damp(skates,icy?1:0,icy?5:9,dt);if(icy)stamina=Math.min(100,stamina+20*dt);if(performance.now()-iceTap>420)iceBoost=Math.max(0,iceBoost-dt*.34);if(icy&&!onIce){onIce=true;iceBoost=0;notify(PHONE?'Коньки: часто жми кнопку разгона. Трюк: нажми, а чтобы выбрать, подержи':'Коньки: Shift много раз — разгон, R — трюк, подержи R — выбрать')}else if(!icy&&skates<.02){onIce=false;iceBoost=0}glideSound(icy&&c.jump===0?speed:0,.5+.5*Math.abs(Math.sin(c.stride)),dt);
  if(input){
@@ -632,7 +634,7 @@ function walk(dt,dir,running){
  const cycle=real<4.3?lerp(1.25,2.4,real/4.3):lerp(2.4,3.5,clamp((real-4.3)/3.9,0,1));
  const dstride=skates>.4?(real>.4&&input?dt*(3+real*.26):0):grounded&&real>.15?real*dt*Math.PI*2/cycle:0;
  mechAnim={gait:grounded?clamp(real/3.1,0,1):0,dstride,crouch};if(skates>.02)mechAnim.skate={k:skates,v:clamp(real/5,0,1),push:input?1:0};
- const lie=WORLD.float(swimmer,player.x,player.z,real,performance.now()/1000,dt);if(lie&&c.jump===0){mechAnim.swim=lie;swimNoise-=dt*(.35+real*.42);if(swimNoise<0){swimNoise=1;burst(1300,.05+real*.03,.32,'bandpass')}if(!swam&&lie.deep>.5){swam=true;burst(800,.32,.55,'bandpass');haptic('bump')}if(lie.deep>.5)return {moving:false,sprint:false}}else swam=false;
+ const lie=WORLD.aboard?null:WORLD.float(swimmer,player.x,player.z,real,performance.now()/1000,dt);if(lie&&c.jump===0){mechAnim.swim=lie;swimNoise-=dt*(.35+real*.42);if(swimNoise<0){swimNoise=1;burst(1300,.05+real*.03,.32,'bandpass')}if(!swam&&lie.deep>.5){swam=true;burst(800,.32,.55,'bandpass');haptic('bump')}if(lie.deep>.5)return {moving:false,sprint:false}}else swam=false;
  const step=Math.floor((c.stride+dstride-Math.PI/2)/Math.PI);
  if(step!==stepIndex){stepIndex=step;const indoor=inHall(player.x,player.z);
   if(dstride&&skates<=.4&&real>1)burst(indoor?900:560,(indoor?.11:.065)+Math.min(.07,real*.008),.085);}
@@ -643,10 +645,10 @@ function body(){mark.rotation.x=pitchLean+crouch*.05;mark.rotation.z=lean;}
 
 // ---------- Camera ----------
 function camSolid(x,y,z){
- if(player.x<-2600&&(!STOL.where(x,z)||y>STOL.H-.12))return true;
+ if(HALLS.any(player.x)&&(!HALLS.where(x,z)||y>HALLS.height(player.x)-.12))return true;
  {const g=MFK.ground(player.x,player.z);if(g){y+=g;}if(MFK.where(player.x,player.z)&&MFK.where(x,z)&&(y>MFK.ceil(x,z)-.12||y<MFK.ground(x,z)+.12))return true}
  if(SAMA.now&&y>SAMA.TOP-.32)return true;if(player.x>1500&&player.x<2400)y+=BATH.ground(player.x,player.z);   // the picture is lifted together with the floor
- if(x>1500&&x<2400){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15))return true}
+ if(x>1500&&x<2400){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15)||ICEHALL.shut(u,v,y))return true}
  for(const [a,b,d,e] of collide){
   if(x<a-.24||x>b+.24||z<d-.24||z>e+.24)continue;
   const furniture=inHall((a+b)/2,(d+e)/2);
@@ -695,7 +697,7 @@ function follow(dt,camPos,aim){
  }else{
   if(snap)focus.set(player.x,0,player.z);
   focus.x=damp(focus.x,player.x,16,dt);focus.z=damp(focus.z,player.z,16,dt);
-  distance=zoom;height=1.4+Math.sin(pitch)*distance+.41;side=.42;
+  distance=zoom*(LAND.far||1);height=1.4+Math.sin(pitch)*distance+.41;side=.42;
   pivot.set(player.x,1.5+c.jump*.6,player.z);
   if(camSolid(player.x+k*.55,1.5,player.z-s*.55))side=0;
  }
@@ -884,20 +886,22 @@ const carNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o||typeof n!=='str
 function drop(o){if(!o||HOME.includes(o.name))return;const i=cars.indexOf(o);if(i<0)return;if(driving&&o===car)return;if(riding?.car===o)rideStop('');cars.splice(i,1);delete told[o.name];scene.remove(o.root,o.shade);o.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});o.shade.material.dispose();if(car===o)car=cars[0]}
 const mine=[],MY=Math.random().toString(36).slice(2,7).padEnd(5,'x');let myNo=0;
 // A new car appears beside the hero; the fourth one takes the place of the oldest.
-function call(kind,hex){if(kind==='klaus'&&barred({name:kind}))return false;
- if(!KINDS.includes(kind)&&!(/^own/.test(kind)&&SPECS[kind])||!/^#[0-9a-f]{6}$/i.test(hex))return false;if(riding){notify('Сначала выйди из машины');return false}
+// tag: the end of the name of an own car (see carlook.js); the same own car is never twice on the street. -> the car
+function call(kind,hex,tag){if(kind==='klaus'&&barred({name:kind}))return false;
+ if(!KINDS.includes(kind)&&!(/^(own|bike\d)/.test(kind)&&SPECS[kind])||!/^#[0-9a-f]{6}$/i.test(hex))return false;if(riding){notify('Сначала выйди из машины');return false}
  const half=SPECS[kind].half,free=(x,z,h)=>{for(const k of [-half+.5,-half/2,0,half/2,half-.5])for(const s of [-.8,.8]){const X=x+Math.sin(h)*k+Math.cos(h)*s,Z=z+Math.cos(h)*k-Math.sin(h)*s;if(c.solid(X,Z)||cars.some(o=>o!==swapOut&&o.root.visible&&onCar(X,Z,.35,o))||solids.some(([a,b,d,e])=>X>a-.1&&X<b+.1&&Z>d-.1&&Z<e+.1))return false}return true};
+ if(tag)for(const q of mine.filter(q=>q.name.startsWith(kind+':')&&!(driving&&q===car)&&!q.taken)){mine.splice(mine.indexOf(q),1);c.onDrop?.(q.name);drop(q)}
  const swapOut=driving?car:null;let at=null;
  if(swapOut&&Math.hypot(car.vx,car.vz)>3){notify('Сначала притормози');return false}
  if(swapOut)at=[car.x,car.z,car.h];
  else{const f=mark.rotation.y;search:for(const r of [3.4,4.6,6,8,11,15])for(const a of [0,.5,-.5,1,-1,1.6,-1.6,2.4,-2.4,3.1])for(const t of [Math.PI/2,0]){const x=player.x+Math.sin(f+a)*r,z=player.z+Math.cos(f+a)*r;if(free(x,z,f+t)){at=[x,z,f+t];break search}}}
  if(!at){notify('Здесь тесно, отойди на дорогу');return false}
- const o=carNamed(kind+':'+hex.slice(1).toLowerCase()+'~'+MY+(myNo++).toString(36));if(!o){notify('Машин уже слишком много');return false}
+ const o=carNamed(kind+':'+hex.slice(1).toLowerCase()+'~'+(tag||MY+(myNo++).toString(36)));if(!o){notify('Машин уже слишком много');return false}
  Object.assign(o,{x:at[0],z:at[1],h:angle(at[2])});o.root.visible=true;place(o);
  if(swapOut){driving=false;for(const k of ['vx','vz','u','w'])swapOut[k]=0;car=o;driving=true;for(const w of o.wheels)w.last=null;if(mine.includes(swapOut)){mine.splice(mine.indexOf(swapOut),1);c.onDrop?.(swapOut.name);drop(swapOut)}else{if(P.cars[swapOut.name])park_(swapOut);tell(swapOut)}mark.visible=showDriver();snap=true}
  else tell(o);
  mine.push(o);while(mine.length>3){const old=mine.shift();if(old===car&&driving||old.taken){mine.push(old);break}c.onDrop?.(old.name);drop(old)}
- haptic('door');burst(300,.25,.14);return true;
+ haptic('door');burst(300,.25,.14);return o;
 }
 const dropNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o&&o.owner===from)drop(o)},dropOf=from=>{for(const o of cars.filter(q=>q.owner===from))drop(o)};
 function parked(v,from){const o=Array.isArray(v)&&carNamed(v[0],from);if(!o||!v.slice(1,4).every(Number.isFinite)||driving&&o===car)return;delete told[o.name];Object.assign(o,{x:clamp(v[1],-3200,3200),z:clamp(v[2],-3200,3200),h:v[3],vx:0,vz:0,w:0,u:0,roll:0,pitch:0,steer:0,taken:null});place(o);}
@@ -905,7 +909,7 @@ function ghost(id,name,x,z,h,steer,u,dt,sliding=0){  // a car somebody else is d
  const o=carNamed(name,id);if(!o||driving&&o===car&&id>c.myNet())return null;
  if(driving&&o===car){setDriving(false);const spot=exitSpot();if(spot)player.set(spot[0],0,spot[1]);notify('Эту машину занял другой игрок')}
  for(const q of cars)if(q!==o&&q.taken===id)q.taken=null;
- const bend=o.ride&&dt>0?damp(o.roll>1||!o.taken?0:o.roll,-clamp(Math.atan(angle(h-o.h)/dt*u/9.8),-.62,.62),5,dt):0;o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:bend,pitch:0});if(o.ride)BIKE.spin(o.ride,u*dt,Math.abs(u)>.4);heave(o,Math.min(dt,.05));place(o);trail(o,sliding>0,sliding<0,Math.min(1,Math.abs(sliding)/7),dt);
+ const bend=o.ride&&dt>0?damp(o.roll>1||!o.taken?0:o.roll,-clamp(Math.atan(angle(h-o.h)/dt*u/9.8),-.62,.62),5,dt):0;o.taken=id;delete told[name];Object.assign(o,{x,z,h,steer,u,vx:Math.sin(h)*u,vz:Math.cos(h)*u,roll:bend,pitch:0});if(o.ride)BIKE.spin(o.ride,u*dt,Math.abs(u)>.4,u);heave(o,Math.min(dt,.05));place(o);trail(o,sliding>0,sliding<0,Math.min(1,Math.abs(sliding)/7),dt);
  o.spin+=u*dt/(o.spec.r||.37);for(const w of o.wheels){w.wheel.rotation.x=o.spin;if(w.front)w.pivot.rotation.y=o.ride?steer*lerp(.5,.09,clamp(Math.abs(u)/8,0,1)):steer*.42+(w.toe||0)}if(o.helm)o.helm.rotation.z=-steer*3.7*.5;
  return o;
 }

@@ -23,7 +23,7 @@ BATH.seats=(()=>{const L=[],P=Math.PI;for(const [u,v,l,x,q] of BATH.rows)for(con
 BATH.room=(u,v)=>{for(const k in BATH.rooms){const r=BATH.rooms[k];if(u>=r[0]&&u<=r[1]&&v>=r[2]&&v<=r[3])return k.replace(/\d$/,'')}return ''};
 BATH.ground=(x,z)=>{const [u,v]=BATH.to(x,z),F=BATH.FLOOR;if(Math.abs(u)<1.75&&v>-13.6&&v<-11.6)return F*(v+11.6)/-2;if(Math.abs(u)<1.75&&v<=-13.6&&v>-15.3)return F;
  if(Math.abs(u-BATH.YARD)<1.8&&v<-47){if(v>-49.6)return F;if(v>-51.6)return F*(v+51.6)/2}   // the way out to the yard
- const k=BATH.room(u,v);if(!k)return 0;const p=BATH.pool;
+ const k=BATH.room(u,v);if(!k)return ICEHALL.ground(u,v);const p=BATH.pool;
  if(k==='wash'){const on=Math.abs(u-BATH.ladder)<.5;if(on&&v>p[3]&&v<p[3]+.75)return F+.64*(p[3]+.75-v)/.75;if(u>p[0]&&u<p[1]&&v>p[2]&&v<=p[3])return on&&v>p[3]-.25?F+.64:on&&v>p[3]-1.1?.02+(F+.62)*(v-p[3]+1.1)/.85:.02}
  if(k==='steam'){if(v>-41.5)return F+1.25;if(u>3.3&&v>-43.2)return F+1.25*(v+43.2)/1.7}return F};
 BATH.build=e=>{
@@ -173,13 +173,7 @@ for(const [u,v,s] of [[-1.55,-41,1],[5.98,-41.4,-1],[5.98,-38,-1],[-1.55,-38,1]]
 /* ---- the ice arena: white, blue and sea-green panels ---- */
 const pal=['#e9edef','#e9edef','#3f86cf','#e9edef','#1f8ea6','#5aa2e0'],panel=(m,u,v,w,h,ry,y0,seed)=>{const f=frame(X+u,Z+v,ry),n=Math.round(w/6),k=Math.round(h/1.15);for(let i=0;i<n;i++)for(let j=0;j<k;j++){const q=noise(i,j,seed);f(unit,plain,-w/2+(i+.5)*w/n,y0+(j+.5)*h/k,.04,w/n-.03,h/k-.02,.08,C(q<.5?'#e9edef':q<.68?'#3f86cf':q<.84?'#1f8ea6':'#6fb0e6'))}};
 const noise=(a,b,c)=>{const s=Math.sin(a*12.9898+b*78.233+c*37.7)*43758.5453;return s-Math.floor(s)};
-const A0=-9.5,A1=35,AV0=2,AV1=65;P((A0+A1)/2,4.3,(AV0+AV1)/2,A1-A0-.1,8.6,AV1-AV0-.1,'#dfe4e6');S((A0+A1)/2,(AV0+AV1)/2,A1-A0,AV1-AV0,9);
-panel(0,(A0+A1)/2,AV0,A1-A0,8.6,Math.PI,0,1);panel(0,(A0+A1)/2,AV1,A1-A0,8.6,0,0,2);panel(0,A1,(AV0+AV1)/2,AV1-AV0,8.6,Math.PI/2,0,3);panel(0,A0,(AV0+AV1)/2,AV1-AV0,4,-Math.PI/2,4.6,4);
-for(const s of [-1,1])P((A0+A1)/2+s*11.2,9.75,(AV0+AV1)/2,22.9,.16,AV1-AV0+1,'#8b9aa5',0,0,-s*.1);put(prism,plain,X+(A0+A1)/2,8.6,Z+(AV0+AV1)/2,AV1-AV0-.2,2.15,A1-A0,Math.PI/2,0,0,C('#d6dcdf'));
-P(-13.5,2.15,33.5,8,4.3,61,'#e9edef');S(-13.5,33.5,8,61,4.4);panel(0,-17.5,33.5,61,4.3,-Math.PI/2,0,5);panel(0,-13.5,3,8,4.3,Math.PI,0,6);P(-13.7,4.42,33.5,8.6,.14,61.6,'#7d8b95',0,0,.03);
-for(let i=0;i<9;i++){const v=7+i*6.6;if(Math.abs(v-33.5)<5)continue;const f=frame(X-17.5,Z+v,-Math.PI/2);f(unit,glass,0,2.2,.1,3.4,1.3,.08);for(const x of [-1.7,-.57,.57,1.7])f(unit,plain,x,2.2,.15,.08,1.38,.06,C('#f6f7f7'))}
-{const f=frame(X-17.5,Z+33.5,-Math.PI/2);f(unit,glass,0,2,.1,3.6,2.5,.1);for(const x of [-1.8,-.9,0,.9,1.8])f(unit,plain,x,2,.16,.09,2.6,.08,C('#f6f7f7'));f(unit,plain,0,.4,1.3,6,.8,2.6,C('#8d9296'));for(let i=0;i<5;i++)f(unit,plain,0,.72-i*.16,2.75+i*.32,5,.16,.34,C('#a3a8ab'));for(const x of [-3.4,-1.1,1.1,3.4])f(cyl,plain,x,1.95,4.1,.13,3.9,.13,C('#e4e7e8'));f(unit,plain,0,3.95,2.2,8.2,.1,5,C('#aab6bd'),0,.07);board('ЛЕДОВАЯ АРЕНА',X-17.5-4.8,4.6,Z+33.5,-Math.PI/2,7.6,1,'#eef2f4','#2a5fa8');solid(X-19.6,Z+33.5,6,4.2,-Math.PI/2,1);}
-for(let i=0;i<11;i++)put(blob,plain,X-20.6,.1,Z+16+i*3.5,.62,.5,.62,0,0,0,C('#e3bf2f')),i===4||i===5||0;
+ICEHALL.build({T,put,solid,board,own,frame,plain,mats,geo,tex,lit,glowy,panel,rand});
 /* ---- neighbours: the five-storey house, workshops, arbours in the yard ---- */
 {const w='#b9ac93';P(-57,7.6,-6,12,15.2,98,w);S(-57,-6,12,98,15);P(-57,15.3,-6,12.6,.4,98.6,'#6d6f70');for(let i=0;i<30;i++)for(let j=0;j<5;j++){const v=-52.6+i*3.2,y=2+j*2.85,bal=i%4===1;B(glass,-50.95,y,v,.08,1.35,1.5);P(-50.93,y-.74,v,.14,.09,1.7,'#e9e7e0');if(bal){P(-50.5,y-.55,v,1,1,2.6,['#7fa3b8','#b8b1a2','#c4bfae'][(i*3+j)%3]);P(-50.5,y-1.08,v,1.05,.1,2.7,'#9b968a')}}for(let i=0;i<6;i++){P(-50.6,1.15,-46+i*16,.5,2.2,1.6,'#5b4636');P(-50.1,2.4,-46+i*16,1.8,.12,2.6,'#8b8d8e')}}
 for(const [u,v,w,d,c] of [[36,-59,30,17,'#3f7a55']]){P(u,2.6,v,w,5.2,d,'#c9c6bb');S(u,v,w,d,5);put(prism,plain,X+u,5.2,Z+v,w+.8,2.2,d+.8,0,0,0,C(c));for(let i=0;i<4;i++)P(u-w/2+4+i*(w-8)/3,1.6,v+d/2+.03,2.6,3.2,.08,'#6b7478')}
