@@ -8623,7 +8623,7 @@ for(const n of ['keydown','keyup'])ghBox.addEventListener(n,e=>{e.stopPropagatio
  const shut=closePick;closePick=function(c){if(GH.open)ghShut();return shut(c)}}
 const ghMake=()=>ghMany()&&ME.cfg?ghOpen():meOpen();
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=119;
+const UI_VERSION=120;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -8891,11 +8891,11 @@ const stDay=()=>Math.floor(ST.t/ST_DAY),stClock=()=>ST.t%ST_DAY/ST_DAY*24,stPart
 window.studyHour=()=>ST.on?(6+stClock())%24:null;   // the light of the world goes by the same clock
 const stWork=()=>Math.max(0,LIFE.s-ST.w0)/60,stVol=()=>ST.vol/60,stH=v=>v<10?String(Math.floor(v*10)/10).replace('.',','):String(Math.floor(v));
 const stHungry=()=>ST.hun>=85;   // too hungry to run
-const ST_FOOD=[['Завтрак',125,16],['Обед',270,32],['Ужин',125,16]];
+const ST_FOOD=[['Завтрак',125,100],['Обед',270,100],['Ужин',125,100]];
 const ST_EAT=ST_FOOD.reduce((s,f)=>s+f[1],0),ST_CARD_DAYS=30,ST_CARD=ST_EAT*ST_CARD_DAYS;   // comes to the food card every 30 days, all three meals of every day; it buys nothing but food
 const stHun=()=>ST.hun<25?'сыт':ST.hun<55?'можно перекусить':ST.hun<85?'пора поесть':'сил нет бегать';
 function stTime(dt){
- const was=stSlot(),wasM=stMonth();ST.t+=dt;ST.hun=Math.min(100,ST.hun+dt*(56/ST_DAY)*(ST.own.includes('thermos')?.85:1));
+ const was=stSlot(),wasM=stMonth();ST.t+=dt;ST.hun=Math.min(100,ST.hun+dt*(40/ST_DAY)*(ST.own.includes('thermos')?.85:1));
  if(stSlot()!==was){const p=stPart(),n=ST_FOOD[p];if(p===1&&stDay()%ST_MONTH%2===1)setTimeout(()=>notify('Собрание началось. Приходи в зал собраний'),3000);if(p===0)notify('Новый день. '+n[0]+' в столовой до 12:00');else notify(ST_PARTS[p]+'. '+n[0]+' в столовой'+(p===1?' до 18:00':''));const ready=ST.ord.filter(o=>ST.t>=o[1]).length;if(ready>(stTime.ready||0))setTimeout(()=>notify('Заказ приехал в пункт выдачи'),3200);stTime.ready=ready;studyKeep()}
  if(stMonth()!==wasM||ST.paid<stMonth()||ST.fup<0||stDay()>=ST.fup)stPay()}
 function stPay(){const m=stMonth();ST.fed=m;   // fup: the day of the next money for food. Who played before version 118 is brought up to the whole sum
@@ -10355,6 +10355,14 @@ function foeRival(s,k,dt){
  Object.assign(M('bulbs').steps[1],{hits:8,foes:1,after:260,hunt:45,cry:'Курьер едет следом! Не дай разбить лампочки'});
  // 13: two strangers wait by the water
  after('shade',0,{t:'brawl',n:3,hp:6,at:[48,-428],text:'Разберись с чужими у воды',say:'Провод наш. Иди отсюда!'},say([4,'Красиво ты их! Смотри, вон тот третий убегает!']))}
+/* ---------- food for ordinary money: the little shop beside the red one on the way to the pond; why the hero does not run when he is hungry ---------- */
+const EDA=[['Пирожок',60,35],['Булка и кефир',95,55],['Бутерброд и чай',140,75],['Обед с собой',260,100]];
+function edaMenu(){const b=stShow(`<header><b>Магазин</b><button data-x>${stI('back')}Назад</button></header><p>${ST.hun<1?'Ты сыт. Приходи, когда проголодаешься.':`Голод ${Math.round(ST.hun)}%. В кошельке ${topRub(LIFE.m)}.`}</p><div class="st-shop"></div>`);
+ for(const [n,c,h] of EDA){const q=document.createElement('button');q.disabled=LIFE.m<c||ST.hun<1;q.innerHTML=`${stI('st-food')}<span><b>${n}</b><small>${h===100?'Голод уйдёт полностью':'Голод −'+h+'%'}</small></span><em>${c} ₽</em>`;
+  q.onclick=()=>{if(LIFE.m<c||ST.hun<1)return;LIFE.m-=c;ST.hun=Math.max(0,ST.hun-h);haptic('good');studyKeep();notify(n+': вкусно. Голод '+Math.round(ST.hun)+'%');edaMenu()};b.querySelector('.st-shop').append(q)}}
+stActs.push(()=>[[LAVKI.shop,2.6],[LAVKI.red,3.6]].some(([p,r])=>p&&Math.hypot(player.x-p[0],player.z-p[1])<r)?{t:'Купить поесть',i:'st-food',go:edaMenu}:null);
+let edaTold=-1e9;
+{const was=stTime;stTime=function(dt){was(dt);if(stHungry()&&!mech.driving&&lifeRoam()&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(phoneStick.x,phoneStick.y)>.94)&&performance.now()-edaTold>25000){edaTold=performance.now();BELL.press=performance.now();notify('От голода нет сил бежать. Поешь в столовой или в магазине')}}}
 /* ---------- missions for two friends in one room ----------
    The one who invites is the host: he counts, the friend shows what the host has sent. Letters {k:'co',a:..}:
    ask m | yes | no b | off | s (the state) | say v (a word of the navigator) | end w */

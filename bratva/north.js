@@ -192,7 +192,7 @@ const nearSolid=(x,z,m)=>inside(x,z,m,1),garden=[],lotCars=[];                  
   {const k=fr(-16.5,-13.2),slat=C('#74492f'),slot=C('#5b3820'),W=4.4,D=2.8;k(unit,plain,0,1.4,0,W-.1,2.8,D-.1,slot);for(let i=0;i<13;i++){const y=.12+i*.215;for(const u of [-1,1]){k(unit,plain,u*(W/2-.28),y,D/2,.56,.15,.08,slat);k(unit,plain,u*W/2,y,0,.08,.15,D,slat);}k(unit,plain,0,y,-D/2,W,.15,.08,slat);if(i<4)k(unit,plain,0,y,D/2,W,.15,.08,slat);}
    for(let i=0;i<4;i++){const y=2.86+i*.19;k(unit,plain,-.15,y,D/2+.5,W+1.3,.13,.08,slat);for(const u of [-1,1])k(unit,plain,-.15+u*(W/2+.65),y,.2,.08,.13,D+.6,slat);}k(unit,roofM,-.15,3.55,.2,W+1.4,.1,D+.8,C('#6f7478'));k(unit,plain,-.15,2.84,.2,W+1.2,.06,D+.6,C('#e6e3da'));
    k(unit,plain,0,1.8,D/2+.02,3.3,1.9,.08,C('#f0f0ec'));k(unit,plain,0,1.55,D/2+.06,3.1,1.25,.05,C('#23282b'));k(unit,plain,0,1.6,D/2+.1,1,1.1,.05,C('#f0f0ec'));k(unit,glass,0,1.75,D/2+.13,.8,.6,.04);k(unit,plain,-.5,2.45,D/2+.1,2.1,.4,.05,C('#d3b26a'));k(unit,plain,0,.86,D/2+.16,3.4,.06,.34,C('#e6e3da'));for(const u of [-1.05,1.05])for(let i=0;i<4;i++)k(unit,plain,u,1.95-i*.2,D/2+.1,.6,.03,.02,C('#cfd4d2'));
-   const [x,z]=at(-16.65,-13.2+D/2+.64);board('ЛАВКА',x,3.16,z,ry,2.6,.5,null);wall(-16.5,-13.2,W,D,3.4);}
+   const [x,z]=at(-16.65,-13.2+D/2+.64);board('ЛАВКА',x,3.16,z,ry,2.6,.5,null);wall(-16.5,-13.2,W,D,3.4);LAVKI.shop=at(-16.5,-13.2+D/2+1.2);LAVKI.red=at(2,-8.9);}
   for(const [q,c] of [[-9.5,'#8d9296'],[1.5,'#2b3a4a'],[-4,'#e8e8e4']]){const [x,z]=at(q,-9.4);lotCars.push([x,z,al+Math.PI/2+.32,c]);}
   garden.push([...at(-2,-20),17],[...at(-10,-8),9],[...at(4,-8),9],[...at(18,-8),9]);}
  // young firs along the road before the meadow, as in the panorama
