@@ -180,7 +180,7 @@ for(const [u,v,w,d,c] of [[36,-59,30,17,'#3f7a55']]){P(u,2.6,v,w,5.2,d,'#c9c6bb'
 /* ---- lamps, trees, signs of the road ---- */
 const lampAt=(u,v)=>{put(cyl,plain,X+u,2.6,Z+v,.12,5.2,.12,0,0,0,C('#5c6266'));P(u,5.2,v,.9,.08,.2,'#5c6266');B(lampM,u,5.12,v,.7,.07,.18);S(u,v,.2,.2,5)};
 for(const [u,v] of [[-27.8,-2],[-38,24],[-38,50],[-27.8,76],[3.6,-3.4],[20,-3.2],[37.5,20],[37.5,50],[-50,84],[0,84],[50,84]])lampAt(u,v);
-const treeAt=(u,v,h,i)=>{const w=h*[.32,.6,.83][i];for(let j=0;j<3;j++)put(plane,vegetation[i],X+u,h*.489,Z+v,w,h,1,j*Math.PI/3+rand());S(u,v,.6,.6,3)};BATH.lamps=[];
+const treeAt=(u,v,h,i)=>{const w=h*[.32,.6,.83][i];if(DEREVO.on)DEREVO.plant(put,i>1?'lipa':'bereza',X+u,Z+v,h);else for(let j=0;j<3;j++)put(plane,vegetation[i],X+u,h*.489,Z+v,w,h,1,j*Math.PI/3+rand());S(u,v,.6,.6,3)};BATH.lamps=[];
 for(let u=-72;u<=72;u+=7.5){treeAt(u+rand()*3,101+rand()*2,9+rand()*4,1+(rand()*2|0));if(u<-40||u>50)treeAt(u,-74+rand()*3,9+rand()*4,1+(rand()*2|0))}for(let v=-70;v<82;v+=8){treeAt(71+rand()*2,v+rand()*3,9+rand()*4,1+(rand()*2|0));treeAt(-71-rand()*2,v+rand()*3,9+rand()*4,1+(rand()*2|0));if(v>0&&v<76)treeAt(54+rand()*3,v,7+rand()*3,1)}for(const v of [-50,-30,-8,14,36])treeAt(-43,v+rand()*3,8+rand()*3,1);for(let i=0;i<6;i++)treeAt(-24+i*9,76+rand()*3,7+rand()*3,1);
 const sign=(u,v,ry,txt,bg)=>{for(const s of [-1,1])put(cyl,plain,X+u+Math.cos(ry)*s*1.4,1.3,Z+v-Math.sin(ry)*s*1.4,.08,2.6,.08,0,0,0,C('#8b8f92'));board(txt,X+u,2.5,Z+v,ry,3.4,.8,bg)};
 sign(-66,83.6,Math.PI/2,'СЕРПУХОВ','#2a5fa8');sign(58,96.6,-Math.PI/2,'ЗАОКСКИЙ  27','#2a6b45');sign(-58,83.6,-Math.PI/2+Math.PI,'БАНЯ №1  →','#5b3a1f');

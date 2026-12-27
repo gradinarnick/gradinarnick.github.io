@@ -55,6 +55,8 @@ const figure=c=>{   // the measures of this very person
  // the legs stand under the hips with room between them, whatever their size
  const r8=leg(.82),k8=r8/lerpT(F.leg,.82);J.leg[0]=r8*(s?1.10:1.16);J.knee[0]*=1+(k8-1)*.80;J.foot[0]*=1+(k8-1)*.55;
  const L=v('legL')*.065;return{w,f,b,leg,arm,J,L,s,bustY:1.318+v('bustY')*.030,bustX:.066*(1+v('bustW')*.22),bust:s?Math.max(.006,.033+v('bust')*(v('bust')>0?.040:.025)+big*.020-thin*.007):0,hand:F.hand*(1+v('hands')*.20+big*.03-thin*.02),foot:(s?.93:1)*(1+v('feet')*.18),bic:v('bic'),neck:1+v('neck')*.22+big*.16-thin*.04+(s?-.05:.03)+mu*(s?.02:.10)}};
+// kilograms of this figure: the trunk as ovals, the limbs as round bars, the head as it is
+W.mass=c=>{const Q=figure(c);let v=.0062;for(let y=.92;y<1.5;y+=.02)v+=Math.PI*Q.w(y)*(Q.f(y)-Q.b(y))/2*.02;for(let y=.02;y<.92;y+=.02)v+=2*Math.PI*Q.leg(Math.max(.1,y))**2*.02;for(let t=0;t<2.2;t+=.1)v+=2*Math.PI*Q.arm(Math.min(2,t))**2*.026;return v*1290*(1+(c.tall||0)*.075)**3};
 let FB=[];   // the two resting bodies: base mesh, weights without steps, its own measures
 function figBase(s){if(FB[s])return FB[s];const n=B.n,P=Float32Array.from(B.P),jo={};
  if(s){const h=W.ch.sex;for(let i=0;i<h.i.length;i++)for(let a=0;a<3;a++)P[h.i[i]*3+a]+=h.d[i*3+a]*h.s;Object.assign(jo,h.j)}
@@ -104,7 +106,7 @@ W.shape=(c,old)=>{if(old)return shapeOld(c);
  for(let i=0;i<P.length;i++)D[i]=P[i]-B.P[i];chest(P,B.n,i=>B.part[i]===0,Q.s?1:4,D);
  const mb=MARK3D.meta.bones;for(const s of [-1,1]){const put=(k,q)=>{const m=mb[k+s];J[k+s]=[q[0]*s-m[0],q[1]-m[1],q[2]-m[2]]};['leg','knee','foot'].forEach((k,i)=>put(k,nl[i]));['arm','elbow','palm'].forEach((k,i)=>put(k,na[i]))}
  J.hips=[0,Q.L*.9,0];
- return{D,J,P,N:normals(P,B.idx),thin:c.tall<-1?.5:0,fit:c.sex?.50:.68,sex:Q.s}};
+ return{D,J,P,N:normals(P,B.idx),thin:c.tall<-1?.5:0,fit:c.sex?.50:.68,sex:Q.s,big:['fat','belly','bellyU','bellyD'].some(k=>c[k]>1)}};
 function normals(P,idx){const N=new Float32Array(P.length);for(let t=0;t<idx.length;t+=3){const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const o of [a,b,c]){N[o]+=x;N[o+1]+=y;N[o+2]+=z}}
  for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l}return N}
 W.normals=normals;
@@ -177,8 +179,8 @@ W.dress=(k,S,thin0=1,minGap=.0035,tuck=9,low=-1)=>{   // tuck: above this height
   for(let i=0;i<n;i++){const o=i*3,y0=p.P[o+1],x=P[o];if(y0<1.42||y0>1.8||Math.abs(x)>.17||p.cls[i]&&p.cls[i]!==9)continue;const e=ss(1.46,1.59,y0)*(1-ss(.10,.16,Math.abs(x))),fr=ss(-.03,.06,P[o+2]);P[o+1]-=e*(.010+.034*fr);P[o]*=1+.20*e;P[o+2]+=e*(.010*fr-.004*(1-fr));
    for(let r=0;r<2;r++){let b=9,q=0;for(const v of near){const d=(S.P[v*3]-P[o])**2+(S.P[v*3+1]-P[o+1])**2+(S.P[v*3+2]-P[o+2])**2;if(d<b){b=d;q=v}}const N=S.N,d=(P[o]-S.P[q*3])*N[q*3]+(P[o+1]-S.P[q*3+1])*N[q*3+1]+(P[o+2]-S.P[q*3+2])*N[q*3+2],g=.0055+Math.max(0,p.off[o]*N[q*3]+p.off[o+1]*N[q*3+1]+p.off[o+2]*N[q*3+2])*.25;if(d<g&&b<.0016)for(let a=0;a<3;a++)P[o+a]+=N[q*3+a]*(g-d)}}}
  if(S.fit&&!p.g.foot&&!p.cls.includes(3)&&p.hy<1.12&&!/knitdress|bodycon|knitmini/.test(k)){   // a shirt falls from the belly, it does not go in under it
-  const nb=33,X0=-.24,G=.015,L=[];for(let i=0;i<n;i++)if(p.cls[i]===0&&P[i*3+2]>.02&&P[i*3+1]<1.26&&P[i*3+1]>.90)L.push(i);const H=[];for(let q=0;q<20;q++){const y=1.25-q*.018,r=new Float32Array(nb);for(const i of L)if(p.main[i]&&Math.abs(P[i*3+1]-y)<.014){const a=Math.round((P[i*3]-X0)/G);for(let u=-1;u<=1;u++)if(a+u>=0&&a+u<nb)r[a+u]=Math.max(r[a+u],P[i*3+2]-Math.abs(u)*.002)}if(q)for(let a=0;a<nb;a++)r[a]=Math.max(r[a],H[q-1][a]-.0075);const t=r.slice();for(let a=1;a<nb-1;a++)r[a]=(t[a-1]+2*t[a]+t[a+1])/4;H.push(r)}
-  for(const i of L){const o=i*3,q=cl((1.25-P[o+1])/.018,0,18.99),u=q|0,f=q-u,x=cl((P[o]-X0)/G,0,nb-1.01),a=x|0,g=x-a,z=(H[u][a]*(1-g)+H[u][a+1]*g)*(1-f)+(H[u+1][a]*(1-g)+H[u+1][a+1]*g)*f,d=z-P[o+2];if(d>0)P[o+2]+=d*ss(.02,.06,P[o+2])*ss(1.25,1.18,P[o+1])}}
+  const nb=33,L=[];let wd=.24;for(let i=0;i<n;i++)if(p.cls[i]===0&&P[i*3+2]>.02&&P[i*3+1]<1.26&&P[i*3+1]>.90){L.push(i);wd=Math.max(wd,Math.abs(P[i*3])+.015)}const X0=-wd,G=wd/16;const H=[];for(let q=0;q<20;q++){const y=1.25-q*.018,r=new Float32Array(nb);for(const i of L)if(p.main[i]&&Math.abs(P[i*3+1]-y)<.014){const a=Math.round((P[i*3]-X0)/G);for(let u=-1;u<=1;u++)if(a+u>=0&&a+u<nb)r[a+u]=Math.max(r[a+u],P[i*3+2]-Math.abs(u)*.002)}if(q)for(let a=0;a<nb;a++)r[a]=Math.max(r[a],H[q-1][a]-.0075);const t=r.slice();for(let a=1;a<nb-1;a++)r[a]=(t[a-1]+2*t[a]+t[a+1])/4;H.push(r)}
+  for(const i of L){const o=i*3,q=cl((1.25-P[o+1])/.018,0,18.99),u=q|0,f=q-u,x=cl((P[o]-X0)/G,0,nb-1.01),a=x|0,g=x-a,z=(H[u][a]*(1-g)+H[u][a+1]*g)*(1-f)+(H[u+1][a]*(1-g)+H[u+1][a+1]*g)*f,d=z-P[o+2];if(d>0)P[o+2]+=d*ss(.02,.06,P[o+2])*ss(1.25,1.18,P[o+1])*(S.big?ss(.075,.03,d):1)}}
  if(S.fit&&!p.g.foot&&p.cls.includes(3)){
   for(const sg of [-1,1]){if(sg<0)for(let i=0;i<n;i++)P[i*3+2]*=-1;   // the back first, turned to the front, by the same rule
   const gx=25,gy=17,X0=-.12,Y0=.74,G=.01,DY=.02,Z=new Float32Array(gx*gy).fill(-1);for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],a=Math.round((x-X0)/G),b=Math.round((y-Y0)/DY);if(p.main[i]&&a>=0&&a<gx&&b>=0&&b<gy)Z[b*gx+a]=Math.max(Z[b*gx+a],z)}

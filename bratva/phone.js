@@ -19,7 +19,7 @@ const GPU_NONE=/SwiftShader|Basic Render|llvmpipe|Software/i.test(GPU),gfxAsk=ne
 const LITE=!PHONE&&(gfxAsk==='fast'||gfxAsk!=='full'&&(GPU_NONE||/Intel(?!.*Arc)|Radeon\(TM\) (Vega \d+ )?Graphics|Radeon Vega|Mali|Adreno|GeForce (MX|GT |9\d\dM|8\d\dM)/i.test(GPU)));if(LITE)document.body.classList.add('lite');
 const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',CHEAP=PHONE||LITE;
 // The view comes nearer when the pictures are late (see pace below).
-let viewNear=0;const phoneFar=()=>{const a=CHEAP?170:235;return a+(80-a)*viewNear};
+let viewNear=0;const phoneFar=()=>{const a=(CHEAP?170:235)+LAND.vista*(CHEAP?130:265);return a+(80-a)*viewNear};
 let phoneDrawn=0;const phoneTick=now=>{if(now-phoneDrawn<(phoneCool()?23:10.4))return false;phoneDrawn=now;return true};
 if(PHONE){
  // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
@@ -99,6 +99,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
   walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},KeyX:{t:'Вниз',r:142,b:138,d:68},dog:{t:'Джеки, взять!',r:158,b:210,d:56},look:{t:'Осмотр',r:236,b:176,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
+  swim:{stick:{l:88,b:88,d:148},KeyC:{t:'Нырнуть',r:62,b:66,d:88,tone:'blue'},Space:{t:'Вверх',r:158,b:56,d:74},car:{t:'Сесть',r:142,b:138,d:68,tone:'gold'},view:{t:'Камера',r:60,b:146,d:56},...TALK},
   car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',l:180,b:180,d:82,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
@@ -121,9 +122,10 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   gas:line('M10 24L24 10L38 24M10 39L24 25L38 39'),brake:line('M10 10L24 24L38 10M10 25L24 39L38 25'),
   left:line('M31 9L15 24L31 39'),right:line('M17 9L33 24L17 39'),
   drift:line('M8 40Q10 27 22 25T38 9')+line('M20 42Q22 33 31 31T44 21')+thin('M38 9L30 9M38 9L38 17'),
+  sink:thin('M5 11Q11 5 17 11T29 11T43 11')+line('M24 19V41M13 31L24 42L35 31'),rise:thin('M5 11Q11 5 17 11T29 11T43 11')+line('M24 43V20M13 30L24 19L35 30'),
   hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
  Object.assign(ICONS,{mic:'<rect x="17" y="5" width="14" height="24" rx="7"/>'+line('M9 22Q9 36 24 36T39 22M24 36V44M16 44H32'),say:line('M9 8H39Q43 8 43 12V29Q43 33 39 33H22L12 42V33H9Q5 33 5 29V12Q5 8 9 8ZM14 17H34M14 24H27'),view:'<rect x="4" y="13" width="27" height="22" rx="5"/>'+line('M31 21L43 14V34L31 27')+dot(12,20,2.4)});ICONS.hit=ICONS.KeyJ;ICONS.dog=line('M11 20L7 7L18 12H30L41 7L37 20V29Q37 41 24 41T11 29Z')+dot(19,24,2.4)+dot(29,24,2.4)+line('M21 32Q24 35 27 32');ICONS.boost=line('M12 6V25Q12 29 17 29L31 31Q37 32 37 36H12V29')+line('M7 42H38Q43 42 43 38M16 36V42M32 36V42')+thin('M22 10H34M22 17H40');ICONS.trick=dot(24,8,4.6)+line('M24 14V28M24 17L15 6M24 17L33 6M24 28L21 42M24 28L33 32L27 37')+thin('M7 30Q4 38 14 41M41 30Q44 38 34 41M10 44L15 41L12 36');
- const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',walkKeyX:'down',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
+ const FACE={swimKeyC:'sink',swimSpace:'rise',swimcar:'wheel',walkSpace:'jump',walkcar:'wheel',walklook:'look',walkKeyX:'down',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
  const layer=document.createElement('div');layer.id='pads';body.append(layer);
  const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
  const els={},spots=phoneInit.spots={};let mode='',edit=false,picked=null;
@@ -154,7 +156,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   if(id==='mic'||id==='say'){if(on)haptic('tap');return}if(id==='view'){if(on)mechApi.view();return}if(id==='hit'){if(on)streetHit();return}if(id==='dog'){if(on)window.petCall?.();return}if(id==='boost'){if(on)icePush();return}if(id==='trick'){trickPress(on);return}
   if(mode==='duel'){const code=id==='super'?'Space':id;if(on){tap(code);haptic('tap')}hold(code,on);return}
   if(id==='turbo'){if(on)haptic('pick');window.raceTurbo?.(on);return}
-  if(id==='car'){if(on)$('mechCar').click();return}
+  if(id==='car'){if(on&&!window.ACT?.go())$('mechCar').click();return}
   if(id==='drift'){if(on)$('mechDrift').click();return}
   if(id==='look'){if(on){haptic('tap');$('inspect').click()}return}
   if(on){if(id!=='KeyA'&&id!=='KeyD')haptic('tap');if(id==='Space'&&mode==='walk')phoneInit.jump?.();keys.add(id)}else keys.delete(id)};
@@ -239,21 +241,24 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  phoneLook=phoneCfg.look;
 
  // ---------- which set is on the screen ----------
+ // the round button on foot shows what it will do: hud.js tells it
+ window.actPad=a=>{const e=els.walkcar;e.classList.toggle('act',!!a);e.dataset.say=a?.t||'';if(a){let i=e.querySelector('.bi');if(!i){i=document.createElement('i');e.append(i)}i.className='bi s-'+a.i;e.setAttribute('aria-label',a.t)}};
  let state='',placedRace=false;
  phoneFrame=now=>{
   pace(now);
   const cl=body.classList,fight=cl.contains('fighting'),busy=!$('champ').hidden||cl.contains('netpanel')||cl.contains('choosing')||!$('choose').hidden||!$('intro').hidden&&!fight||!$('moveHelp').hidden;
-  const above=cl.contains('aerial')||cl.contains('closeup'),next=busy||above?'':fight?'duel':riding()?'ride':driving()?'car':'walk';
+  const above=cl.contains('aerial')||cl.contains('closeup'),next=busy||above?'':fight?'duel':riding()?'ride':driving()?'car':cl.contains('swimming')?'swim':'walk';
   if(next==='car'&&phoneCfg.wheel==='tilt')phoneStick.wheel=Math.max(-1,Math.min(1,(Math.abs(level)<.05?0:level-Math.sign(level)*.05)*2.4));else if(next!=='car')phoneStick.wheel=0;
   gear.hidden=busy||above;$('padBack').hidden=busy||!above;
   if(next!==real){real=next;if(!edit){free();mode=next;place()}}
   if(edit||!mode)return;
   const cine=fight&&$('ring').classList.contains('cine'),power=fight?parseFloat($('pow'+(window.bratvaSide||0)).style.width)||0:0;
-  if(mode==='car'&&placedRace!==!!mechRace){placedRace=!!mechRace;place()}const carOn=!$('mechCar').hidden,see=!$('inspect').hidden&&!$('note').hidden,net=cl.contains('online'),ice=mode==='walk'&&mechApi.onIce,loud=cl.contains('talking'),sign=mode+cine+power+carOn+see+drift()+net+loud+ice;if(sign===state)return;state=sign;
+  if(mode==='car'&&placedRace!==!!mechRace){placedRace=!!mechRace;place()}const carOn=!$('mechCar').hidden||!!window.ACT?.now,see=false,net=cl.contains('online'),ice=mode==='walk'&&mechApi.onIce,loud=cl.contains('talking'),sign=mode+cine+power+carOn+see+drift()+net+loud+ice;if(sign===state)return;state=sign;
   layer.classList.toggle('cine',cine);
   for(const k of ['mic','say'])els[mode+k]?.classList.toggle('off',!net);els[mode+'mic']?.classList.toggle('on',loud);
   if(mode==='duel'){const s=els.duelsuper;s.style.setProperty('--full',power+'%');s.classList.toggle('ready',power>=100)}
   if(mode==='car')els.cardrift.classList.toggle('on',drift());
+  if(mode==='swim')els.swimcar.classList.toggle('off',!carOn);
   if(mode==='walk'){els.walkcar.classList.toggle('off',!carOn);els.walklook.classList.toggle('off',!see||ice);els.walkhit.classList.toggle('off',ice);els.walkboost.classList.toggle('off',!ice);els.walktrick.classList.toggle('off',!ice)}
  };
  // The Back button of the Android app: closes what is open, otherwise pauses; 'exit' on the first screen.

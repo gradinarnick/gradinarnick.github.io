@@ -230,42 +230,8 @@ block(-24.5,-22,-5,3,5.6);roofOn(-24.5,-22,-5,3,5.6,1.5);face(-23.25,3,0).archWi
 {const x0=-52.6,x1=-45.8,z0=-62,z1=-51.6,xc=(x0+x1)/2,zc=(z0+z1)/2,wood=boards('#8d8a84');box(wood,xc,1.35,zc,x1-x0,2.7,z1-z0);solid(x0,x1,z0,z1);roofOn(x0-.25,x1+.25,z0-.2,z1+.2,2.7,1.5,'z',seam);const f=face(xc,z1,0),q=face(x1,zc,Math.PI/2);f.box(door,0,1.15,.05,1.7,2.3,.08);q.box(door,-2.4,1.05,.05,1,2.1,.08);q.rectWin(1.8,1.2,.9,.9);}
 
 const lampPost=(x,z)=>{put(cyl,lampDark,x,1.4,z,.09,2.8,.09);put(blob,glow,x,3,z,.46,.46,.46);};
-/* ---------- Large L-shaped building across the eastern lane ---------- */
-{const x0=52,x1=68,z0=-84,z1=-24,h=12,mid=(z0+z1)/2;block(x0,x1,z0,z1,h);roofOn(x0,x1,z0,z1,h,5,'z');
- for(const [f,det] of [[face(x0,mid,-Math.PI/2),true],[face(x1,mid,Math.PI/2),false]]){
-  for(let i=0;i<14;i++){const x=-27.3+i*4.2,mid=det&&Math.abs(x)<4;
-   if(det){f.arcade(x,3.3,3,7.1);if(!mid)f.archWin(x,.5,1.7,2.2);f.rectWin(x,3.9,1.6,1.7);if(!mid)f.rectWin(x,6.9,1.6,1.6);f.box(white,x,6.05,.09,1.7,.1,.06);if(!mid)f.dormer(x,h,-.1,1.9,1.35);}
-   else{for(const y of [.8,3.9,6.9])f.rectWin(x,y,1.5,1.7);if(i%2)f.dormer(x,h,-.1,1.7,1);f.rectWin(x,10.1,.9,1)}}
-  if(det){f.gable(0,h,8.4,6.4,.1);f.round(0,h+4.1,.6,.34);for(const x of [-2,0,2])f.archWin(x,h+.7,1.25,1.9,.3);
-   // glazed balcony over the entrance
-   f.box(white,0,6.2,.75,6.4,.25,1.7);f.box(white,0,9.5,.75,6.4,.2,1.7);for(const x of [-3.1,0,3.1])f.box(white,x,7.85,1.45,.22,3.1,.22);for(const x of [-1.55,1.55])f.archWin(x,6.35,2.3,2.9,1.4);for(let x=-2.9;x<=2.9;x+=.48)f.box(white,x,6.75,1.62,.07,.8,.07);
-   f.box(door,0,1.3,.12,2.4,2.6,.14);f.box(silver,0,2.9,.9,4.2,.12,1.9);for(const x of [-2,2])f.box(white,x,1.45,1.6,.16,2.9,.16);}
- }
- // street end: stepped facade with graded arches
- const s=face(60,z1,0);s.gable(0,h,16.6,7,.1);
- for(let i=-2;i<=2;i++){const top=13.4-Math.abs(i)*2.1;s.arcade(i*2.9,.8,2.3,top);s.archWin(i*2.9,1.8,1.45,top-2.4);s.box(white,i*2.9,4.8,.12,1.45,.14,.08);}
- s.round(0,h+4.2,.5,.34);s.box(white,0,3.5,1,3.4,.18,2);s.box(door,0,1.4,.14,2.2,2.8,.14);
- // the church at the northern end: cut corners, stepped gables with round windows, a turret with a spire
- {const X0=48,X1=71,Z0=-104,Z1=-84,CX=59.5,CZ=-94,cut=6.4,h=14.6,P=[[X0,Z1],[X0,Z0+cut],[X0+cut,Z0],[X1-cut,Z0],[X1,Z0+cut],[X1,Z1]];
-  const wall=(m,k,y0,y1)=>{const s=new T.Shape();P.forEach(([x,z],i)=>{const X=CX+(x-CX)*k,Z=CZ+(z-CZ)*k;i?s.lineTo(X,-Z):s.moveTo(X,-Z)});const g=new T.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false});g.rotateX(-Math.PI/2);mesh(g,m,0,y0,0);};
-  wall(red,1,0,h);wall(mat('#a9a59b',{map:concrete.map}),1.0015,0,2.5);wall(white,1.012,2.5,2.72);wall(white,1.02,h-.3,h);
-  collide.push([X0,X1,Z0+cut,Z1],[X0+cut,X1-cut,Z0,Z1],[X0+2.1,X1-2.1,Z0+cut*.62,Z1],[X0+4.3,X1-4.3,Z0+2,Z1]);
-  roofOn(X0,X1,Z0+cut,Z1,h,5.2);roofOn(CX-5.2,CX+5.2,Z0,Z1,h,5.6,'z');put(cone8,silver,CX,h+3,CZ,15,6,15,Math.PI/8);
-  const side=(a,b,w,big)=>{const f=face((a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(-(b[1]-a[1]),b[0]-a[0])+(big?0:0));return f;};
-  const W=face(X0,(Z1+Z0+cut)/2,-Math.PI/2),N=face(CX,Z0,Math.PI),E=face(X1,(Z1+Z0+cut)/2,Math.PI/2),NW=face(X0+cut/2,Z0+cut/2,-Math.PI*.75),NE=face(X1-cut/2,Z0+cut/2,Math.PI*.75);
-  for(const [f,w] of [[W,12.4],[N,9.6],[E,12.4]]){f.gable(0,h,w,6.8,.1);f.round(0,h+2.9,1.25,.34);f.arcade(0,3.2,4.6,10.2);for(const k of [-1.05,1.05]){f.archWin(k,3.9,1.7,8.4);f.box(white,k,8.4,.12,1.7,.16,.08);}for(const k of [-1,1]){f.arcade(k*w*.36,3.2,1.7,6.4);f.archWin(k*w*.36,3.9,1.1,5);f.rectWin(k*w*.36,11.5,1,1.5);f.box(white,k*w*.36,2.9,.1,1.2,.9,.06);}for(const x of [-1.6,0,1.6])f.rectWin(x,.7,1.1,1.1);}
-  for(const f of [NW,NE]){f.arcade(0,3.2,5,9);f.archWin(0,4,3.4,7.2);for(const y of [6.6,8.6])f.box(white,0,y,.12,3.4,.16,.08);for(const x of [-2.6,0,2.6])f.rectWin(x,12.2,1.6,1.7);f.put(prism,red,0,h,-.35,.8,3.4,7.6,Math.PI/2);for(const k of [-1,1])f.box(white,k*1.95,h+1.72,.1,.3,4.7,.24,k*.84);for(const x of [-2,2])f.rectWin(x,.7,1.3,1.1);}
-  put(octa,red,CX,h+7.4,CZ,3.5,3.4,3.5);for(const y of [h+5.8,h+9.1])put(octa,white,CX,y,CZ,4.1,.24,4.1);
-  for(let a=0;a<8;a++){const an=a*Math.PI/4+Math.PI/8;face(CX+Math.sin(an)*1.63,CZ+Math.cos(an)*1.63,an).archWin(0,h+6.5,.6,1.9);}
-  put(cone8,silver,CX,h+10.3,CZ,5,2.2,5);put(cone8,silver,CX,h+13,CZ,2.2,6,2.2);put(cyl,iron,CX,h+16.6,CZ,.1,2,.1);box(iron,CX,h+16.9,CZ,.8,.08,.08);
-  // glazed gable over the stairs to the church
-  {const f=face(X0,-88.6,-Math.PI/2);f.box(brickRed,0,1.15,1.35,5.6,2.3,2.7);f.box(dark,0,1.1,2.72,1.9,2,.08);f.box(white,0,2.35,1.35,5.9,.14,2.9);f.put(prism,glass,0,2.4,1.35,2.6,3.6,5.6,Math.PI/2);for(const k of [-1,1]){f.box(silver,k*1.45,4.15,1.35,.16,4.7,3,k*.66);f.box(white,k*1.45,4.15,2.7,.2,4.7,.14,k*.66);}for(const x of [-1.6,0,1.6])f.box(white,x,2.4+(1.8-Math.abs(x)*.64),2.67,.09,3.6-Math.abs(x)*1.28,.06);solid(X0-2.7,X0,-91.4,-85.8);}
- }
- // eastern wing
- block(71,94,-96,-84,11);roofOn(71,94,-96,-84,11,4.2);
- for(const z of [-93.5,-66,-40])lampPost(46.6,z);
- const e=face(82.5,-84,0);for(let i=-3;i<=3;i++){for(const y of [1.2,4.5,7.8])e.rectWin(i*3,y,1.4,2);e.dormer(i*3,11,-.1,1.5,.9);}
-}
+/* ---------- The McNeilus block across the eastern lane: mcneil.js ---------- */
+mcneilBuild({T,mat,tex,rand,put,box,mesh,solid,face,roofOn,surfaced,extrude,lathe,lampPost,geo:{unit,plane,half,disc,cyl,cone8,barrel,prism},mats:{white,silver,seam,glass,concrete,dark,iron,rose,pave}});
 
 /* ---------- Ground: streets, plaza, garden paths ---------- */
 const strip=(m,x0,x1,z0,z1,y)=>box(m,(x0+x1)/2,y-.03,(z0+z1)/2,x1-x0,.06,z1-z0);
@@ -324,7 +290,7 @@ const ao=new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false});
 DEREVO.wait=[];DEREVO.init({T,renderer,photo:treePhoto,ready:readyTrees,FAST:PHONE||LITE});
 function tree(x,z,h,i=1,solidTree=true){trees.push([x,z,h,i]);const w=h*[.32,.6,.83][i];put(plane,ao,x,.075,z,h*.75,h*.55,1,0,-Math.PI/2);if(DEREVO.on)DEREVO.wait.push([x,z,h,i]);else for(let j=0;j<3;j++)put(plane,vegetation[i],x,h*.489,z,w,h,1,j*Math.PI/3+rand());if(solidTree)solid(x-.28,x+.28,z-.28,z+.28);}
 // big crowns seen on the photos: between the front blocks, by the tower, along the back yard
-for(const [x,z,q] of [[46.6,-99,8.5],[46.8,-104.6,9.5],[50.2,-108.2,8]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
+for(const [x,z,q] of [[50.2,-105.4,7.5]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
 tree(-39,21,9.5,2);tree(-50,17,8,2);
 // the courtyard after the photograph and the satellite picture: a paved yard before the НУК, an open lawn round the fountain,
 // one grove of tall birches between the two lanes in the north, three spruces behind the main building
@@ -417,11 +383,11 @@ sign('ГЛАВНЫЙ КОРПУС',0,7.14,9.3,4.6,.5);
  sign('ЗАОКСКИЙ УНИВЕРСИТЕТ',0,2.25,-5.4,5.7,1.16);
 }
 
-const metas=[{id:'skydom',title:'МФК и Скайдом',hint:'Спортзал и молодёжная церковь. Вход посередине.',x:MFK.at(0,-6)[0],z:MFK.at(0,-6)[1]},{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Храм, столовая, школа и этажи общежития.',x:44.2,z:-88},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
+const metas=[{id:'skydom',title:'МФК и Скайдом',hint:'Спортзал и молодёжная церковь. Вход посередине.',x:MFK.at(0,-6)[0],z:MFK.at(0,-6)[1]},{id:'square',title:'Площадь',hint:'Вход, аллея и вид на главный корпус.',x:1,z:20},{id:'main',title:'Главный корпус',hint:'Красный кирпич, белые арки и серебристая крыша.',x:0,z:10.8},{id:'gallery',title:'Галерея кампуса',hint:'Белые арки и башня со стороны внутреннего двора.',x:6.2,z:-10},{id:'fountain',title:'Фонтан',hint:'Трёхъярусный фонтан во внутреннем дворе.',x:FX,z:FY+4.6},{id:'dorm',title:'Общежитие, корпус Мак-Нилоса',hint:'Столовая, храм и студенческое общежитие: парни на втором этаже, девушки на третьем.',x:MCN.door[0]-2.4,z:MCN.door[1]},{id:'nuk',title:'НУК',hint:'Оранжевый корпус напротив фонтана, крыльцо под медным козырьком.',x:-30.5,z:-32},{id:'mfk',title:'МФК',hint:'Зал из красного кирпича через дорогу от главного корпуса.',x:-10,z:70},...north.metas];
 const pins=metas.map(o=>{const r=mesh(new T.TorusGeometry(.46,.036,8,34),new T.MeshBasicMaterial({color:'#e7b76a'}),o.x,.105,o.z);r.rotation.x=-Math.PI/2;const pin=mesh(new T.OctahedronGeometry(.21),new T.MeshBasicMaterial({color:'#efc16e'}),o.x,.83,o.z);return {ring:r,pin};});
 
 const own=[];for(const [g,byM] of [[unit,batch],...inst])for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.length);a.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true;if(north.colored.has(m)){const w=new T.Color('white');for(let i=0;i<a.length;i++)o.setColorAt(i,w);}if(m===ao)o.userData.noShadow=true;scene.add(o);own.push(o);}
-const blocked=(x,z)=>north.blocked(x,z)||z>-140&&Math.abs(x)<80&&collide.some(([a,b,c,d])=>x>=a-.3&&x<=b+.3&&z>=c-.3&&z<=d+.3);
+const blocked=(x,z)=>north.blocked(x,z)||z>-140&&x>-80&&x<106&&collide.some(([a,b,c,d])=>x>=a-.3&&x<=b+.3&&z>=c-.3&&z<=d+.3);
 function frame(t,camera,overview,everything){const near=Math.hypot(camera.position.x,camera.position.z+30)<400;for(const o of own)o.visible=near;fountain(t,camera.position.x,camera.position.z);north.frameStep(t,camera,overview,everything);}
 return {roads,collide,metas,pins,blocked,trees,readyTrees,north,frame,noShadow:ao};
 }

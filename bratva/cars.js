@@ -37,8 +37,12 @@ K.yellow={title:'Купе',axles:[1.36,-1.36],r:.36,arch:.43,half:2.24,roof:1,
 
 // where people sit: x of the seats, height and place of the hips in front and behind, how far they lean back, colour of the seats
 const SEAT={sedan:[.36,.50,-.02,-.98,.14,[.20,.17,.15]],wagon:[.36,.52,-.02,-1.02,.12,[.13,.14,.16]],jeep:[.38,.80,-.08,-1.0,.05,[.17,.14,.11]],van:[.43,.98,.78,-.45,.02,[.12,.14,.18]],bus:[.43,.98,.78,-.45,.02,[.16,.17,.19]],cross:[.40,.70,-.02,-1.02,.14,[.07,.07,.075]],yellow:[.36,.365,-.10,-.80,.30,[.09,.09,.10]],blue:[.43,.80,-.02,-1.13,.04,[.2,.2,.2]]};
-const seatOf=(k,i)=>{const [x,y,z,z2,lean]=SEAT[k]||SEAT.blue;return{x:i%2?x:-x,y:i>1?y-.02:y,z:i>1?z2:z,lean:i>1?Math.min(lean,.12):lean}};
-const dashOf=k=>{if(k==='blue')return{x:-.43,y:1.245,z:.70};const D=K[k],[x,y,z]=SEAT[k],zB=D.cab.at(-1)[0]-.02;return{x:-x,y:Math.min(y+.43,Math.max(y+.40,track(D.hull,zB-.15)[3]-.01)),z:z+.70}};
+// the wheel is on the left everywhere; only two cars came from countries where it is on the right. hand: the side of the driver along x
+const RIGHT=new Set(['blue','pass']),hand=k=>!SEAT[k]||RIGHT.has(k)?-1:1;
+const seatOf=(k,i)=>{const [x,y,z,z2,lean]=SEAT[k]||SEAT.blue,D=k!=='blue'&&K[k],q=i>1?y-.02:y,up=D?Math.max(0,Math.min(.07,track(D.hull,i>1?z2:z)[2]+.19-q)):0;return{x:(i%2?-x:x)*hand(k),y:q+up,z:i>1?z2:z,lean:(i>1?Math.min(lean,.12):lean)+up*2.2}};   // in a low car the hero sits a little higher and leans back, or he would sink through the floor
+// room for the legs: height of the floor and how far forward the toes may go (behind: up to the seat in front)
+const roomOf=(k,i)=>{const s=SEAT[k]||SEAT.blue,D=K[k];if(k==='boat')return{floor:.19,toe:.74,helm:[s[0],s[1]+.40,s[2]+.51,.165],roof:()=>9};if(!D||k==='blue')return{floor:.45,toe:i>1?s[2]-.2:1.05,helm:[-.43,1.24,.5,.165],roof:()=>1.72};return{helm:[s[0]*hand(k),s[1]+.43,s[2]+.50,.172],roof:z=>z<D.cab[0][0]||z>D.cab.at(-1)[0]?0:track(D.cab,z)[1],floor:track(D.hull,0)[2]+.125,toe:i>1?s[2]-.18:Math.min(D.axles[0]-D.r-.02,D.cab.at(-1)[0]-.13)}};
+const dashOf=k=>{if(k==='blue')return{x:-.43,y:1.245,z:.70};const D=K[k],[x,y,z]=SEAT[k],zB=D.cab.at(-1)[0]-.02;return{x:x*hand(k),y:Math.min(y+.43,Math.max(y+.40,track(D.hull,zB-.15)[3]-.01)),z:z+.70}};
 const PAINT=[1,1,1],BLACK=[.018,.02,.023],TRIM=[.05,.053,.058],GLASS=[.03,.042,.055],METAL=[.72,.74,.77],WHITE=[1,.98,.93],RED=[.62,.02,.015],AMBER=[.95,.42,.04];
 function build(kind,o={}){
  const D=K[kind],ID=kind,pos=[],nor=[],col=[],fin=[],tri=[],shellV=[];let inShell=false,panes=null;
@@ -150,14 +154,14 @@ function build(kind,o={}){
   const n0=tri.length;
   for(let t=0;t<n0;t+=3){const q=[tri[t],tri[t+1],tri[t+2]];if(!q.every(i=>shellV[i]))continue;const zs=q.map(i=>pos[i*3+2]);if(Math.min(...zs)>zB||Math.max(...zs)<zA)continue;const id=q.map(i=>{const y=pos[i*3+1],up=y>waist(Math.max(D.hull[0][0],Math.min(D.half,pos[i*3+2])))+.06;return vert([0,1,2].map(k=>pos[i*3+k]-nor[i*3+k]*.016),[0,1,2].map(k=>-nor[i*3+k]),up?LIGHT:F,0)});face(id[0],id[1],id[2])}
   const floor=low(0)+.09,wide=track(D.hull,0)[1]*2-.14,{y:dy,z:dz}=dashOf(ID);
-  box(wide,.05,zB-zA,[.03,.03,.034],0,0,floor,(zA+zB)/2);{const wz=Math.max(dz+.24,zB-.1),t=Math.min(dy,waist(wz)-.03);box(track(D.hull,wz)[1]*2-.26,t-floor,.05,[.03,.03,.034],0,0,(t+floor)/2,wz)}
+  box(wide,.05,zB-zA,[.03,.03,.034],0,0,floor,(zA+zB)/2);{const wz=Math.max(dz+.24,zB-.1),t=Math.min(dy,waist(wz)-.03);box(track(D.hull,wz)[1]*2-.12,t-floor,.05,[.03,.03,.034],0,0,(t+floor)/2,wz)}
   // a block with a given side outline
   const prism=(P,w,c,f,x=0)=>{for(const s of [-1,1]){const id=P.map(([z,y])=>vert([x+s*w/2,y,z],[s,0,0],c,f));for(let i=1;i<P.length-1;i++)face(id[0],id[i],id[i+1])}const cz=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length;P.forEach(([z,y],i)=>{const [Z,Y]=P[(i+1)%P.length];let n=[0,Z-z,-(Y-y)];if(n[1]*((y+Y)/2-cy)+n[2]*((z+Z)/2-cz)<0)n=n.map(v=>-v);const l=Math.hypot(...n)||1;n=n.map(v=>v/l);const id=[[x-w/2,y,z],[x+w/2,y,z],[x+w/2,Y,Z],[x-w/2,Y,Z]].map(p=>vert(p,n,c,f));face(id[0],id[1],id[2]);face(id[0],id[2],id[3])})};
   const seatAt=(x,y,z,w,l)=>{const S=cloth,back=.58,si=Math.sin(l+.12),co=Math.cos(l+.12);prism([[z-.12,y-.20],[z+.40,y-.16],[z+.42,y-.08],[z+.36,y-.035],[z-.02,y-.085],[z-.14,y-.05]],w,S,0,x);const p=(a,b)=>[z-.15-b*si-a*co,y-.10+b*co-a*si];prism([p(0,0),p(.02,back*.6),p(-.01,back),p(.09,back+.01),p(.13,back*.5),p(.12,0)],w,S,0,x);prism([p(.0,back+.05),p(-.01,back+.20),p(.07,back+.21),p(.08,back+.05)],Math.min(w*.55,.26),S.map(v=>v*1.2),0,x)};
   for(const s of [-1,1])seatAt(s*sx,sy,sz,.5,lean);
   if(kind==='van'||kind==='bus'){for(const z of [sz2,sz2-.95])for(const s of [-1,1])seatAt(s*sx,sy-.02,z,.5,.02)}else seatAt(0,sy-.02,sz2,sx*2+.5,Math.min(lean,.12));
   prism([[dz,dy-.05],[dz+.04,dy+.015],[dz+.16,dy+.03],[zB-.03,waist(zB-.1)-.015],[zB-.03,dy-.26],[dz+.12,dy-.34],[dz+.03,dy-.2]],Math.min(track(D.hull,dz+.1)[1]*2-.2,track(D.hull,zB-.04)[1]*1.83-.12),F,0);
-  prism([[dz-.03,dy-.06],[dz-.05,dy+.095],[dz+.02,dy+.115],[dz+.2,dy+.03],[dz+.1,dy-.06]],.40,[.04,.041,.045],0,-sx);
+  prism([[dz-.03,dy-.06],[dz-.05,dy+.095],[dz+.02,dy+.115],[dz+.2,dy+.03],[dz+.1,dy-.06]],.40,[.04,.041,.045],0,sx*hand(ID));
   box(.23,.115,.018,BLACK,2,.0,dy+.005,dz-.012,-.12);box(.21,.004,.006,[.35,.04,.03],4,0,dy-.045,dz-.024,-.12);box(.20,.02,.02,TRIM,0,.02,dy-.085,dz-.012);for(const x of [-.17,.21])box(.09,.05,.02,[.02,.02,.022],2,x,dy-.03,dz-.01);
   box(.2,.24,Math.max(.3,dz-sz+.1),F,0,0,floor+.14,(dz+sz)/2-.05);solid(new T.CylinderGeometry(.012,.016,.16,8),METAL,3,.02,floor+.33,sz+.33,.15);solid(new T.SphereGeometry(.03,10,8),F,0,.02,floor+.42,sz+.342);
   {const z=Math.min(zB-.34,sz+.60),top=roof(z)-.075;box(.21,.056,.022,BLACK,0,0,top,z);box(.022,.09,.02,BLACK,0,0,top+.045,z+.02);solid(new T.PlaneGeometry(.195,.044),[.62,.70,.78],5,0,top,z-.0125,0,Math.PI)}}
@@ -198,5 +202,5 @@ const parked=k=>cache[k]??=build(k,{fine:1,step:.34,archs:7,wheels:true}),full=(
 let pane=null,tint=null;const glassMat=k=>k&&K[k]?.dark?tint??=(()=>{const m=glassMat().clone();m.opacity=.72;m.color.set('#0c1013');return m})():pane??=new T.MeshStandardMaterial({color:'#16252c',roughness:.04,metalness:.2,envMap:material().envMap,envMapIntensity:1.1,transparent:true,opacity:.3,depthWrite:false});
 // side outline for the garage pictures
 const outline=k=>{const D=K[k],Z=(S,f)=>Array.from({length:25},(_,i)=>{const z=S[0][0]+(S.at(-1)[0]-S[0][0])*i/24;return [z,f(z)]});return{body:[...Z(D.hull,z=>track(D.hull,z)[3]),...Z(D.hull,z=>track(D.hull,z)[2]).reverse()],cab:Z(D.cab,z=>track(D.cab,z)[1]).concat([[D.cab.at(-1)[0],track(D.hull,D.cab.at(-1)[0])[3]],[D.cab[0][0],track(D.hull,D.cab[0][0])[3]]]),win:D.win,D}};
-return{K,SEAT,forget:k=>{delete cache[k];delete cache['+'+k]},dashOf,seatOf,build,parked,full,glass,glassMat,wheel,material,outline,track};
+return{K,SEAT,forget:k=>{delete cache[k];delete cache['+'+k]},dashOf,seatOf,roomOf,hand,build,parked,full,glass,glassMat,wheel,material,outline,track};
 })();

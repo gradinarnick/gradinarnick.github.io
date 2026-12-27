@@ -55,8 +55,8 @@ const hull=(b,u,v,t,len,col)=>{const c=C(col);for(let i=0;i<9;i++){const q=(i-4)
  b.door(2,3.1,0,1.1,2,'#5a3d28');b.win(1,2.7,0,4.4,.8,.9,{frame:beam})}
 /* the house in the manner of 1900, the visitors' centre, the exhibition hall */
 {const h=take('Nouveau'),b=at(h[1],h[2],h[5]);b.gable(0,0,21,10.6,6,3.6,stucco,C('#e9e2cf'),tile,C('#5d7466'));b.gable(-6,2.6,8,6.4,7.4,2.6,stucco,C('#e9e2cf'),tile,C('#5d7466'),{turn:1});for(const y of[1.9,4.7])for(const u of[0,3.4,6.8,9.2])b.win(0,5.3,u-.8,y,1.3,1.6);b.win(0,6.6,-6,2,2.4,2);b.win(0,6.6,-6,5.3,2,1.8,{arch:1});for(const y of[1.9,4.7])for(const u of[-8,-4,0,4,8])b.win(2,5.3,u,y,1.3,1.6);b.door(0,5.3,.8,1.4,2.3,'#4d6a5c')}
-{const h=take('Туристический центр'),b=at(h[1],h[2],h[5]);b.box(wood,0,2.2,0,24,4.4,22,C('#c9a27a'));b.S(0,0,24,22,6);b.box(roofS,0,4.7,3,26,.22,17.5,C('#8b9092'),0,.09);b.box(roofS,0,4.6,-7,26,.22,10,C('#8b9092'),0,-.07);b.box(glass,0,1.9,11.06,17,3.2,.1);for(let i=0;i<=8;i++)b.box(plain,-8.5+i*2.12,1.9,11.14,.14,3.3,.1,C('#3b3f43'));for(const u of[-9,-3,3,9])b.box(wood,u,2.4,13.4,.3,4.8,.3,beam);b.door(0,11.1,0,2.6,2.6,'#2d3135',{frame:C('#2d3135')});b.sign('МУЗЕЙ-ЗАПОВЕДНИК ПОЛЕНОВО',0,4,11.24,12,.7,null,'#ffffff');for(const s of[1,3])for(const u of[-7,-2.4,2.4,7])b.win(s,12,u,2.2,1.6,1.6,{frame:C('#3b3f43')})}
-{const h=take('Выставочный зал'),b=at(h[1],h[2],h[5]);b.gable(0,0,33,14,4.6,5,stucco,white,tile,red);b.gable(-6,3,22,8,4.6,3.6,stucco,white,tile,red,{turn:1});for(const u of[2,6,10,14])for(const s of[0,2])b.win(s,7,s?-u:u,2.6,1.7,2.4,{frame:brown});b.win(0,14,-6,3,3.4,3.2,{arch:1,frame:brown,bars:1});b.door(0,7,.2,1.6,2.5,'#5a3322',{frame:brown});b.sign('КАРТИННАЯ ГАЛЕРЕЯ',7,5,7.4,6,.55,null,'#4a2f20')}
+{const h=take('Туристический центр'),b=at(h[1],h[2],h[5]);POL.centre(k,b,Q)}
+{const h=take('Выставочный зал'),b=at(h[1],h[2],h[5]);POL.gallery(k,b,Q)}
 /* the open stage: a floor, a sail over it, rows of benches */
 {const h=take('Открытая сцена'),b=at(h[1],h[2],h[5]);b.box(wood,0,.4,0,11.6,.8,11,C('#a98457'));b.S(0,0,11.6,11,.9);for(const [u,v,y] of[[-5.4,-5,6],[5.4,-5,6],[-5.4,5,4.4],[5.4,5,4.4]]){b.box(wood,u,y/2,v,.3,y,.3,beam)}b.box(plain,0,5.3,0,13,.12,12,C('#ece6d6'),0,.16);for(let r=0;r<6;r++)for(const s of[-1,1]){const v=10+r*2.3;b.box(wood,s*3.6,.46,v,6,.09,.42,C('#8a6a48'));for(const q of[-2.6,0,2.6])b.box(wood,s*3.6+q,.22,v,.12,.44,.36,beam);b.S(s*3.6,v,6,.42,.5)}}
 /* the stables: half open boxes, a paddock with a rail beside them */
@@ -85,7 +85,8 @@ H.forEach((h,i)=>{if(seen.has(i)||h[1]<-160||h[1]>300||h[2]<-280||h[2]>400)retur
  {const b=G(56,15);b.box(wood,0,1.05,0,9,.12,.12,beam);for(let i=0;i<4;i++)b.box(wood,-4.4+i*2.93,.55,0,.16,1.1,.16,beam);b.S(0,0,9,.2,1.1);POL.raceAt=L.to(...b.W(0,-2.4));}void a}
 {const q=POL.lap(56);POL.marks[3][3]=q[0]+Math.sin(q[2])*17;POL.marks[3][4]=q[1]-Math.cos(q[2])*17}
 /* the entrance: cars, flags, a board with the plan */
-{for(const [i,e,n] of[[0,236,-141],[1,243,-137],[2,268,-122],[3,274,-187],[4,281,-191]]){const [x,z]=L.at(e,n);auto(['sedan','wagon','jeep','van','sedan'][i],x,z,LAND.TURN+.56+Math.PI/2)}post(160,-205,2.4,'Поленово · усадьба',2.6);post(-20,-26,.6,'Большой дом');post(-13,-17,-.4,'Аббатство',1.5);post(12,140,1.5,'Адмиралтейство',1.9);post(6,338,.4,'Причал · пляж',1.9);post(30,-76,-.8,'Конюшня',1.4);post(505,75,.9,'Ипподром · Бёхово',2.6);for(const [e,n,a] of[[-60,-20,2.6],[-2,-30,1],[-88,-52,2.2],[120,20,1.6],[14,90,1.55]])bench(e,n,a)}
+{for(const [i,e,n] of[[0,236,-141],[1,243,-137],[2,268,-122],[3,274,-187],[4,281,-191]]){const [x,z]=L.at(e,n);auto(['sedan','wagon','jeep','van','sedan'][i],x,z,LAND.TURN+.56+Math.PI/2)}post(160,-205,2.4,'Поленово · усадьба',2.6);post(-20,-26,.6,'Большой дом');post(-13,-17,-.4,'Аббатство',1.5);post(12,140,1.5,'Адмиралтейство',1.9);post(6,338,.4,'Причал · пляж',1.9);post(30,-76,-.8,'Конюшня',1.4);post(505,75,.9,'Ипподром · Бёхово',2.6);for(const [e,n,a] of[[-60,-20,2.6],[-2,-30,1],[120,20,1.6],[14,90,1.55]])bench(e,n,a)}
 {const [e,n]=POL.lap(0);void e;void n;Q.line([[640,250],[700,300],[770,322],[838,330],[900,330]].map(p=>p),4,k.gravel,.03)}
+POL.places(k,L,Q);
 return seen};
 }

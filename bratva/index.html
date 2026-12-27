@@ -525,11 +525,12 @@ body:has(#call.big:not([hidden])) #note,body:has(#call.big:not([hidden])) #askin
 #call b{display:block;white-space:nowrap}
 #knock button{display:inline-flex;align-items:center;gap:8px;padding:0 17px;border:0;border-radius:13px;background:#ffffff1f;color:#fff;font:700 16px Golos,system-ui,sans-serif;cursor:pointer}#knock .main{background:#fff;color:#14191f}
 
-#carHurt{position:fixed;z-index:12;right:calc(24px + var(--dash,144px));bottom:78px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#0d0f12b8;color:#fff;font-size:13px;line-height:1.3}#carHurt[hidden]{display:none}
-#carHurt svg{height:84px;width:50px;flex:none}#carHurt .body{fill:#0d0f12;stroke:#ffffff90;stroke-width:1.8}#carHurt [data-p]{fill:#8d939b;stroke:#0d0f12;stroke-width:1.2}#carHurt svg .h1{fill:#fff3a8}#carHurt svg .h2{fill:#ffe03a}#carHurt svg .h3{fill:#e8362f}
-#carHurt ul{list-style:none;margin:0;padding:0;min-width:176px}#carHurt li{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}#carHurt li i{font-style:normal;opacity:.8}#carHurt li.h3{color:#ff8a83}#carHurt li.h2{color:#ffe98a}
-#carHurt button{border:0;border-radius:11px;padding:9px 12px;background:#ffffff22;color:#fff;font:inherit;font-weight:600;cursor:pointer}#carHurt button:hover{background:#ffffff3a}
-.phone #carHurt{left:max(12px,env(safe-area-inset-left));right:auto;bottom:auto;top:64px;padding:6px 8px;gap:8px;font-size:11px;border-radius:13px}.phone #carHurt svg{height:52px;width:31px}.phone #carHurt ul{min-width:128px}.phone #carHurt button{padding:8px 9px}
+/* the damage: a small card on the left under the radio, away from the instruments, the map and the buttons */
+#carHurt{position:fixed;z-index:9;left:max(16px,env(safe-area-inset-left));top:114px;display:flex;align-items:center;gap:7px;padding:5px 6px 5px 8px;border-radius:14px;background:#0d0f1299;color:#fff;font-size:12px;line-height:1.25}#carHurt[hidden]{display:none}
+#carHurt svg{height:44px;width:26px;flex:none}#carHurt .body{fill:#0d0f12;stroke:#ffffff90;stroke-width:1.8}#carHurt [data-p]{fill:#8d939b;stroke:#0d0f12;stroke-width:1.2}#carHurt svg .h1{fill:#fff3a8}#carHurt svg .h2{fill:#ffe03a}#carHurt svg .h3{fill:#e8362f}
+#carHurt ul{list-style:none;margin:0;padding:0;max-width:130px}#carHurt ul:empty{display:none}#carHurt li{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}#carHurt li i{font-style:normal;opacity:.8}#carHurt li.h3{color:#ff8a83}#carHurt li.h2{color:#ffe98a}
+#carHurt button{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:11px;padding:0;background:#ffffff22;color:#fff;cursor:pointer}#carHurt button .bi{width:21px;height:21px}#carHurt button[hidden]{display:none}#carHurt button:hover{background:#ffffff3a}
+.phone #carHurt{position:absolute;top:112px}
 .biking #dash .marks,.biking #dash .needle,.biking #dash .live,.biking #dash .rail,.biking #dash .gearbox,.biking #mechDrift,.biking #dash button{display:none!important}.biking #pads [data-pad=drift]{display:none!important}
 
 .phone #meet .ib.cap,#meet .ib.cap{width:auto!important;min-width:0!important;overflow:visible}.phone #meet{width:auto!important;max-width:none!important}
@@ -604,6 +605,27 @@ body.dashed:not(.phone) .actions{right:calc(var(--dash,144px) + 34px)!important}
 .phone #dash button{display:none!important}
 
 .phone #dash .drift{bottom:auto;top:calc(100% + 5px)}.phone.dashed #note{max-width:40vw!important}
+/* the fight: series, the strength of the block, the best button, the list of moves */
+#meters b{position:relative}#meters b:not(.pow)::before{content:'';position:absolute;inset-block:3px;inset-inline-start:3px;width:calc((100% - 6px)*var(--hpn,1));max-width:calc(var(--hp,100%) - 0px);background:#ffffff66;transition:max-width .5s .35s}
+#meters b:not(.pow) i{position:relative}
+#meters .gd{display:block;height:3px;margin:-2px 0 4px;opacity:0;transition:opacity .3s;background:linear-gradient(#7db7ff,#7db7ff) left/var(--g,100%) 100% no-repeat #ffffff26;transform:skew(-22deg)}
+#meters .gd.on{opacity:1}#meters article:last-child .gd{background-position:right}
+.fcombo{position:absolute;top:27%;left:5vw;display:flex;flex-direction:column;gap:2px;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transform:translateX(-14px);transition:opacity .18s,transform .18s}
+.fcombo.f1{left:auto;right:5vw;text-align:right;transform:translateX(14px)}.fcombo.on{opacity:1;transform:none}
+.fcombo b{font-size:clamp(20px,3.6vw,40px);line-height:1;font-style:italic;font-weight:900;animation:fcPop .2s}.fcombo span{font-size:clamp(12px,1.7vw,19px);font-weight:700;opacity:.92}
+@keyframes fcPop{from{transform:scale(1.5)}}
+#ring.cine .fcombo{opacity:0}
+.phone .fcombo{top:96px}.phone .fcombo.f0{left:70px}.phone .fcombo.f1{right:5vw}
+.padbtn.best,#ring button.best{animation:fbest .34s infinite alternate}
+@keyframes fbest{from{outline:3px solid #ffffff66;outline-offset:0}to{outline:5px solid #fff;outline-offset:4px;opacity:1}}
+#moveHelp .flist{columns:2 260px;column-gap:26px;text-align:left}
+#moveHelp{width:min(94vw,820px)}#moveHelp h4{margin:10px 0 4px;font-size:15px}#moveHelp .flist h4{break-after:avoid}#moveHelp .flist p{break-inside:avoid}
+#moveHelp .flist p{display:flex;align-items:center;gap:9px;margin:0;padding:4px 0;font-weight:600;line-height:1.2}#moveHelp .flist span{display:flex;gap:3px;flex:none}#moveHelp .flist u{all:unset;font-size:13px;opacity:.9}
+.fk{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:7px;background:#ffffff24;color:#fff;font:700 12px/1 inherit;font-style:normal;white-space:nowrap}
+.fk.red{background:#a8322b}.fk.blue{background:#2d62a3}.fk.hold{box-shadow:0 0 0 2px #fff}
+.phone .fk.dir{width:26px;padding:0;border-radius:50%}.phone .fk.dir::before{content:'';width:8px;height:8px;border:solid #fff;border-width:2.5px 2.5px 0 0;transform:translateX(-1px) rotate(45deg)}
+.phone .fk.dir.l::before{transform:translateX(1px) rotate(-135deg)}.phone .fk.dir.d::before{transform:translateY(-1px) rotate(135deg)}.phone .fk.dir.u::before{transform:translateY(1px) rotate(-45deg)}
+.phone .fk.dir.rr{width:34px;border-radius:13px;grid-auto-flow:column}.phone .fk.dir.rr::before,.phone .fk.dir.rr::after{content:'';width:8px;height:8px;border:solid #fff;border-width:2.5px 2.5px 0 0;transform:translateX(-1px) rotate(45deg)}
 
 /* ---------- races ---------- */
 #rcAll [hidden]{display:none!important}
@@ -963,6 +985,17 @@ body:not(.dockoff) #misBar{top:70px}.phone:not(.dockoff) #misBar{top:62px;left:2
 #slovo{position:fixed;z-index:8;left:50%;top:max(74px,13vh);transform:translateX(-50%);width:max-content;max-width:min(50vw,560px);box-sizing:border-box;margin:0;padding:12px 20px 11px;border-radius:14px;background:#f3ead6f2;color:#2b2118;text-align:center;pointer-events:none;opacity:1;transition:opacity .35s}#slovo.off{opacity:0}#slovo p{margin:0;font-size:17px;line-height:1.36;font-weight:600;text-wrap:balance}#slovo cite{display:block;text-wrap:balance;margin-top:6px;font-size:13px;font-style:normal;color:#6f5c44}
 .phone #slovo{position:absolute}.phone #slovo p{font-size:15px}.phone #slovo cite{font-size:12px}#slovo[hidden],:is(.choosing,.fighting,.closeup,.mapping,.netpanel,.saying,.racing) #slovo,body:has(#intro:not([hidden])) #slovo,body:has(#note:not([hidden]):not(.near)) #slovo,body:has(#studyWin:not([hidden])) #slovo,body:has(#trip:not([hidden])) #slovo{display:none!important}
 body:has(#slovo:not([hidden]):not(.off)) #note.near{display:none!important}
+/* swimming: the bar of air stands where the bar of strength does on land */
+#swimUI{position:fixed;inset:0;pointer-events:none;z-index:3}.phone #swimUI{position:absolute}
+#swimVeil{position:absolute;inset:0;display:none;background:radial-gradient(ellipse at center,#0000 38%,rgba(6,12,12,var(--e,0)) 92%),linear-gradient(rgba(5,9,10,var(--d,0)),rgba(5,9,10,var(--d,0))),linear-gradient(rgba(176,208,196,var(--f,0)),rgba(120,160,148,var(--f,0)))}
+#swimAir{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:16px;background:#0d1214b8;color:#dff1ec;opacity:0;transition:opacity .25s}
+#swimAir.on{opacity:1}#swimAir svg{width:22px;height:22px;flex:none}#swimAir b{display:block;width:clamp(110px,18vw,190px);height:9px;border-radius:5px;background:#ffffff26;overflow:hidden}#swimAir i{display:block;height:100%;width:100%;border-radius:5px;background:#a9dfd2}
+#swimAir.low{color:#ff9d95}#swimAir.low i{background:#e2584b}
+.swimming #mechStamina{display:none!important}
+body:not(.swimdeep) .padbtn[aria-label="Вверх"]{visibility:hidden}
+:is(.mapping,.netpanel,.choosing,.fighting,.closeup,.aerial) #swimAir{visibility:hidden}
+.phone #swimAir{bottom:max(14px,env(safe-area-inset-bottom))}body:has(:is(#meet,#npcMeet):not([hidden])) #swimAir{bottom:72px}
+.swimdeep :is(#meet,#npcMeet){display:none!important}
 /* ---------- phones: nothing lies on anything, every window keeps its way out ---------- */
 /* while a window is open, the buttons of the game are away: they neither show through nor catch a finger */
 body:not(.racing):not(.fighting):has(:is(.win,.rcwin,#padPanel,#garage,#reg):not([hidden])) :is(#pads,#jobPill,#studyPill,#misBar,#misPill,#topUI,#radioChip,#coPad){visibility:hidden}
@@ -1030,6 +1063,259 @@ body:has(#spAsk:not([hidden])) :is(#pads,#meet,.actions){visibility:hidden}
 #lifeWin dt{white-space:normal!important}
 /* on a small phone the wheel shows faces only, the name of the chosen one is above it in big letters */
 @media(max-height:400px){.phone:not(.upright) #disc button:not([aria-pressed=true]) b,.phone:not(.upright) #slot{display:none!important}.phone:not(.upright) #disc [aria-pressed=true] b{display:none}}
+/* ---------- every menu has its own build, so that it is known at a glance; the way out is always at the top right ---------- */
+
+/* the menu: a signpost on the campus, the boards point where to go */
+body #topWin{background:linear-gradient(90deg,#08090b66,#08090bd9 26%,#08090bd9 74%,#08090b66);--pole:linear-gradient(90deg,#4b5159,#c3c9d1 38%,#8b929b 60%,#3b4047)}
+body #topWin .box{position:relative;width:min(100%,800px);height:100%;container-type:size;padding:0;border:0;border-radius:0;background:none;grid-template-rows:auto minmax(0,1fr);gap:0;overflow:visible}
+body #topWin header{position:relative;z-index:1;justify-content:space-between;height:52px;padding:0}
+body #topWin header>b{position:absolute;left:50%;top:4px;flex:none;transform:translateX(-50%);padding:7px 26px;border-radius:9px;background:#f3f4f6;color:#111;font-size:20px;line-height:1.2;box-shadow:0 3px 10px #0008}
+body #topWin header [data-home]{margin-right:auto}
+body #topWin .tiles{position:relative;grid-template-columns:1fr 1fr;grid-auto-rows:min(64px,calc((100cqh - 88px)/5));align-content:start;gap:9px 24px;min-height:0;padding:10px 0 14px}
+body #topWin .tiles::before{content:"";position:absolute;left:50%;top:-46px;bottom:-16px;width:16px;margin-left:-8px;background:var(--pole);box-shadow:0 0 12px #0009}
+body #topWin .tiles button{min-height:0;height:100%;border:0;border-radius:0;background:none;padding:4px 32px 4px 22px;isolation:isolate}
+body #topWin .tiles button::before{content:"";position:absolute;inset:0;z-index:-1;background:#262b32;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%)}
+body #topWin .tiles button:nth-of-type(odd){flex-direction:row-reverse;text-align:right;padding:4px 22px 4px 32px;transform-origin:100% 50%}
+body #topWin .tiles button:nth-of-type(odd)::before{clip-path:polygon(26px 0,100% 0,100% 100%,26px 100%,0 50%)}
+body #topWin .tiles button:nth-of-type(even){top:7px;transform-origin:0 50%}
+/* boards of a real signpost are not alike: some longer, some a little askew */
+body #topWin .tiles button:nth-of-type(4n+1)::before{left:26px}body #topWin .tiles button:nth-of-type(4n+2)::before{right:42px}body #topWin .tiles button:nth-of-type(4n+3){transform:rotate(.8deg)}body #topWin .tiles button:nth-of-type(6n+4){transform:rotate(-.7deg)}body #topWin .tiles button:nth-of-type(6n+2){transform:rotate(.5deg)}
+body #topWin .tiles button>span{flex:1}
+/* the clamp that holds a board on the pole */
+body #topWin .tiles button>span::after{content:"";position:absolute;top:calc(50% - 9px);right:-16px;width:22px;height:18px;border-radius:4px;background:#6c747e;box-shadow:inset 0 0 0 1px #ffffff30,0 1px 3px #0008}body #topWin .tiles button:nth-of-type(even)>span::after{right:auto;left:-16px}
+body #topWin .tiles button:hover::before{background:#353b44}body #topWin .tiles button:active::before{background:#f3f4f6}body #topWin .tiles button:active{color:#111}
+body #topWin .tiles .unread::after{right:60px;top:6px}body #topWin .tiles .unread:nth-of-type(odd)::after{right:auto;left:44px}
+@media(max-height:400px){body #topWin header{height:46px}body #topWin header button{min-height:42px;padding:5px 13px}body #topWin header>b{top:2px;padding:6px 22px;font-size:18px}body #topWin .tiles{padding:4px 0 6px;gap:7px 24px}}@media(max-height:350px){body #topWin .tiles{gap:5px 24px}}
+@media(max-width:600px){body #topWin header button{font-size:14px;padding:5px 10px}body #topWin .tiles button{gap:8px;padding:3px 26px 3px 18px}body #topWin .tiles button:nth-of-type(odd){padding:3px 18px 3px 26px}}
+
+body:has(#topWin:not([hidden])) :is(.mini,.loc,#people,#note,.actions){visibility:hidden}
+
+/* the rating: a board of honour. The portrait in a frame, the pages hang under it */
+body #lifeWin .box{position:relative;grid-template:auto minmax(0,1fr)/192px minmax(0,1fr);width:min(100%,980px);height:min(100%,620px);padding:0;gap:0;overflow:hidden;border:8px solid #4a3527;border-radius:7px;background:#14171c;box-shadow:inset 0 0 0 2px #0009,0 14px 40px #000a}
+body #lifeWin header{display:contents}
+body #lifeWin header h2{grid-column:2;grid-row:1;align-self:center;margin:0;padding:0 130px 0 18px;height:56px;line-height:56px;font-size:24px;font-weight:850;white-space:nowrap}
+body #lifeWin header [data-x]{position:absolute;right:10px;top:7px;z-index:2;min-height:42px;padding:5px 14px!important;font-size:15px!important}
+body #lifeWin header nav{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;flex-wrap:nowrap;gap:0;min-height:0;padding:12px 10px;box-sizing:border-box;background:#0c0e11;border-right:5px solid #4a3527}
+body #lifeWin header nav button{flex:0 1 48px;min-height:0!important;width:100%;padding:2px 10px;border-radius:3px;display:flex;align-items:center;gap:9px;text-align:left;font-size:15.5px;line-height:1.15;background:none;white-space:nowrap}
+body #lifeWin header nav button+button{border-top:1px solid #ffffff17}body #lifeWin header nav button.on{background:#f3f4f6;color:#111}body #lifeWin header nav button .bi{display:inline-block!important;flex:none;margin:0;width:21px;height:21px}
+.lk-face{flex:none;display:grid;grid-auto-rows:max-content;justify-items:center;gap:1px;margin-bottom:9px;text-align:center;min-height:0}.lk-face i{width:92px;height:108px;margin-bottom:5px;box-sizing:border-box;border:5px solid #b9985a;border-radius:3px;outline:2px solid #0008;background:#d9dde2 center top/cover}.lk-face b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:800;line-height:1.2}.lk-face small{font-size:13px;color:#ffd766;font-weight:650}
+.lk-page{grid-column:2;grid-row:2;min-height:0;overflow:auto;scrollbar-width:none;touch-action:pan-y;display:grid;gap:12px;align-content:start;padding:2px 18px 16px}.lk-page>*{min-width:0}
+/* its first page: the ranks are a staircase, you stand on your step */
+body #lifeWin .ranks{align-items:end;gap:0;height:142px;order:-1}body #lifeWin .ranks li{position:relative;box-sizing:border-box;align-content:start;height:calc(52px + 17px*var(--n));padding:9px 8px 0 11px;border-top:4px solid #59616b;background:#20252c;color:var(--dim)}body #lifeWin .ranks li+li{border-left:2px solid #0006}body #lifeWin .ranks i{display:none}
+body #lifeWin .ranks li:nth-child(1){--n:0}body #lifeWin .ranks li:nth-child(2){--n:1}body #lifeWin .ranks li:nth-child(3){--n:2}body #lifeWin .ranks li:nth-child(4){--n:3}body #lifeWin .ranks li:nth-child(5){--n:4}
+body #lifeWin .ranks .done{border-color:#ffd766}body #lifeWin .ranks .on{border-color:#ffd766;background:#343b45;color:#fff}body #lifeWin .ranks .on::before{content:"";position:absolute;left:50%;bottom:100%;width:26px;height:34px;margin:0 0 5px -13px;background:#ffd766;-webkit-mask:var(--man) center/contain no-repeat;mask:var(--man) center/contain no-repeat;--man:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 34'%3E%3Ccircle cx='13' cy='5' r='5'/%3E%3Cpath d='M6 12h14l2 11h-4l-1 11h-3l-1-9-1 9H9L8 23H4z'/%3E%3C/svg%3E")}
+body #lifeWin .big{display:none}body #lifeWin .rate{grid-template-columns:1fr}
+body #lifeWin .sums{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}body #lifeWin .sums p{padding:8px 12px;border-radius:3px;border:1px solid #b9985a70;background:#1b1f25}body #lifeWin .sums b{font-size:18px}body #lifeWin .sums span{font-size:13px}
+/* to earn: notices with strips to tear off */
+body #lifeWin .ways{gap:10px}body #lifeWin .ways button{position:relative;align-items:flex-start;min-height:88px;padding:11px 12px 28px;border-radius:2px;background:#e9e6dd;color:#1b1d20}body #lifeWin .ways .bi{color:#1b1d20}body #lifeWin .ways small{color:#4c5057}
+body #lifeWin .ways button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:18px;border-top:1px dashed #8a8880;background:repeating-linear-gradient(90deg,#0000 0 19px,#8a8880 19px 20px)}
+body #lifeWin .sites{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+/* what is paid for: a price list */
+body #lifeWin [data-page=how] dl,body #lifeWin .box[data-page=how] .lk-page dl{gap:0 24px}body #lifeWin .box[data-page=how] dl div{border-bottom:0;padding:5px 0;align-items:baseline}body #lifeWin .box[data-page=how] dt{flex:0 1 auto}body #lifeWin .box[data-page=how] dd{white-space:normal;text-align:right;flex:0 1 auto;max-width:62%;text-wrap:balance}body #lifeWin .box[data-page=how] dl{grid-template-columns:1fr 1fr!important}body #lifeWin .box[data-page=how] dl div::before{content:"";order:1;flex:1;min-width:14px;border-bottom:2px dotted #ffffff40}body #lifeWin .box[data-page=how] dd{order:2}
+@media(max-width:900px){body #lifeWin .box[data-page=how] dl{font-size:13.5px}body #lifeWin .box[data-page=how] dl div{gap:5px}body #lifeWin .box[data-page=how] dl div::before{min-width:4px}}
+/* the best: three on the podium, the rest below */
+body #lifeWin .kinds{gap:5px}body #lifeWin .kinds button{min-height:38px;padding:4px 12px;font-size:14.5px}
+body #lifeWin .top:has(li:nth-child(3)){grid-template-columns:repeat(6,1fr);align-items:end}body #lifeWin .top:has(li:nth-child(3)) li{grid-column:1/-1}
+body #lifeWin .top:has(li:nth-child(3)) li:nth-child(-n+3){flex-direction:column;justify-content:flex-start;gap:0;grid-row:1;box-sizing:border-box;border-radius:3px 3px 0 0;padding:6px 8px;text-align:center;border-top:4px solid #ffd766}body #lifeWin .top:has(li:nth-child(3)) li:nth-child(-n+3) b{width:auto;font-size:24px}body #lifeWin .top:has(li:nth-child(3)) li:nth-child(-n+3) span{flex:none;max-width:100%}
+body #lifeWin .top li:nth-child(1):not(:last-child){grid-column:3/5!important;height:118px}body #lifeWin .top:has(li:nth-child(3)) li:nth-child(2){grid-column:1/3;height:100px;border-color:#c9d0d8}body #lifeWin .top:has(li:nth-child(3)) li:nth-child(3){grid-column:5/7;height:86px;border-color:#b87d4b}
+@media(max-height:470px){body #lifeWin header h2{height:48px;line-height:48px;font-size:21px}body #lifeWin header [data-x]{top:4px;min-height:40px}body #lifeWin header nav{padding:8px}.lk-face i{width:66px;height:74px;border-width:4px;margin-bottom:3px}.lk-face{margin-bottom:5px}.lk-face b{font-size:15px}body #lifeWin .ranks{height:126px}body #lifeWin .ranks li{height:calc(47px + 11px*var(--n));padding-top:6px}.lk-page{gap:9px}}
+@media(max-height:350px){.lk-face i{display:none}}
+@media(max-width:700px){body #lifeWin .box{grid-template-columns:138px minmax(0,1fr)}body #lifeWin header nav button{font-size:13.5px;gap:6px;padding:2px 6px}body #lifeWin header nav button .bi{width:18px;height:18px}body #lifeWin header h2{padding:0 64px 0 12px}.lk-page{padding:2px 12px 12px}body #lifeWin .ranks li{padding:6px 5px 0 7px;font-size:12px}body #lifeWin .ways{grid-template-columns:repeat(2,minmax(0,1fr))}body #lifeWin .box[data-page=how] dl{grid-template-columns:1fr!important}body #lifeWin .go{grid-template-columns:minmax(0,1fr) auto}body #lifeWin .go button{grid-row:1/3;grid-column:2;padding:6px 10px;font-size:14px}body #lifeWin .go b{font-size:15px}}
+
+/* the missions: a detective's board. The case goes along a thread from card to card, notes are pinned below */
+body #misWin .box:not(.end){width:min(100%,1040px);height:min(100%,680px);align-content:start;grid-auto-rows:max-content;gap:12px;padding:0 20px 16px;border:7px solid #4a3527;border-radius:7px;background:radial-gradient(#0003 1px,#0000 1.6px) 0 0/9px 9px,radial-gradient(#ffffff0f 1px,#0000 1.6px) 4px 5px/11px 11px,#4b3d31;box-shadow:inset 0 0 26px #0009,0 14px 40px #000a}
+body #misWin .box:not(.end) header{top:0;margin:0 -20px;padding:8px 14px 8px 20px;background:#2b211ae8}body #misWin .box:not(.end) header button{min-height:42px;background:#fff;color:#111}
+body #misWin .box:not(.end)>p{order:1;justify-self:start;margin:0;padding:4px 14px;background:#e9e6dd;color:#1b1d20;font-weight:700;transform:rotate(-.6deg);box-shadow:0 2px 6px #0007}
+body #misWin .now{order:2;background:#14171ce0;border-radius:4px}body #misWin .list{order:3}body #misWin .day{order:4}body #misWin .box:not(.end)>footer{order:9}
+body #misWin .list{position:relative;grid-auto-flow:column;grid-auto-columns:186px;gap:26px;overflow-x:auto;margin:-4px -20px 0;padding:22px 24px 12px;scrollbar-width:none;touch-action:pan-x pan-y}
+body #misWin article{position:relative;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px;padding:12px 11px 11px;border-radius:2px;background:#efece4!important;color:#33373c;box-shadow:0 4px 10px #0008;opacity:1!important}body #misWin article:nth-child(odd){transform:rotate(-1deg)}body #misWin article:nth-child(even){transform:translateY(5px) rotate(1deg)}
+body #misWin article .pic{align-self:center;width:100%;height:78px;border-radius:1px;background-color:#b9bec5;display:grid;place-items:center;color:#5b6067}body #misWin article .pic{--h:78px;height:var(--h)}body #misWin article .pic canvas{width:var(--h);height:var(--h);border-radius:0}body #misWin article p{align-content:start;gap:3px;font-size:13.5px;line-height:1.3;color:#33373c}body #misWin article b{color:#111;font-size:16px;line-height:1.2}body #misWin article small{color:#1f6b41}
+body #misWin article.shut{background:#c9c5bb!important}body #misWin article button{width:100%;min-height:42px;padding:4px 8px;font-size:14.5px;background:#1b1d2020;color:#111}body #misWin article button.main{background:#111;color:#fff}
+/* the pin and the thread to the next card */
+body #misWin article::before,body #misWin .task::before{content:"";position:absolute;left:50%;top:-6px;z-index:3;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8d80,#b5342c 60%,#701c17);box-shadow:0 3px 4px #0008}
+body #misWin article:not(:last-child)::after{content:"";position:absolute;left:50%;top:0;z-index:2;width:212px;height:2px;background:#c8372c;box-shadow:0 1px 2px #0009;pointer-events:none;transform-origin:0 50%;transform:rotate(3deg)}body #misWin article:nth-child(even):not(:last-child)::after{transform:rotate(-4deg)}
+body #misWin article.done .pic::after{content:"";width:46px;height:46px;border-radius:50%;background:#1f6b41}
+/* the notes of the day */
+body #misWin .dayhead{justify-self:start;padding:4px 12px;background:#14171ce0;border-radius:3px}body #misWin .dayhead b{font-size:16px}body #misWin .day>div{gap:14px;padding-top:8px}body #misWin .task{overflow:visible;align-items:flex-start;min-height:88px;border-radius:2px;background:#f0e3a6;color:#33373c;box-shadow:0 4px 9px #0007}body #misWin .task:nth-child(2){transform:rotate(.7deg)}body #misWin .task:nth-child(3){transform:rotate(-.6deg)}
+body #misWin .task b{color:#111}body #misWin .task span{color:#44484e}body #misWin .task small{color:#1f5b39}body #misWin .task::after{background:#1f6b41}body #misWin .task.ok .bi{color:#1f6b41}
+@media(max-height:470px){body #misWin article .pic{--h:64px}body #misWin .list{padding-top:16px;margin-top:-6px}body #misWin .box:not(.end){gap:9px}body #misWin .box:not(.end) header{padding:4px 12px 4px 18px}}
+@media(max-width:700px){body #misWin .day>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}body #misWin .task{padding:9px 8px 12px}body #misWin .task>.bi{display:none}body #misWin .list{grid-auto-columns:166px}}
+
+/* the garage: a box with the shutter rolled up, the car in the light, the tools on the wall */
+body #tuneBox:not([hidden]){padding:0;background:#0b0d10}
+body #tuneBox .box{width:100%;max-width:none;height:100%;border:0;border-radius:0;padding:0 max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));background:linear-gradient(#2a2e34,#1b1e22 56%,#121417);gap:10px 16px}
+body #tuneBox header{position:relative;margin:0 calc(-1*max(14px,env(safe-area-inset-right))) 0 calc(-1*max(14px,env(safe-area-inset-left)));padding:7px max(14px,env(safe-area-inset-right)) 13px max(14px,env(safe-area-inset-left));background:repeating-linear-gradient(#59616b 0 2px,#454c55 2px 9px,#30353c 9px 12px);box-shadow:0 7px 16px #000a}
+body #tuneBox header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#15181c;border-top:1px solid #7a838e}
+body #tuneBox h3{padding:3px 14px;border-radius:5px;background:#f3f4f6;color:#111}body #tuneBox nav{background:#14171bf0}body #tuneBox .cash{padding:6px 12px;border-radius:9px;background:#14171bf0}body #tuneBox header [data-x]{background:#14171bf0}
+body #tuneBox .view{position:relative;border-radius:0;overflow:visible;background:radial-gradient(46% 11% at 50% 66%,#0009,#0000),radial-gradient(64% 24% at 50% 68%,#ffffff38,#0000),linear-gradient(#0000 62%,#ffffff1c 62% 62.6%,#3b4047 62.6%,#23272c)}
+/* the lamp over the car and its cone of light */
+body #tuneBox .view::before{content:"";position:absolute;z-index:0;left:50%;top:-10px;width:78%;height:72%;transform:translateX(-50%);background:linear-gradient(#ffffff42,#ffffff08 82%,#0000);clip-path:polygon(39% 0,61% 0,100% 100%,0 100%);pointer-events:none}body #tuneBox .view::after{content:"";position:absolute;left:50%;top:-10px;width:112px;height:11px;margin-left:-56px;border-radius:0 0 8px 8px;background:#f8fafc;box-shadow:0 0 22px #fff9}
+body #tuneBox .view canvas{position:relative;z-index:1}body #tuneBox .about{position:relative;z-index:1;margin:0 6px;padding:9px 13px 11px;border-radius:5px;background:#101316e8;border:1px solid #ffffff26}
+/* the wall with holes and hooks */
+body #tuneBox .pane{margin:0;padding:12px;border-radius:5px;background:radial-gradient(circle,#0b0d10 1.7px,#0000 2.2px) 0 0/16px 16px,#373d45;box-shadow:inset 0 0 0 3px #555d67,inset 0 0 18px #0008}
+body #tuneBox .parts{gap:15px;padding-top:7px}body #tuneBox .parts>div{position:relative;border-radius:4px;background:#14171b;box-shadow:0 4px 9px #0008}body #tuneBox .parts>div::before,body #tuneBox .parts>div::after{content:"";position:absolute;top:-10px;left:26px;width:7px;height:14px;border:2.5px solid #c6ccd4;border-bottom:0;border-radius:6px 6px 0 0;box-sizing:border-box}body #tuneBox .parts>div::after{left:auto;right:26px}
+body #tuneBox .tile{border-radius:4px;background:#14171b}body #tuneBox .tile.on{background:#fff}body #tuneBox .pane h5,body #tuneBox .looks{padding:5px 9px;border-radius:4px;background:#14171bd9}body #tuneBox footer{margin:0}
+@media(max-height:470px){body #tuneBox header{padding-top:5px;padding-bottom:10px}body #tuneBox .pane{padding:9px}body #tuneBox .parts{gap:12px}}
+@media(max-width:620px){.phone:not(.upright) #tuneBox .box{grid-template:auto minmax(0,1fr) auto/minmax(0,42%) minmax(0,1fr)}.phone:not(.upright) #tuneBox .view{grid-row:2/4}.phone:not(.upright) #tuneBox footer{grid-column:2}.phone:not(.upright) #tuneBox header{flex-wrap:nowrap;gap:8px}.phone:not(.upright) #tuneBox h3{display:none}.phone:not(.upright) #tuneBox nav{order:0;width:auto;flex:1}.phone:not(.upright) #tuneBox nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 4px;font-size:11.5px}.phone:not(.upright) #tuneBox nav .bi{margin:0;width:19px;height:19px}
+ .phone:not(.upright) #tuneBox .parts>div{grid-template-columns:20px minmax(0,1fr) auto;gap:4px 8px}.phone:not(.upright) #tuneBox .parts>div button{grid-column:1/-1;min-height:40px}.phone:not(.upright) #tuneBox .bars{grid-template-columns:1fr 1fr;gap:3px 9px!important}.phone:not(.upright) #tuneBox .bars i{margin-top:2px;height:5px}
+ .upright #tuneBox .view::before,.upright #tuneBox .view::after{display:none}}
+
+/* the race: the chosen track is the big map on the wall, the cars stand on the grid behind the line */
+body #rcMenu .box{width:min(100%,1000px);padding:0 16px 0;gap:10px;border-radius:0 0 8px 8px;overflow:auto;background:#1a1d22}
+body #rcMenu header{position:sticky;top:0;z-index:3;margin:0 -16px;padding:13px 12px 6px 16px;background:#1a1d22}body #rcMenu header::before,body #rcMenu footer::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:conic-gradient(#f3f4f6 90deg,#111 0 180deg,#f3f4f6 0 270deg,#111 0) 0 0/8px 8px}
+body #rcMenu .tracks,body #rcMenu .tracks:has(button:nth-child(3):last-child){display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(74px,auto);grid-auto-flow:row;gap:7px}
+body #rcMenu .tracks button,body #rcMenu .tracks:has(button:nth-child(3):last-child) button{position:relative;display:grid;grid-template:1fr auto/46px minmax(0,1fr);justify-items:start;align-content:center;gap:0 8px;padding:6px 8px;min-height:0;border-radius:4px;text-align:left;background:#ffffff0d}body #rcMenu .tracks button svg{grid-row:1/3;width:46px!important;align-self:center}body #rcMenu .tracks b{align-self:end;font-size:13.5px}body #rcMenu .tracks small{font-size:12px}
+body #rcMenu .tracks button.on,body #rcMenu .tracks:has(button:nth-child(3):last-child) button.on{grid-column:1;grid-row:1/3;min-height:158px;display:block;padding:10px 12px;background:linear-gradient(#ffffff10 1px,#0000 1px) 0 0/22px 22px,linear-gradient(90deg,#ffffff10 1px,#0000 1px) 0 0/22px 22px,#20413a!important;color:#fff;box-shadow:inset 0 0 0 2px #ffffff4a}
+body #rcMenu .tracks button.on svg{position:absolute;right:6px;top:6px;bottom:6px;width:auto!important;height:calc(100% - 12px);max-width:62%}body #rcMenu .tracks button.on path{stroke:#fff}body #rcMenu .tracks button.on b{display:block;position:relative;max-width:46%;font-size:19px;font-weight:850;line-height:1.12}body #rcMenu .tracks button.on small{position:absolute;left:12px;bottom:9px;color:#fff;font-size:15px;font-weight:700}
+/* asphalt with the places painted on it, the start line at the right */
+body #rcMenu .cars.mine{margin:0 -16px;padding:11px 34px 11px 16px;gap:12px!important;background:linear-gradient(#f3f4f6 0 3px,#0000 3px calc(100% - 3px),#f3f4f6 calc(100% - 3px)),#2c2f34}body #rcMenu .cars.mine button{position:relative;border-radius:0;background:none;border:0;border-right:3px solid #ffffffb0;border-top:3px solid #ffffffb0;padding:3px 5px 5px!important}body #rcMenu .cars.mine button::after{content:"";position:absolute;right:0;bottom:0;width:26px;height:3px;background:#ffffffb0}
+body #rcMenu .cars.mine button.on{background:#ffffff26!important;color:#fff;border-color:#fff;box-shadow:inset 0 0 0 2px #fff}body #rcMenu .cars.mine .on small{color:#d7dce2}
+body #rcMenu .cars.mine button.on::after{display:none}
+body #rcMenu footer{position:sticky;bottom:0;z-index:3;margin:0 -16px;padding:8px 14px 9px 16px;background:#1a1d22}body #rcMenu footer::after{display:none}
+/* the button of the start is a traffic light */
+body #rcMenu footer .main{position:relative;padding-left:62px!important}body #rcMenu footer .main::before{content:"";position:absolute;left:12px;top:50%;width:42px;height:16px;margin-top:-8px;border-radius:9px;background:radial-gradient(circle at 8px 8px,#ff4a3d 4.5px,#0000 5px),radial-gradient(circle at 21px 8px,#ffd92e 4.5px,#0000 5px),radial-gradient(circle at 34px 8px,#35e567 4.5px,#0000 5px),#111}body #rcMenu footer .main .bi{display:none}
+@media(max-height:470px){body #rcMenu .box{gap:7px}body #rcMenu .tracks,body #rcMenu .tracks:has(button:nth-child(3):last-child){grid-auto-rows:minmax(54px,auto)}body #rcMenu .tracks button.on,body #rcMenu .tracks:has(button:nth-child(3):last-child) button.on{min-height:115px}body #rcMenu .cars.mine{padding-top:6px;padding-bottom:6px}body #rcMenu footer{padding-top:5px;padding-bottom:6px}body #rcMenu .box{gap:5px}}
+@media(max-width:700px){body #rcMenu .tracks,body #rcMenu .tracks:has(button:nth-child(3):last-child){grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr))!important}body #rcMenu .tracks button.on,body #rcMenu .tracks:has(button:nth-child(3):last-child) button.on{grid-row:1/4}body #rcMenu .tracks button,body #rcMenu .tracks:has(button:nth-child(3):last-child) button{grid-template-columns:34px minmax(0,1fr)}body #rcMenu .tracks button svg{width:34px!important}body #rcMenu .tracks b{font-size:12.5px}body #rcMenu .tracks button.on b{font-size:14.5px;max-width:48%}body #rcMenu .tracks button.on svg{max-width:52%}body #rcMenu footer .main{padding-left:14px!important}body #rcMenu footer .main::before{display:none}}
+
+/* the radio: a receiver. The stations stand on the scale, the needle is on yours, the knob is the loudness */
+body #radioWin .box{width:min(100%,900px);padding:0 20px 14px;border:2px solid #59616b;border-radius:16px 16px 22px 22px;background:linear-gradient(#2d3238,#1c2024 30%,#15181b);box-shadow:inset 0 2px 0 #ffffff30,0 16px 44px #000b}
+body #radioWin header{position:sticky;top:0;z-index:4;margin:0 -20px;padding:9px 12px 7px 20px;background:#2a2f35}body #radioWin header b{font-size:21px;letter-spacing:.02em}
+body #radioWin .st{position:relative;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin:0 -6px;padding:30px 8px 10px;border-radius:10px;border:3px solid #0a0c0e;background:repeating-linear-gradient(90deg,#23282d 0 1.5px,#0000 1.5px 1.5625%) 8px 9px/calc(100% - 16px) 12px no-repeat,linear-gradient(#f3efdf,#d8d2bd);box-shadow:inset 0 3px 10px #0007}
+body #radioWin .st::before{content:"";position:absolute;left:8px;right:8px;top:21px;height:2px;background:#23282d}
+body #radioWin .st button{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;min-height:76px!important;padding:7px 3px 4px!important;border:0;border-radius:6px;background:none!important;color:#23282d;text-align:center}body #radioWin .st button .bi{width:22px;height:22px;margin:0}body #radioWin .st span{justify-items:center}body #radioWin .st b{font-size:13.5px!important;line-height:1.12;font-weight:750}body #radioWin .st small{font-size:11.5px!important;line-height:1.15;opacity:.8}
+body #radioWin .st button::before{content:"";position:absolute;left:50%;top:-20px;width:2.5px;height:18px;margin-left:-1px;background:#23282d}
+body #radioWin .st button.on{color:#8f1f17}body #radioWin .st button.on b{font-weight:900}body #radioWin .st button.on::before{z-index:2;top:-29px;height:calc(100% + 28px);width:3px;background:#c8372c;box-shadow:0 0 5px #c8372c90;opacity:.9}body #radioWin .st button.on>*{position:relative;z-index:3;background:#e9e3d0;box-shadow:0 0 0 3px #e9e3d0}body #radioWin .st button.on>.bi{background:currentColor;box-shadow:none}
+body #radioWin .set{position:relative;align-items:center;min-height:64px;padding-left:82px}
+body #radioWin .set::before{content:"";position:absolute;left:4px;top:50%;width:60px;height:60px;margin-top:-30px;border-radius:50%;background:linear-gradient(#f3f4f6,#f3f4f6) 50% 6px/4px 17px no-repeat,radial-gradient(circle at 36% 28%,#6b737d,#2a2f35 62%,#14171a);box-shadow:0 0 0 3px #0a0c0e,0 0 0 5px #59616b,0 5px 10px #0009;transform:rotate(var(--turn,0deg));transition:transform .25s}
+body #radioWin .set:has([data-v="0.25"].on){--turn:-100deg}body #radioWin .set:has([data-v="0.75"].on){--turn:100deg}
+/* own songs are behind the lid of the cassette */
+body #radioWin .my{margin:0;padding:10px;border-radius:8px;border:3px solid #0a0c0e;background:#0f1215}body #radioWin h3{margin:0}
+@media(max-height:470px){body #radioWin .box{gap:8px}body #radioWin header{padding-top:6px;padding-bottom:5px}body #radioWin .st button{min-height:66px!important}}
+@media(max-width:700px){body #radioWin .st b{font-size:11.5px!important;overflow-wrap:anywhere;hyphens:auto}body #radioWin .st small{display:none}body #radioWin .st{padding-left:3px;padding-right:3px}body #radioWin .st button{padding:7px 1px 4px!important;min-height:62px!important}body #radioWin .set{padding-left:70px;gap:6px 10px}body #radioWin .set::before{width:50px;height:50px;margin-top:-25px}body #radioWin .lv button{padding:5px 9px;font-size:14px}}
+
+/* the smartphone: pages are applications with square icons, the camera in the frame */
+body #studyWin .st-tel{border-width:9px 26px;border-radius:40px;grid-template-columns:92px minmax(0,1fr)!important;position:relative}
+body #studyWin .st-tel nav{grid-auto-rows:minmax(0,1fr);gap:3px;padding:7px 4px;background:#0d1013}
+body #studyWin .st-tel nav button{position:relative;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;gap:2px;padding:0;font-size:12px;font-weight:600;line-height:1.1;background:none!important;color:var(--text)!important}
+body #studyWin .st-tel nav button::before{content:"";grid-area:1/1;height:100%;max-height:42px;aspect-ratio:1.15;border-radius:28%;background:linear-gradient(#3b434d,#262c33);box-shadow:inset 0 1px 0 #ffffff2e}body #studyWin .st-tel nav button .bi{grid-area:1/1;position:relative;margin:0;width:21px;height:21px}
+body #studyWin .st-tel nav button.on::before{background:#f3f4f6}body #studyWin .st-tel nav button.on .bi{color:#111}body #studyWin .st-tel nav button.on{font-weight:800}
+@media(max-height:350px){body #studyWin .st-tel{border-width:6px 14px;border-radius:28px}body #studyWin .st-tel nav button{font-size:11.5px}body #studyWin .st-tel nav button .bi{width:18px;height:18px}}
+
+/* the map: a sheet that was folded, with a compass */
+#bigMap .lk-fold{position:absolute;inset:0;z-index:1!important;pointer-events:none;background:linear-gradient(90deg,#0000 calc(25% - 22px),#0000004d 25%,#ffffff14 calc(25% + 1px),#0000 calc(25% + 26px),#0000 calc(50% - 26px),#ffffff12 50%,#00000052 calc(50% + 1px),#0000 calc(50% + 24px),#0000 calc(75% - 22px),#0000004d 75%,#ffffff14 calc(75% + 1px),#0000 calc(75% + 26px)),linear-gradient(#0000 calc(50% - 20px),#0000004d 50%,#ffffff12 calc(50% + 1px),#0000 calc(50% + 24px));box-shadow:inset 0 0 0 8px #e9e6dd,inset 0 0 0 9.5px #1d2226,inset 0 0 0 11px #e9e6dd99}
+#bigMap .lk-rose{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:54px;width:74px;height:74px;pointer-events:none;color:#e9e6dd;filter:drop-shadow(0 1px 4px #000)}#bigMap:has(.card:not([hidden])) .lk-rose{display:none}@media(max-width:700px){#bigMap:has(aside.on) .lk-rose{display:none}#bigMap .lk-rose{width:58px;height:58px}}
+
+/* the settings: a panel pulled out from the right edge, so that the game is seen while it is being set up */
+body #padPanel:not([hidden]){padding:0;place-items:stretch end;overflow:hidden;background:linear-gradient(90deg,#08090b30,#08090ba0)!important}
+body #padPanel .box{display:grid;grid-template:auto/92px minmax(0,1fr)!important;align-content:start;width:min(100%,690px)!important;height:100%;max-height:none;padding:0 max(16px,env(safe-area-inset-right)) 14px 0!important;gap:0 16px!important;border:0!important;border-left:3px solid #6c747e!important;border-radius:0!important;box-shadow:-14px 0 40px #000a}
+body #padPanel .box::before{content:"Настройки";grid-area:1/2;position:sticky;top:0;z-index:2;padding:15px 0 11px;background:var(--panel);font-size:21px;font-weight:850;line-height:1.15}
+body #padPanel .box>header{display:contents}body #padPanel .box>header [data-do=close]{grid-area:1/2;position:sticky;top:8px;z-index:3;justify-self:end;align-self:start;min-height:42px!important}
+body #padPanel .tabs{grid-area:1/1/40/2;position:sticky;top:0;align-self:start;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;gap:8px!important;padding:14px 8px!important;border-radius:0!important;background:#0a0c0e!important}.upright #padPanel .tabs{height:100vw!important}
+body #padPanel .tabs button{flex:0 1 92px;display:grid;justify-items:center;align-content:center;gap:6px;padding:4px!important;font-size:14px!important;border-radius:14px!important}body #padPanel .tabs button .bi{display:block!important;margin:0!important;width:26px;height:26px}
+body #padPanel .box>section{grid-column:2;gap:0!important}body #padPanel .box>section .row,body #padPanel .box>section .slide{padding:5px 0;border-top:1px solid #ffffff17}body #padPanel .box>section .quick{padding:0 0 9px}
+@media(max-width:900px) and (min-width:701px){body #padPanel .seg button{padding:5px 4px!important;font-size:13.5px!important}body #padPanel .seg button .bi{margin:0 4px 0 0!important}body #padPanel .row{grid-template-columns:minmax(0,33%) minmax(0,1fr)!important;font-size:15.5px!important}body #padPanel .seg:has(>:nth-child(5)) button{flex-direction:column;gap:2px!important;font-size:12.5px!important;padding:4px 1px!important;min-width:0}body #padPanel .seg:has(>:nth-child(5)) .bi{margin:0!important}body #padPanel .slide small{font-size:12px!important}}
+@media(max-width:700px){body #padPanel .box{grid-template-columns:78px minmax(0,1fr)!important;gap:0 12px!important;padding-right:12px!important}body #padPanel .row:not(.slide){grid-template-columns:minmax(0,1fr)!important;gap:3px!important;min-height:0}body #padPanel .tabs button{font-size:12.5px!important}}
+
+/* the gym: the floor of the hall with its lines, above the buttons of the scoreboard */
+body #sportWin .box{padding:0 18px 12px!important;border:0;border-radius:10px;background:#101316}
+body #sportWin header{position:sticky;top:0;z-index:4;margin:0 -18px;padding:8px 12px 8px 18px;background:#101316}
+body #sportWin :is(.games,.gm){position:relative;margin:0 -18px;padding:20px 26px;gap:10px;background:linear-gradient(90deg,#0000 calc(50% - 1.5px),#ffffffc0 0 calc(50% + 1.5px),#0000 0),radial-gradient(circle at 50% 50%,#0000 60px,#ffffffc0 60.5px 63px,#0000 63.5px),radial-gradient(circle at 0 50%,#0000 74px,#ffffffc0 74.5px 77px,#0000 77.5px),radial-gradient(circle at 100% 50%,#0000 74px,#ffffffc0 74.5px 77px,#0000 77.5px),repeating-linear-gradient(90deg,#1b4f86 0 34px,#1d558f 34px 68px);box-shadow:inset 0 0 0 8px #173f6b,inset 0 0 0 10.5px #ffffffc0}
+body #sportWin :is(.games,.gm) button{border-radius:12px;background:#0f2f52e0;color:#fff}body #sportWin :is(.games,.gm) button.on{background:#fff;color:#111}body #sportWin :is(.games,.gm) button:disabled:not(.on){opacity:.75}
+body #sportWin .set{padding:9px 12px;border-radius:6px;border:3px solid #3a4047;background:#050607;justify-content:space-between}body #sportWin .set .lv{gap:3px}body #sportWin .set button{border-radius:3px;background:none;color:#8e969f;font-weight:700}body #sportWin .set button.on{background:#0f2a1c;color:#7dffb0;box-shadow:0 0 0 1px #7dffb060;text-shadow:0 0 9px #7dffb090}
+body #sportWin .end{background:#101316}
+
+/* playing together: a corridor with doors, behind each a room */
+body #rooms .box{width:min(100%,820px);border-radius:8px;border-color:#59616b;padding:0 20px 18px;background:linear-gradient(#0000 calc(100% - 20px),#0b0d0f calc(100% - 20px)),linear-gradient(#272c33,#1d2126)}
+body #rooms header{position:sticky;top:0;z-index:3;margin:0 -20px;padding:10px 12px 10px 20px;background:#0f1215;border-bottom:3px solid #59616b}
+body #rooms .rows{grid-template-columns:repeat(2,minmax(0,210px));gap:22px;padding-top:4px}
+body #rooms :is(.rows,.live) button{position:relative;box-sizing:border-box;border:4px solid #8b7a66;border-bottom:0;border-radius:4px 4px 0 0;background:linear-gradient(#0000,#0000) padding-box,linear-gradient(90deg,#5c4433,#6d5140 50%,#5c4433);box-shadow:inset 0 0 0 2px #0005,0 8px 0 -3px #0006}
+body #rooms :is(.rows,.live) button::after{content:"";position:absolute;right:9px;top:57%;width:9px;height:9px;border-radius:50%;background:#e9d9ab;box-shadow:0 0 0 2px #0004}
+body #rooms .rows button{min-height:148px;align-content:start;padding:14px 24px 14px 14px}body #rooms .rows b{line-height:1.15}body #rooms .rows small{color:#eadfd3}
+/* the common room stands open: light falls out of it */
+body #rooms .rows [data-r=common]{background:linear-gradient(100deg,#5c4433 0 9%,#f7e9c6 9.5%,#e8d3a0 88%,#5c4433 88.5%);color:#22190f;padding-left:28px;padding-right:34px}body #rooms .rows [data-r=common] small{color:#4b3b28}body #rooms .rows [data-r=common]::after{display:none}
+body #rooms .live{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y}body #rooms .live button{flex:0 0 142px;display:grid;align-content:start;gap:6px;min-height:128px;padding:11px 20px 11px 11px;white-space:normal}body #rooms .live b{flex:none;font-size:15.5px;line-height:1.15;padding:4px 7px;border-radius:3px;background:#f3f4f6;color:#111}body #rooms .live small{display:block;color:#eadfd3;white-space:normal;font-size:13px}body #rooms .live i{justify-self:start}
+@media(max-height:470px){body #rooms .rows button{min-height:112px;padding-top:9px;padding-bottom:9px}body #rooms .box{gap:10px}body #rooms header{padding-top:6px;padding-bottom:6px}body #rooms .live button{min-height:104px}}
+
+/* the tournament: stairs up to the cup */
+body #cupBox .box{background:radial-gradient(70% 90% at 92% 10%,#ffd76626,#0000),var(--panel);border-radius:10px}
+body #cupBox .ladder{align-items:end;gap:0!important;padding-top:4px}body #cupBox .ladder>div{--n:0;position:relative;box-sizing:border-box;align-content:start;border:0;border-top:5px solid #59616b;border-radius:0;background:linear-gradient(90deg,#0004,#0000 8%),#22272e;padding:7px 7px calc(7px + var(--n)*var(--st,13px))}
+body #cupBox .ladder>:nth-child(2){--n:1}body #cupBox .ladder>:nth-child(3){--n:2}body #cupBox .ladder>:nth-child(4){--n:3}body #cupBox .ladder>:nth-child(5){--n:4}body #cupBox .ladder>:nth-child(6){--n:5}body #cupBox .ladder>:nth-child(7){--n:6}body #cupBox .ladder>:nth-child(8){--n:7}
+body #cupBox .ladder .won{border-color:#ffd766}body #cupBox .ladder .now{border-color:#fff;background:#f3f4f6}body #cupBox .ladder .pic{width:min(100%,92px);justify-self:center}
+@media(max-height:470px){body #cupBox .ladder{--st:7px}body #cupBox .ladder .pic{width:min(100%,64px)}}@media(max-height:350px){body #cupBox .box>p{display:none}}
+
+/* the choice for a fight: a poster, the two chosen ones are large and face each other */
+body #choose{background:repeating-conic-gradient(from 0deg at 50% 42%,#ffffff07 0 6deg,#0000 6deg 12deg),linear-gradient(100deg,#20262e 0 49.8%,#381a1a 50.2%)}
+.phone:not(.upright) #choose:not([hidden])::before{background:linear-gradient(100deg,#20262e 0 49.8%,#381a1a 50.2%)!important}
+body #choose:not(.cupMode) :is(#select0,#select1):has(>:nth-child(3)) .chosen{grid-area:1/1/3/3;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 5px!important;font-size:17px!important;font-weight:850;overflow:hidden}body #choose:not(.cupMode) #select1:has(>:nth-child(3)) .chosen{grid-column:-3/-1}
+body #choose:not(.cupMode) :is(#select0,#select1):has(>:nth-child(3)) .chosen canvas{flex:1;min-height:0;height:0;max-height:none;width:100%;object-fit:cover;object-position:50% 25%;margin:0 0 3px}
+@media(min-width:641px){.phone:not(.upright) #choose:not([hidden]){column-gap:58px}}@media(max-width:640px){.phone:not(.upright) #choose:not([hidden]){column-gap:40px}body #choose::after{font-size:18px!important;padding:3px 6px!important}}
+body #choose:not(.cupMode):has(#select1:not([hidden]))::after{content:"VS";grid-column:1/-1;grid-row:4;align-self:center;justify-self:center;z-index:2;padding:5px 11px;border-radius:9px;background:#f3f4f6;color:#111;font-size:25px;font-weight:900;font-style:italic;box-shadow:0 4px 14px #000b;pointer-events:none}
+body:not(.phone) #choose::after,.upright #choose::after{display:none}
+
+/* the canteen: trays on the counter */
+body #studyWin .box:has(>.st-menu){border-radius:8px;border-color:#59616b;background:linear-gradient(#15181c 0 62%,#8c939c 62% 63%,#4b525b 63%)}
+body #studyWin .st-menu button{border:6px solid #b4bbc4;border-radius:26px;background:linear-gradient(#e6e9ed,#d3d8de);color:#15181c;box-shadow:inset 0 3px 8px #0004,0 7px 12px #0009}body #studyWin .st-menu button small{color:#3f464e}
+
+/* the profile: a student's pass on a ribbon */
+body #reg form{position:relative;border-radius:16px!important;padding-top:44px!important}body #reg form::before{content:"";position:absolute;left:50%;top:14px;width:62px;height:13px;margin-left:-31px;border-radius:8px;background:#050607;box-shadow:inset 0 2px 3px #000,0 0 0 2px #59616b}
+body #reg:not(.gate) form::after{content:"";position:absolute;right:20px;top:40px;width:64px;height:76px;border-radius:4px;border:3px solid #f3f4f6;background:#d9dde2 var(--face) center top/cover}body #reg:not(.gate) form header{min-height:52px;padding-right:86px}
+
+/* the people in the game and the talk: a sheet from the left edge, the campus stays in sight */
+body #netPanel:not([hidden]){padding:0;place-items:stretch start;background:linear-gradient(90deg,#08090ba0,#08090b30)!important}body #netPanel .box{width:min(100%,690px)!important;height:100%;border:0!important;border-right:3px solid #6c747e!important;border-radius:0!important;align-content:start}
+
+/* the line of the mission when it is folded: the sign and, during the mission, the count */
+body #misBar.fold{min-width:50px;min-height:50px;max-width:none!important;padding:0 13px;justify-content:center;border-radius:25px;gap:8px}body #misBar.fold>span{display:none!important}body #misBar.fold em{margin:0}body #misBar.fold:has(em:empty){width:50px;padding:0}
+body #rooms form{padding-top:6px}
+.phone.dashed:not(.upright) #misBar:not(.fold){max-width:calc(100% - 540px)!important}@media(max-width:700px){body.phone:not(.upright) #misBar:not(.fold) em{display:none}.phone.dashed:not(.upright) #misBar:not(.fold){max-width:calc(100% - 422px)!important}}
+@media(max-width:1100px){body:not(.phone) #jobPill{bottom:78px}}
+/* the gallery: a picture in a gilded frame on the wall, the way out where it always is */
+#studyWin .gal-view{position:relative}.gal-view figure{background:radial-gradient(80% 90% at 50% 12%,#5b4a43,#2b2322)}.gal-view img{width:auto;height:auto;max-width:100%;max-height:100%;box-sizing:border-box;border:9px solid #b9985a;border-style:ridge;box-shadow:0 10px 22px #000b}.gal-view section{padding-top:64px}#studyWin .gal-view nav [data-x]{position:absolute;right:12px;top:10px;flex:none}#studyWin .gal-view nav [data-n]{flex:1}
+/* ---------- the quiet screen (hud.js) ---------- */
+/* the first screen: a picture and a word */
+.intro button,.intro #start,.intro #netBtn,.intro #raceBtn,.intro #cup,.intro #duel,.intro #regBtn,.intro #outBtn,.intro #allBtn{grid-template-columns:auto auto auto!important;font-size:clamp(15px,2.7vh,21px)!important;padding:clamp(4px,.85vh,9px) 0!important}
+.phone .intro button{min-height:38px!important}.phone .intro #start{min-height:44px!important}body.phone .intro h1{margin-bottom:6px!important}.intro #start{font-size:clamp(19px,3.7vh,29px)!important}.intro h1{font-size:clamp(40px,min(8vw,15vh),92px)!important}.intro .bi{width:1.35em!important;height:1.35em!important;margin-right:.7em!important}
+.intro #netBtn[data-live]::after{content:attr(data-live) " в игре";margin-left:.9em;padding:.12em .6em;border-radius:1em;background:#1f6b41;color:#fff;font-size:max(12px,.68em);font-weight:700;white-space:nowrap}
+/* the row at the top: the star, the menu, the bell, the mission */
+#topMore,#bell{width:44px!important;height:44px!important}#bell{position:relative;flex:none;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:#0d0f12d0;color:#fff;cursor:pointer;pointer-events:auto}#bell .bi{width:20px;height:20px;margin:0}#bell:active{background:#fff;color:#111}
+#bell em{position:absolute;right:-4px;top:-4px;display:none;min-width:19px;height:19px;box-sizing:border-box;padding:0 5px;border-radius:10px;background:#e0483c;color:#fff;font:800 12px/19px Golos,system-ui,sans-serif;text-align:center}#bell.new em{display:block}#bell.ring .bi{animation:bellRing .7s ease-out;transform-origin:50% 8%}@keyframes bellRing{0%,100%{transform:none}20%{transform:rotate(16deg)}45%{transform:rotate(-13deg)}70%{transform:rotate(7deg)}}
+#studyUI #topUI #lifeChip{min-height:44px}#studyUI #topUI #lifeChip.fold{display:flex;width:auto!important;min-width:0;padding:3px 12px 3px 4px;gap:7px}#lifeChip.fold :is(.m,small,.eat){display:none!important}#lifeChip.fold .ring{width:36px;height:36px}
+#bellSay{position:fixed;z-index:60;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 54px);max-width:min(330px,44vw);padding:7px 13px;border-radius:4px 14px 14px 14px;background:#0d0f12e0;color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;animation:bellSay .18s ease-out}.phone #bellSay{position:absolute}.whole #bellSay{left:max(26px,env(safe-area-inset-left))}#bellSay[hidden]{display:none}@keyframes bellSay{from{opacity:0;transform:translateY(-6px)}}
+#bellSay.mid{left:0;right:0;top:auto;bottom:max(14px,env(safe-area-inset-bottom));width:max-content;max-width:min(80vw,520px);margin:0 auto;border-radius:14px;background:#f3f4f6;color:#111}
+body:has(#bellSay:not([hidden]):not(.mid)) :is(#radioChip,#say:not(.typing)){visibility:hidden}body:has(#call:not([hidden]):not(.big)) #bellSay:not(.mid){top:calc(max(12px,env(safe-area-inset-top)) + 116px)}
+/* the news: a tape that hangs from the bell */
+#bellWin{padding:0!important;place-items:start!important;background:#08090b66!important}body #bellWin .box{position:relative;width:min(92%,400px);height:auto;max-height:calc(100% - 10px);margin:0 0 0 max(46px,env(safe-area-inset-left));padding:0 0 16px;gap:0;overflow:auto;border:0;border-radius:0;background:#f1eee6;color:#1b1d20;box-shadow:0 12px 40px #000b;--zig:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 8px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 8px repeat-x}
+#bellWin header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;margin:0!important;padding:8px 10px 8px 18px!important;background:#f1eee6!important;border-bottom:2px dashed #a9a497}#bellWin header b{font-size:18px;color:#111}#bellWin header button{min-height:40px;padding:5px 13px;background:#111!important;color:#fff!important}
+#bellWin .tape>*{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;min-height:44px;margin:0;padding:8px 16px 8px 18px;box-sizing:border-box;border:0;border-bottom:1px solid #d5d0c3;border-radius:0;background:none;color:#1b1d20;font-size:14.5px;line-height:1.3;text-align:left}#bellWin .tape .bi{width:20px;height:20px;margin:0}#bellWin .tape small{color:#6b675d;font-size:12.5px;white-space:nowrap}#bellWin .tape .fresh span{font-weight:750}#bellWin .tape button{cursor:pointer}#bellWin .tape button span{text-decoration:underline;text-decoration-color:#a9a497;text-underline-offset:3px}#bellWin .tape button:hover{background:#e4dfd2}#bellWin .none{display:block;padding:18px;color:#6b675d}
+/* the mission stands right after the bell, on a computer too */
+body #misBar:not(#x),body.phone #misBar:not(#x){left:calc(max(14px,env(safe-area-inset-left)) + var(--tl,190px) + 8px)!important;transform:none!important;max-width:min(340px,calc(100% - var(--tl,190px) - 190px))!important}body.whole #misBar:not(#x){left:calc(max(26px,env(safe-area-inset-left)) + var(--tl,190px) + 8px)!important}body #misBar.fold{min-width:44px;min-height:44px}body #misBar.fold:has(em:empty){width:44px}
+/* under the map: how many play, and for a few seconds where you are */
+.phone #online{top:61px}.mini #place{transition:opacity .5s;padding-left:0}.mini #place.gone{opacity:0}
+#online{position:absolute;left:5px;top:91px;display:flex;align-items:center;gap:5px;height:30px;padding:0 10px 0 8px;border:0;border-radius:15px;background:#0d0f12b8;color:#fff;font:750 14px/1 Golos,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;pointer-events:auto}#online::before{content:"";position:absolute;inset:-7px -6px}#online .bi{width:17px;height:17px;margin:0}#online b:empty{display:none}#online.unread::after{content:"";position:absolute;right:-2px;top:-2px;width:11px;height:11px;border-radius:50%;background:#e0483c}
+/* the work nearby: a word at first, then only the broom */
+#jobPill{bottom:max(14px,env(safe-area-inset-bottom))!important}#jobPill.fold{width:46px;height:46px;min-height:0!important;padding:0!important;font-size:0!important;display:grid;place-items:center}#jobPill.fold[hidden]{display:none}#jobPill.fold .bi{width:22px;height:22px;margin:0}
+/* the only button for what is near */
+#actPill{position:fixed;z-index:11;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:9px;min-height:46px;max-width:min(60vw,420px);padding:5px 18px 5px 7px;border:0;border-radius:24px;background:#f3f4f6;color:#111;font-size:16px;font-weight:750;white-space:nowrap;cursor:pointer}#actPill[hidden]{display:none}#actPill kbd{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#111;color:#fff;font:800 17px/1 Golos,system-ui,sans-serif}#actPill .bi{width:22px;height:22px;margin:0}#actPill span{overflow:hidden;text-overflow:ellipsis}
+[data-act=st] #studyPill,[data-act=sit] #sitMeet,[data-act=ride] #rideMeet,[data-act=sama] #samaMeet,[data-act=gal] #galMeet,[data-act=mis] #misPill,body:not([data-act=""]) #note.near,.acting #mechCar{display:none!important}
+.acting :is(#jobPill,#studyPill,#misPill,#sitMeet,#rideMeet,#samaMeet,#galMeet,#arenaMeet,#npcMeet,#meet){bottom:70px!important}
+body #inspect{display:none!important}
+/* the round button on a phone says what it will do */
+.padbtn.act .bi{position:absolute;inset:0;margin:auto;width:46%;height:46%}.padbtn.act svg{display:none}#pads .padbtn.act{opacity:1;background:#f3f4f6!important;color:#111!important;text-shadow:none}#pads .padbtn.act::after{content:attr(data-say)!important;position:absolute;left:50%;top:auto;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:104px;padding:4px 7px;border-radius:8px;background:#0b0d10e6;color:#fff;font:650 12px/1.15 Golos,system-ui,sans-serif;text-align:center;white-space:normal;pointer-events:none}
+/* nobody has touched the buttons for a while: they step back */
+#pads>*,.actions,#talk{transition:opacity .5s}body.calm:not(.mech-driving):not(.mech-riding) #pads:not(.edit):not(.cine)>.padbtn:not(.act):not(.on):not(.down){opacity:calc(var(--pad)*.5)}.calm .actions:not(:hover){opacity:.4}.fighting.calm #pads>.padbtn,.racing.calm #pads>.padbtn{opacity:var(--pad)!important}
+/* the explaining words are gone from the menus */
+#topWin .tiles small,#chooseAbout,#radioWin .st small,#cupBox .box>p,#rooms .big small:empty,#studyWin .st-acts+p,#tuneBox .about .hint,#misWin article.shut p span,#misWin .task>p>span{display:none!important}
+#lifeWin dd .bi{width:13px;height:13px;margin:0 1px 0 0;vertical-align:-1px;color:#ffd766}
+#topUI #lifeChip .ring .bi{width:20px;height:20px}
+#sportWin :is(.games,.gm) small{display:none}#sportWin .box{overflow-x:hidden}
+@media(max-width:700px){body.mech-driving #misBar:not(#x):not(.fold){max-width:calc(100% - var(--tl,150px) - 268px)!important}body.mech-driving #misBar:not(.fold) :is(.mi,small){display:none}}
+body:has(:is(.win,.rcwin,#padPanel,#garage,#reg,#netPanel):not([hidden])) #online{visibility:hidden}
+body:not(.phone) #padPanel .row{grid-template-columns:minmax(0,40%) minmax(0,1fr)!important}
+/* a computer: the two portraits leave room for the places and the button */
+body:not(.phone) #choose:not(.cupMode) :is(#select0,#select1):has(>:nth-child(3)) .chosen{height:clamp(150px,24vh,230px);align-self:start}
+body.racing:has(#padPanel:not([hidden])) #pads,body.fighting:has(#padPanel:not([hidden])) #pads{visibility:hidden}#topPlus{top:58px!important}
+#padPanel .seg:has(>:nth-child(5)){display:flex!important}#padPanel .seg:has(>:nth-child(5)) button{flex:1 1 auto;flex-direction:column;gap:2px!important;min-width:0;font-size:12.5px!important;padding:4px 1px!important}#padPanel .seg:has(>:nth-child(5)) .bi{margin:0!important}
+:is(.mech-driving,.mech-riding) #jobPill{display:none!important}
+#rcMenu .box{overflow-x:hidden!important}
 </style><style>#load{position:fixed;inset:0;z-index:40;background:#0b1720;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
 #load b{font:1000 clamp(44px,13vw,96px)/1 system-ui;letter-spacing:-.05em;color:#fff9e9}#load p{margin:0;color:#d3dadf;font-size:16px}
 #load div{width:min(70vw,340px);height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}#load i{display:block;height:100%;width:2%;background:#f3f4f6;transition:width .3s}</style>
@@ -1076,7 +1362,7 @@ body:has(#spAsk:not([hidden])) :is(#pads,#meet,.actions){visibility:hidden}
 })();
 </script>
 <script>
-const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 33439, "43052ef0"], ["music.js", 4893, "d4195778"], ["netbus.js", 8575, "fe9aa7e3"], ["heads.js", 14398, "5e515837"], ["wardrobe.js", 52929, "e8313a74"], ["facebase.js", 33621, "7d158001"], ["cars.js", 38544, "8320bf09"], ["retro.js", 32200, "c9ac8d3a"], ["newcars.js", 12600, "2c160b83"], ["carlook.js", 6123, "59d572f9"], ["bike.js", 15736, "71b7039c"], ["wreck.js", 12579, "e42a88ab"], ["engines.js", 6319, "66972bf9"], ["world.js", 47307, "6c78f3ed"], ["reliefdata.js", 242198, "74703739"], ["relief.js", 9543, "360dfdd0"], ["bath.js", 37403, "1a68adc8"], ["icehall.js", 17335, "c2114adb"], ["mfk.js", 5161, "9078f729"], ["samarkand.js", 21793, "ed8ab098"], ["shkola.js", 4434, "0a06ad8e"], ["lavki.js", 667, "9b214863"], ["mesta.js", 3402, "44926999"], ["krasny.js", 8103, "732a5387"], ["derevo.js", 21379, "5c6306c6"], ["placedata.js", 61083, "ff4cf4b5"], ["yasplan.js", 27, "bcd8e302"], ["land.js", 16306, "d535cadd"], ["polenovo.js", 22187, "6be9ad1d"], ["polmesta.js", 444, "6c10c1ca"], ["yasnaya.js", 39375, "5decde09"], ["stol.js", 1100, "cd88da51"], ["rooms.js", 5010, "9b0655b3"], ["malahovo.js", 14519, "7b461b90"], ["mech.js", 93927, "60fea6ab"], ["town.js", 296227, "e637ca2d"], ["north.js", 104187, "7a6fddf5"], ["campus.js", 48298, "970d994f"], ["game.js", 1946329, "175c19da"]];
+const FILES=[["three.min.js", 634426, "19cd3bc7"], ["images-1.js", 2212904, "25816011"], ["images-2.js", 1866271, "ea4487d1"], ["heroes-1.js", 2658359, "bcff94da"], ["heroes-2.js", 2658359, "62334aec"], ["heroes-3.js", 2658359, "5b62547a"], ["heroes-4.js", 2658359, "617ea996"], ["heroes-5.js", 2658351, "a4d4962a"], ["heroes.js", 2374760, "1b9c8905"], ["software.js", 7486, "1ff5bf73"], ["phone.js", 34302, "18a24308"], ["music.js", 4893, "d4195778"], ["netbus.js", 8575, "fe9aa7e3"], ["heads.js", 14398, "5e515837"], ["wardrobe.js", 53439, "869bb7d7"], ["facebase.js", 33621, "7d158001"], ["cars.js", 39550, "b3cfe8e0"], ["retro.js", 32200, "c9ac8d3a"], ["newcars.js", 12600, "2c160b83"], ["carlook.js", 6123, "59d572f9"], ["bike.js", 15736, "71b7039c"], ["wreck.js", 12579, "e42a88ab"], ["engines.js", 6319, "66972bf9"], ["world.js", 47526, "c7c66dfe"], ["reliefdata.js", 242198, "74703739"], ["relief.js", 9543, "360dfdd0"], ["bath.js", 37469, "237c8428"], ["icehall.js", 17335, "c2114adb"], ["mfk.js", 5161, "9078f729"], ["samarkand.js", 21863, "c53381d5"], ["shkola.js", 4434, "0a06ad8e"], ["lavki.js", 667, "9b214863"], ["mesta.js", 3402, "44926999"], ["krasny.js", 8103, "732a5387"], ["mcneil.js", 15138, "2ad403ee"], ["bolnica.js", 7174, "f0773cca"], ["derevo.js", 23278, "8ae39f3e"], ["redko.js", 1483, "ce8dab0e"], ["oblik.js", 22910, "f9a71701"], ["placedata.js", 61083, "ff4cf4b5"], ["yasplan.js", 206335, "13b794d4"], ["land.js", 17364, "a370188c"], ["polenovo.js", 21275, "ede63cbe"], ["polles.js", 57014, "328b7f9e"], ["polmesta.js", 15395, "48aae20a"], ["yasnaya.js", 46514, "01cfae14"], ["horsedata.js", 224271, "060e99bf"], ["stol.js", 1100, "78caf747"], ["rooms.js", 5715, "952a1cdf"], ["malahovo.js", 14519, "7b461b90"], ["mech.js", 100775, "7203071b"], ["town.js", 296227, "e637ca2d"], ["north.js", 106898, "abf44733"], ["campus.js", 44059, "a5c1d214"], ["game.js", 2119992, "1e54cae6"]];
 (()=>{const bar=document.getElementById('loadBar'),text=document.getElementById('loadText'),total=FILES.reduce((s,f)=>s+f[1],0);let got=0,failed=false;
 const fail=()=>{if(failed)return;failed=true;text.textContent='Не удалось загрузить игру. Проверь интернет и обнови страницу.'};
 addEventListener('error',e=>{if(e.message&&document.getElementById('load')?.hidden===false)fail()});

@@ -3,8 +3,8 @@
 // The far picture is taken of the model itself from eight sides at the start; it turns to the camera and costs two triangles.
 // The nearest trees (as many as the device can carry) are replaced by the models; between the two there is a soft change.
 // DEREVO.reach(kind,h): how far the crown goes from the trunk, metres.
-const DEREVO={on:false,mats:[],kinds:{},cells:new Map(),R:{value:40},count:0,WIDE:{lipa:.34,dub:.43,bereza:.21,iva:.4,tuya:.11,el:.22,yablonya:.62},
- reach:(k,h)=>(DEREVO.WIDE[k]||.35)*h,plant:()=>false,step(){},start(){}};
+const DEREVO={on:false,mats:[],summer:[],kinds:{},cells:new Map(),R:{value:40},count:0,WIDE:{lipa:.34,dub:.43,bereza:.21,iva:.4,tuya:.11,el:.22,yablonya:.62},
+ reach:(k,h)=>(DEREVO.WIDE[k]||.35)*h,plant:()=>false,grove:()=>false,step(){},start(){}};
 DEREVO.init=({T,renderer,photo,ready,FAST})=>{
  if(!renderer.isWebGLRenderer||!renderer.capabilities.isWebGL2)return;
  DEREVO.on=true;
@@ -74,16 +74,22 @@ DEREVO.init=({T,renderer,photo,ready,FAST})=>{
 if(relK.x>.5)tW.y+=relH(tO)-REFH;
 #endif
 `,noise='fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))',EDGE='4.',EYE='(-viewMatrix[3].xyz*mat3(viewMatrix))';   // three.js hands cameraPosition only to lit materials
+ // world.js paints every card gold in autumn; bark and needles take their own colour back
+ const KEEP=(f,when)=>f.replace('#include <alphatest_fragment>','vec3 tOwn=diffuseColor.rgb;\n#include <alphatest_fragment>').replace('#include <specularmap_fragment>',`if(${when})diffuseColor.rgb=tOwn;\n#include <specularmap_fragment>`);
  const nearMat=new T.MeshBasicMaterial({map:sheet,vertexColors:true,alphaTest:.42,side:T.DoubleSide,toneMapped:false,color:'#dfe6d2'});nearMat.userData.tree=true;
  const state=typeof WORLD!=='undefined'?WORLD.state:new Float32Array(4);
  nearMat.onBeforeCompile=s=>{s.uniforms.uNear=DEREVO.R;s.uniforms.uSeason={value:state};
-  s.vertexShader='uniform vec4 uSeason;varying float vD,vE;attribute vec3 leaf;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 tC=${EYE};vec2 tO=instanceMatrix[3].xz;vD=distance(tO,tC.xz);
+  s.vertexShader='uniform vec4 uSeason;varying float vD,vE,vT;attribute vec3 leaf;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 tC=${EYE};vec2 tO=instanceMatrix[3].xz;vD=distance(tO,tC.xz);
+float tCell=floor((1.-uv.y)*4.)*4.+floor(uv.x*4.);vT=uSeason.y>.5&&(tCell>6.5&&tCell<10.5||tCell>12.5&&tCell<13.5)?1.:0.;
+#ifdef USE_INSTANCING_COLOR
+if(tCell>7.5&&tCell<10.5)vColor.rgb*=dot(instanceColor,vec3(.3333))/max(instanceColor,vec3(.02));
+#endif
 if(uSeason.x>.5&&uv.y<.5&&uv.y>.25&&uv.x>.75||uSeason.x>.5&&uv.y<.25&&uv.x<.25)transformed*=0.;
 vec4 tW=instanceMatrix*vec4(transformed,1.);vE=dot(leaf,leaf)<.1?1.:abs(dot(normalize(mat3(instanceMatrix)*leaf),normalize(tC-tW.xyz)));
 ${LIFT.replace('REFH','relK.y')}vec4 mvPosition=viewMatrix*tW;gl_Position=projectionMatrix*mvPosition;`);
-  s.fragmentShader='uniform float uNear;varying float vD,vE;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader='uniform float uNear;varying float vD,vE,vT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
 if(vE<.24)discard;
-if(vD>uNear-${EDGE}&&(uNear-vD)/${EDGE}<${noise})discard;`)};
+if(vD>uNear-${EDGE}&&(uNear-vD)/${EDGE}<${noise})discard;`);s.fragmentShader=KEEP(s.fragmentShader,'vT>.5')};
  const bakeMat=new T.MeshBasicMaterial({map:sheet,vertexColors:true,alphaTest:.42,side:T.DoubleSide,toneMapped:false,fog:false});
  bakeMat.onBeforeCompile=s=>{s.vertexShader='varying float vE;attribute vec3 leaf;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvE=dot(leaf,leaf)<.1?1.:abs(dot(leaf,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)));');s.fragmentShader='varying float vE;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vE<.24)discard;');s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor=vec4(sqrt(clamp(gl_FragColor.rgb,0.,1.)),1.);}')};
  const atlas=new T.WebGLRenderTarget(CELL*N,CELL*FULL,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,depthBuffer:true});atlas.texture.anisotropy=FAST?1:4;
@@ -96,9 +102,9 @@ vec4 tW=vec4(tO3+vec3(tD.y,0.,-tD.x)*(position.x*uWide*length(instanceMatrix[0].
 ${LIFT.replace('REFH',ref)}vec4 mvPosition=modelViewMatrix*tW;gl_Position=projectionMatrix*mvPosition;`;   // viewMatrix is not given to depth materials
  const HEAD='varying vec2 vA,vB;varying float vMix,vD;\n',SUN={value:new T.Vector2(.5,.8)};
  NAMES.forEach((name,row)=>{const m=new T.MeshBasicMaterial({map:atlas.texture,alphaTest:.45,toneMapped:false,color:'#dfe6d2',side:T.DoubleSide}),w={value:WD[name]},r={value:FULL-1-row};
-  m.onBeforeCompile=s=>{s.uniforms.uNear=DEREVO.R;s.uniforms.uWide=w;s.uniforms.uRow=r;s.vertexShader='uniform float uWide,uRow;\n'+HEAD+s.vertexShader.replace('#include <project_vertex>',TURN('('+EYE+').xz-tO','relK.y'));
-   s.fragmentShader='uniform float uNear;\n'+HEAD+s.fragmentShader.replace('#include <map_fragment>',`if(vD<uNear&&(uNear-vD)/${EDGE}>=${noise})discard;
-vec4 tT=mix(texture2D(map,vA),texture2D(map,vB),vMix);tT.rgb*=tT.rgb;diffuseColor.rgb*=tT.rgb;diffuseColor.a*=tT.a;`)};
+  m.onBeforeCompile=s=>{s.uniforms.uNear=DEREVO.R;s.uniforms.uWide=w;s.uniforms.uRow=r;s.uniforms.uSeason={value:state};s.vertexShader='uniform float uWide,uRow;\n'+HEAD+s.vertexShader.replace('#include <project_vertex>',TURN('('+EYE+').xz-tO','relK.y'));
+   s.fragmentShader='uniform float uNear;uniform vec4 uSeason;\n'+HEAD+s.fragmentShader.replace('#include <map_fragment>',`if(vD<uNear&&(uNear-vD)/${EDGE}>=${noise})discard;
+vec4 tT=mix(texture2D(map,vA),texture2D(map,vB),vMix);tT.rgb*=tT.rgb;diffuseColor.rgb*=tT.rgb;diffuseColor.a*=tT.a;`);s.fragmentShader=KEEP(s.fragmentShader,`uSeason.y>.5&&fract(vA.y*${FULL}.)<${({lipa:.19,dub:.22,bereza:.17,iva:.15,yablonya:.22})[name]||'2.'}`)};
   const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:atlas.texture,alphaTest:.45,side:T.DoubleSide});
   d.onBeforeCompile=s=>{s.uniforms.uWide=w;s.uniforms.uRow=r;s.uniforms.uSun=SUN;s.vertexShader='uniform float uWide,uRow;uniform vec2 uSun;\n'+HEAD+s.vertexShader.replace('#include <project_vertex>',TURN('uSun','relS.x'));
    s.fragmentShader=HEAD+s.fragmentShader.replace('#include <map_fragment>','diffuseColor.a*=mix(texture2D(map,vA),texture2D(map,vB),vMix).a;')};
@@ -119,10 +125,14 @@ vec4 tT=mix(texture2D(map,vA),texture2D(map,vB),vMix);tT.rgb*=tT.rgb;diffuseColo
  const MAX=FAST?70:190,RAD=FAST?34:58,at=new T.Vector3(1e9,0,0),M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),V=new T.Vector3(),W=new T.Vector3();let live=false,scene=null;
  DEREVO.start=sc=>{scene=sc;live=true;sc.traverse(o=>{const d=o.isInstancedMesh&&o.material.userData?.depth;if(d){o.customDepthMaterial=d;o.castShadow=true;o.receiveShadow=false}});
   for(const n of NAMES){const k=DEREVO.kinds[n];if(!k.n)continue;const o=k.near=new T.InstancedMesh(k.geo,nearMat,MAX);o.setColorAt(0,white);o.count=0;o.frustumCulled=false;o.castShadow=o.receiveShadow=false;o.userData.noCast=true;o.matrixAutoUpdate=false;o.name='derevo-'+n;sc.add(o)}};
- DEREVO.step=(camera,sc)=>{if(!live)DEREVO.start(sc);if(WORLD.dir)SUN.value.set(WORLD.dir[0],WORLD.dir[2]);const p=camera.position;if(Math.hypot(p.x-at.x,p.z-at.z)<1.5)return;at.copy(p);
+ // trees which come and go together with a group (a race track): [x,y,z,height,kind]; they leave when the group leaves the scene
+ DEREVO.grove=(g,list)=>{const by={},mine=[],M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0);for(const a of list)(by[a[4]]??=[]).push(a);
+  for(const n in by){const k=DEREVO.kinds[n],o=new T.InstancedMesh(quad.clone(),k.far,by[n].length);o.frustumCulled=false;o.userData.noCast=true;by[n].forEach(([x,y,z,h],i)=>{const q=hash(x,z),w=h*(.92+.16*(q*7%1)),ry=q*TAU;o.setMatrixAt(i,M.compose(new T.Vector3(x,y,z),Q.setFromAxisAngle(Y,ry),new T.Vector3(w,h,w)));o.setColorAt(i,white);const c=Math.floor(x/G)*8192+Math.floor(z/G),t=[k,x,z,w,h,ry,white,y];(DEREVO.cells.get(c)||DEREVO.cells.set(c,[]).get(c)).push(t);mine.push([c,t])});g.add(o)}
+  at.set(1e9,0,0);g.addEventListener('removed',()=>{for(const [c,t] of mine){const l=DEREVO.cells.get(c),i=l?l.indexOf(t):-1;if(i>=0)l.splice(i,1)}mine.length=0;at.set(1e9,0,0)});return true};
+ DEREVO.step=(camera,sc)=>{for(const o of DEREVO.summer)o.visible=!WORLD.frozen;if(!live)DEREVO.start(sc);if(WORLD.dir)SUN.value.set(WORLD.dir[0],WORLD.dir[2]);const p=camera.position;if(Math.hypot(p.x-at.x,p.z-at.z)<1.5)return;at.copy(p);
   const L=[],r=Math.ceil((RAD+2)/G),I=Math.floor(p.x/G),J=Math.floor(p.z/G);for(let i=I-r;i<=I+r;i++)for(let j=J-r;j<=J+r;j++){const c=DEREVO.cells.get(i*8192+j);if(c)for(const t of c){const d=Math.hypot(t[1]-p.x,t[2]-p.z);if(d<RAD+2)L.push([d,t])}}
   let R=RAD;if(L.length>MAX){L.sort((a,b)=>a[0]-b[0]);R=Math.min(RAD,L[MAX][0]-2);L.length=MAX}DEREVO.R.value=R;
   for(const n of NAMES){const o=DEREVO.kinds[n].near;if(o)o.count=0}
-  for(const [,t] of L){const o=t[0].near;if(!o)continue;M.compose(V.set(t[1],0,t[2]),Q.setFromAxisAngle(Y,t[5]),W.set(t[3],t[4],t[3]));o.setMatrixAt(o.count,M);o.setColorAt(o.count++,t[6])}
+  for(const [,t] of L){const o=t[0].near;if(!o)continue;M.compose(V.set(t[1],t[7]||0,t[2]),Q.setFromAxisAngle(Y,t[5]),W.set(t[3],t[4],t[3]));o.setMatrixAt(o.count,M);o.setColorAt(o.count++,t[6])}
   for(const n of NAMES){const o=DEREVO.kinds[n].near;if(o){o.visible=o.count>0;o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true}}};
 };
