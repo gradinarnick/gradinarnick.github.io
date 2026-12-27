@@ -54,12 +54,14 @@ for(const L of LAND.list){
  const at=L.at;
  /* roads */
  for(const s of L.roads){const p=s.p.map(q=>at(...q)),paved=/primary|tertiary|unclass|resid|living/.test(s.kind);if(paved){ribbon(p,s.w,asphalt,.047);ribbon(p,s.w+2.4,shoulder,.022)}else ribbon(p,s.kind==='track'?2.6:s.w,s.kind==='path'||s.kind==='track'?dirt:gravel,s.kind==='path'||s.kind==='track'?.034:.03)}
+ // the beach lies beside the water, not under it, or the two would show through each other
+ const beach=p=>{const n=p.length,sg=Math.sign(p.reduce((a,q,i)=>{const r=p[(i+1)%n];return a+q[0]*r[1]-r[0]*q[1]},0)),o=p.map((q,i)=>{const a=p[(i+n-1)%n],c=p[(i+1)%n],u=c[0]-a[0],v=c[1]-a[1],l=Math.hypot(u,v)||1;return[q[0]+v/l*sg*3,q[1]-u/l*sg*3]});ribbon([...o,o[0]],7,sand,.028)};
  /* water: cut into pieces of a chunk */
  for(const w of L.water){const p=w.p.map(q=>at(...q)),v=p.map(q=>new T.Vector2(q[0],-q[1]));const I=T.ShapeUtils.triangulateShape(v,[]).flat(),P=p.flatMap(q=>[q[0],.03,q[1]]),J=REL.cut(P,null,I,50);
   for(let i=0;i<J.length;i+=3){const t=[J[i],J[i+1],J[i+2]].map(k=>[P[k*3],P[k*3+2]]),s=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]);strip(w.k==='river'?river:pond,s>0?[t[0],t[2],t[1]]:t,.03,w.k==='river'?.06:.12)}
   // the edge: a narrow beach by the river, sedge by the ponds
   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.2)continue;if(w.k!=='river'){const n=Math.ceil(l/2.2);for(let k=0;k<n;k++)if(rand()<.55){const t=(k+rand())/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(roadDist(x,z)>1)e.reed(x,z,.7+rand()*.8)}}}
-  if(w.k==='river')ribbon([...p,p[0]],7,sand,.028);}
+  if(w.k==='river')beach(p);}
  /* its own houses, then the simple ones of the neighbours */
  const done=L.decor?.(LAND.kit,L)||new Set();L.houses.forEach((h,i)=>{if(done.has(i)||done.has(h[0])&&h[0])return;const [x,z]=at(h[1],h[2]);if(roadDist(x,z)<Math.min(h[3],h[4])/2-.8)return;townHouse(h[1]+L.E,h[2]+L.N,Math.min(h[3],15),Math.min(h[4],12),h[5]*180/Math.PI,['7b3530','6d7f8f','3f6b48','59636c','7c4a34'][i%5])});
  /* fences of the plan: posts and two rails, open where a road goes through */
@@ -68,7 +70,7 @@ for(const L of LAND.list){
  const r=L.rect,free=(x,z,m)=>roadDist(x,z)>m&&!inside(x,z,1.3,1);let sown=0;
  for(const w of L.woods){const orch=w.k==='orchard',step=orch?8.5:w.k==='scrub'?9:FAST?9.5:8,a0=orch?.68:0,ca=Math.cos(a0),sa=Math.sin(a0),R=Math.hypot(w.b[1]-w.b[0],w.b[3]-w.b[2])/2,ce=(w.b[0]+w.b[1])/2,cn=(w.b[2]+w.b[3])/2;
   for(let i=-R;i<R;i+=step)for(let j=-R;j<R;j+=step){const J=orch?.5:step*.42,u=i+(rand()-.5)*2*J,v=j+(rand()-.5)*2*J,E=ce+u*ca-v*sa,N=cn+u*sa+v*ca;if(E<r[0]-45||E>r[1]+45||N<r[2]-45||N>r[3]+45||!inPoly(w.p,E,N)||w.h.some(h=>inPoly(h,E,N))||L.clear?.(E,N))continue;const [x,z]=at(E,N),d=roadDist(x,z);if(d<(orch?1.6:1.4)||d>70&&rand()<.55||inside(x,z,1.6,1)||L.pool(E,N))continue;const b=L.bank(E,N);if(b&&b[0]<2.5)continue;sown++;
-   if(orch)woods(x,z,3.4+rand()*1.3,2,.02);else if(w.k==='scrub')shrub(x,z,1.6+rand()*1.6);else{const q=rand(),h=10.5+rand()*7;if(q<(L.firs??.2))fir(x,z,h*1.05);else woods(x,z,h,q<(L.birch??.45)?1:2,.05)}}}
+   if(orch)e.derevo('yablonya',x,z,3+rand()*.9);else if(w.k==='scrub')shrub(x,z,1.6+rand()*1.6);else{const q=rand(),h=10.5+rand()*7;if(q<(L.firs??.2))fir(x,z,h*1.05);else woods(x,z,h,q<(L.birch??.45)?1:2,.05)}}}
  const t=pairs(L.data.trees);for(const [E,N] of t){const [x,z]=at(E,N);if(free(x,z,.8)&&!L.pool(E,N)&&!L.clear?.(E,N)){sown++;woods(x,z,8+rand()*4,2,.05)}}
  // a belt of trees closes the view beyond the edge
  const S=FAST?11:9;for(let a=r[0]-34;a<r[1]+34;a+=S)for(let b=r[2]-34;b<r[3]+34;b+=S){if(a>r[0]+2&&a<r[1]-2&&b>r[2]+2&&b<r[3]-2)continue;const E=a+(rand()-.5)*S*.8,N=b+(rand()-.5)*S*.8;if(rand()>.72||L.pool(E,N)||L.view?.(E,N))continue;const [x,z]=at(E,N),k=L.bank(E,N);if(roadDist(x,z)<2.4||k&&k[0]<5)continue;sown++;rand()<.2?fir(x,z,9+rand()*7):woods(x,z,10+rand()*6,rand()<.35?1:2,.05)}

@@ -98,7 +98,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  // ---------- the controls: r = distance from the right edge (l from the left), b from the bottom, d = diameter ----------
  const TALK={mic:{t:'Микрофон',l:46,b:196,d:54},say:{t:'Чат',l:108,b:196,d:54}};
  const SETS={
-  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},dog:{t:'Джеки, взять!',r:158,b:210,d:56},look:{t:'Осмотр',r:236,b:176,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
+  walk:{stick:{l:88,b:88,d:148},Space:{t:'Прыжок',r:62,b:66,d:88},car:{t:'За руль',r:158,b:56,d:74,tone:'gold'},hit:{t:'Удар',r:142,b:138,d:68,tone:'red'},view:{t:'Камера',r:60,b:146,d:56},KeyX:{t:'Вниз',r:142,b:138,d:68},dog:{t:'Джеки, взять!',r:158,b:210,d:56},look:{t:'Осмотр',r:236,b:176,d:58},boost:{t:'Разгон',r:150,b:140,d:80,tone:'gold'},trick:{t:'Трюк',r:232,b:108,d:64},...TALK},
   car:{stick:{l:88,b:88,d:148},KeyW:{t:'Газ',r:62,b:72,d:94,tone:'green'},KeyS:{t:'Тормоз',r:164,b:58,d:76,tone:'red'},Space:{t:'Ручник',r:146,b:144,d:62},drift:{t:'Дрифт',r:222,b:134,d:62},car:{t:'Выйти',r:58,b:172,d:62,tone:'gold'},turbo:{t:'Турбо',l:180,b:180,d:82,tone:'red'},KeyA:{t:'Влево',l:64,b:78,d:98},KeyD:{t:'Вправо',l:176,b:78,d:98},view:{t:'Камера',r:236,b:54,d:56},...TALK},
   ride:{car:{t:'Выйти',r:66,b:72,d:84,tone:'gold'},view:{t:'Камера',r:150,b:58,d:58},...TALK},
   // six moves in a circle, the super in its middle
@@ -114,6 +114,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   KeyO:dot(12,17,5)+line('M13 25L17 34L7 35L8 43M17 34L43 42M13 27L23 28')+thin('M27 24Q39 23 43 32M37 30L44 34L46 26'),
   KeyL:'<path d="M24 5L40 11V24Q40 37 24 44Q8 37 8 24V11Z" fill="currentColor" fill-opacity=".28"/>'+line('M24 13V35M16 22H32'),
   super:'<path d="M28 3L9 27H22L18 45L39 19H26Z" fill="currentColor" stroke-width="2"/>',
+  down:line('M24 9V38M12 27L24 39L36 27'),
   jump:dot(24,9,5)+line('M24 17V27M24 20L13 12M24 20L35 12M24 27L15 31L17 39M24 27L33 31L31 39')+thin('M12 45H18M30 45H36'),
   wheel:'<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/>'+line('M7 22H19M29 22H41M24 29V41'),
   leave:line('M22 7H9V41H22M19 24H41M32 14L42 24L32 34'),look:line('M4 24Q24 4 44 24Q24 44 4 24Z')+dot(24,24,6),
@@ -122,14 +123,14 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   drift:line('M8 40Q10 27 22 25T38 9')+line('M20 42Q22 33 31 31T44 21')+thin('M38 9L30 9M38 9L38 17'),
   hand:'<circle cx="24" cy="24" r="12"/>'+line('M24 18V25M8 12Q1 24 8 36M40 12Q47 24 40 36')+dot(24,30,2)};
  Object.assign(ICONS,{mic:'<rect x="17" y="5" width="14" height="24" rx="7"/>'+line('M9 22Q9 36 24 36T39 22M24 36V44M16 44H32'),say:line('M9 8H39Q43 8 43 12V29Q43 33 39 33H22L12 42V33H9Q5 33 5 29V12Q5 8 9 8ZM14 17H34M14 24H27'),view:'<rect x="4" y="13" width="27" height="22" rx="5"/>'+line('M31 21L43 14V34L31 27')+dot(12,20,2.4)});ICONS.hit=ICONS.KeyJ;ICONS.dog=line('M11 20L7 7L18 12H30L41 7L37 20V29Q37 41 24 41T11 29Z')+dot(19,24,2.4)+dot(29,24,2.4)+line('M21 32Q24 35 27 32');ICONS.boost=line('M12 6V25Q12 29 17 29L31 31Q37 32 37 36H12V29')+line('M7 42H38Q43 42 43 38M16 36V42M32 36V42')+thin('M22 10H34M22 17H40');ICONS.trick=dot(24,8,4.6)+line('M24 14V28M24 17L15 6M24 17L33 6M24 28L21 42M24 28L33 32L27 37')+thin('M7 30Q4 38 14 41M41 30Q44 38 34 41M10 44L15 41L12 36');
- const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
+ const FACE={walkSpace:'jump',walkcar:'wheel',walklook:'look',walkKeyX:'down',carKeyW:'gas',carKeyS:'brake',carSpace:'hand',carcar:'leave',ridecar:'leave',cardrift:'drift',carturbo:'super',carKeyA:'left',carKeyD:'right'};
  const layer=document.createElement('div');layer.id='pads';body.append(layer);
  const stick=$('phoneStick'),knob=stick.firstElementChild;layer.append(stick);
  const els={},spots=phoneInit.spots={};let mode='',edit=false,picked=null;
  const make=(set,id,o)=>{const e=document.createElement('div');e.className='padbtn '+(o.tone||'');e.innerHTML=`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[FACE[set+id]||id]}</svg>`;e.setAttribute('role','button');e.setAttribute('aria-label',o.t);e.dataset.pad=id;layer.append(e);return e};
  for(const [set,list] of Object.entries(SETS))for(const [id,o] of Object.entries(list))els[set+id]=id==='stick'?stick:make(set,id,o);
  const store=()=>phoneCfg.pos[mode+(phoneView.h>phoneView.w?'-p':'-l')]??={};
- const hiddenPad=(set,id)=>id==='dog'&&!window.petMay?.()||set==='car'&&(id==='turbo'||id==='car')&&(id==='turbo')!==!!mechRace||set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
+ const hiddenPad=(set,id)=>set==='walk'&&(id==='KeyX'||id==='hit')&&(id==='KeyX')!==!!window.makerFly?.()||id==='dog'&&!window.petMay?.()||set==='car'&&(id==='turbo'||id==='car')&&(id==='turbo')!==!!mechRace||set==='car'&&(id==='stick'?phoneCfg.wheel!=='stick':(id==='KeyA'||id==='KeyD')&&phoneCfg.wheel!=='keys');
  function place(){
   for(const k in spots)delete spots[k];
   for(const [k,e] of Object.entries(els))if(e!==stick){e.style.display='none';e.classList.toggle('here',!!mode&&k.startsWith(mode))}stick.style.display=mode&&SETS[mode].stick&&!hiddenPad(mode,'stick')?'block':'none';if(!mode)return;
@@ -142,6 +143,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
    spots[id]={x,y,r:d/2};e.style.cssText=`display:grid;left:${x-d/2}px;top:${y-d/2}px;width:${d}px;height:${d}px;`;
    e.classList.toggle('picked',edit&&picked===id);
   }
+  {const up=window.makerFly?.()?'Вверх':SETS.walk.Space.t;els.walkSpace.setAttribute('aria-label',up);if(els.walkSpace.dataset.name)els.walkSpace.dataset.name=up}
   layer.style.setProperty('--pad',phoneCfg.alpha);
  }
  phoneView.changed=()=>place();place();

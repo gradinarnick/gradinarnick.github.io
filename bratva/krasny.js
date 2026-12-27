@@ -1,5 +1,5 @@
 /* ---------- the family dormitory «Красный дом», 2-й Рудневский проезд: three floors, the third under a steep roof ----------
-   After the street panoramas and the satellite picture of August 2026; the west side is on no picture, its door and windows are a guess.
+   After the street panoramas and the satellite picture of August 2026; the west side is on no picture, its windows are a guess; where the door is, Kolya told.
    KRAS.own takes two houses of the settlement away (the dormitory and the red cottage south of it), KRAS.open keeps the common fences off. */
 const KRAS={at:[246,-142],hut:[228.5,-184.4],door:null};
 KRAS.own=([e,n])=>[KRAS.at,KRAS.hut].some(p=>Math.hypot(p[0]-e,p[1]-n)<3);
@@ -19,8 +19,8 @@ const roof=(f,m,L,D,h,hi,c)=>{const t=Math.atan2(hi,D/2),len=Math.hypot(hi,D/2)+
  for(const [u,w] of [[-4.6,1.1],[-.2,1.3],[4.4,1.6]])win(f,'z',1,u,4,E,w,1.5);for(const u of [-4.6,.1,3.9])win(f,'z',1,u,1.45,E,1.05,1.15);
  // the south end: two, three and two under the ridge
  for(const w of [-3.9,-1,1.9])win(f,'x',-1,w,4,L/2,1.25,1.45);for(const w of [-.6,2.4])win(f,'x',-1,w,1.4,L/2,1,1.15);for(const w of [-1.9,.1])win(f,'x',-1,w,7,L/2,.95,1.3);
- for(const w of [-3,3])win(f,'x',1,w,4,L/2,1.2,1.4);win(f,'x',1,-2.4,6.7,L/2,.9,1.2);
- for(const u of [-1.2,2.2,5.4])win(f,'z',-1,u,4,E,1.3,1.5);for(const u of [-.8,2.2,5.4])win(f,'z',-1,u,1.45,E,1.05,1.15);
+ for(const w of [-3.5,3.4])win(f,'x',1,w,4.3,L/2,1.2,1.4);win(f,'x',1,-2.4,6.7,L/2,.9,1.2);
+ for(const u of [-4.8,-1.8,1.8,5.2])win(f,'z',-1,u,4,E,1.3,1.5);for(const u of [-4.8,-1.8,1.8,5.2])win(f,'z',-1,u,1.45,E,1.05,1.15);
  // a grey dormer on either slope
  for(const k of [-1,1]){const u=-.6,z=k*(E-1.5);f(unit,plain,u,h+1.35,z-k*1.1,3.3,2.1,2.9,grey);f(prism,plain,u,h+2.4,z-k*1.3,2.5,.45,3.5,grey,Math.PI/2);for(const s of [-1,1])f(unit,metal,u+s*.95,h+2.62,z-k*1.05,2,.08,3.7,null,0,0,-s*.24);
   f(unit,plain,u,h+1.5,z+k*.36,2.1,1.3,.08,trim);for(const s of [-.64,0,.64])f(unit,glass,u+s,h+1.5,z+k*.4,.54,1.1,.08)}
@@ -31,11 +31,11 @@ const roof=(f,m,L,D,h,hi,c)=>{const t=Math.atan2(hi,D/2),len=Math.hypot(hi,D/2)+
  {const X=L/2,top=h+.05,n=18,run=5.6,w=1.1;f(unit,plain,X+.04,top+1.05,1,.08,2.1,1,dark);f(unit,plain,X+.7,top-.06,1,1.4,.1,w+.3,wood);for(let i=0;i<n;i++)f(unit,plain,X+1.4+run*(i+.5)/n,top*(1-(i+1)/(n+1)),1,.34,.06,w,wood);
   const len=Math.hypot(run,top),t=-Math.atan2(top,run);for(const s of [-1,1]){const z=1+s*w/2;f(unit,plain,X+1.4+run/2,top/2-.1,z,len,.24,.08,wood,0,0,t);f(unit,plain,X+1.4+run/2,top/2+.95,z,len,.08,.07,wood,0,0,t);for(const i of [0,.33,.66,1])f(unit,plain,X+1.4+run*i,top*(1-i)+.45,z,.08,1,.08,wood);f(unit,plain,X+.7,top+.95,z,1.4,.08,.07,wood);f(unit,plain,X+1.35,top/2,z,.13,top,.13,wood)}
   solid(...spot(o,X+3.5,1),7,w+.1,ry,top)}
- // the door from the yard, where the path comes from the car park
- {const u=-4.6,z=-E;f(unit,plain,u,1.35,z-.04,1.25,2.3,.1,trim);f(unit,plain,u,1.3,z-.09,1.02,2.1,.08,dark);f(unit,concrete,u,.12,z-.8,2.2,.24,1.6);f(unit,metal,u,2.85,z-.75,2.4,.08,1.7,null,0,-.16);for(const s of [-1,1])f(unit,plain,u+s*1.05,1.45,z-1.45,.08,2.6,.08,grey);
-  KRAS.door=[...spot(o,u,z-2.4),ry+Math.PI];f(unit,plain,u+2.75,2.55,z-.04,2.5,.7,.08,trim);board('КРАСНЫЙ ДОМ',...spot(o,u+2.75,z-.1).flatMap((q,i)=>i?[2.55,q]:[q]),ry+Math.PI,2.3,.42,null,'#6e2a1f')}
+ // the door is round the corner: along the yard past the west side and to the right, at the north end
+ {const w=-3.5,X=L/2,q=(m,d,y,W,H,D2,c,dv=0,rz=0)=>f(unit,m,X+d,y,w+dv,D2,H,W,c,0,0,rz);q(plain,.04,1.35,1.25,2.3,.1,trim);q(plain,.09,1.3,1.02,2.1,.08,dark);q(concrete,.8,.12,2.2,.24,1.6,null);q(metal,.75,2.75,2.4,.08,1.7,null,0,-.16);for(const s of [-1,1])q(plain,1.45,1.35,.08,2.5,.08,grey,s*1.05);
+  KRAS.door=[...spot(o,X+2.6,w),ry+Math.PI/2];q(plain,1.62,2.98,2.5,.5,.08,trim);board('КРАСНЫЙ ДОМ',...spot(o,X+1.69,w).flatMap((v,i)=>i?[2.98,v]:[v]),ry+Math.PI/2,2.3,.38,null,'#6e2a1f')}
  solid(...o,L+.1,D+.1,ry,h+hi);houses.push([...o,ry,L,D]);garden.push([...o,12]);
- ribbon([KRAS.door.slice(0,2),conv(226,-150.5),conv(214.5,-156.5),[71.6,-121]],1.5,gravel,.028);for(const [e,n] of [[232,-147.5],[226,-150.5],[219,-154],[211,-158]])garden.push([...conv(e,n),3])}
+ ribbon([KRAS.door.slice(0,2),spot(o,L/2+4.6,-5.6),spot(o,L/2+3.4,-E-2.6),spot(o,L/2-3,-E-3.4),spot(o,-1,-E-3.4),conv(226,-150.5),conv(214.5,-156.5),[71.6,-121]],1.5,gravel,.028);for(const [e,n] of [[232,-147.5],[226,-150.5],[219,-154],[211,-158]])garden.push([...conv(e,n),3])}
 /* ---- the red cottage with three white windows ---- */
 {const o=conv(...KRAS.hut),f=frame(...o,ry),L=12.6,D=7.6,h=2.9,hi=2.7;f(unit,plain,0,h/2,0,L,h,D,C('#7e3a33'));f(prism,plain,0,h,0,L,hi,D,C('#7e3a33'));f(unit,concrete,0,.2,0,L+.1,.4,D+.1);roof(f,slate,L,D,h,hi,null);
  for(const k of [-1,1])for(const u of [-4.2,-.4,3.4])win(f,'z',k,u,1.65,D/2,1.15,1.35);for(const k of [-1,1])win(f,'x',k,0,3.9,L/2,1.1,.9);win(f,'x',-1,0,1.65,L/2,1.15,1.35);f(unit,plain,L/2+.04,1.2,1,.08,2.1,1,dark);f(unit,concrete,L/2+.7,.12,1,1.4,.24,1.8);f(unit,slate,L/2+.75,2.6,1,1.6,.08,2.2,null,0,0,-.18);for(const s of [-1,1])f(unit,plain,L/2+1.4,1.3,1+s*.95,.09,2.5,.09,C('#7e3a33'));

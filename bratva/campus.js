@@ -282,7 +282,6 @@ for(const [i,[a,b,c,d,w]] of roads.entries()){if(i<3)continue;
  for(const k of [-1,1]){const px=k*Math.cos(ry)*off,pz=-k*Math.sin(ry)*off;let from=-1;for(let q=0;q<=n;q++){const t=(q+.5)*len/n,free=q<n&&!covered(a+ux*t+px,b+uz*t+pz,i);if(free&&from<0)from=q;if(!free&&from>=0){const l=(q-from)*len/n,t0=(q+from)/2*len/n;box(m,a+ux*t0+px,cy,b+uz*t0+pz,e,h,l,ry);from=-1;}}}
 }
 strip(plazaPave,-30,28,32,51,.048);
-for(let i=0;i<5;i++)for(let j=0;j<3;j++)strip(rose,8+i*4,11+i*4,33.5+j*4,36.5+j*4,.052);
 for(const [x,z,w] of [[-18,44,11],[-2,39,9],[17,47,10]]){strip(curb,x-w/2-.2,x+w/2+.2,z-1.2,z+1.2,.07);strip(soil,x-w/2,x+w/2,z-1,z+1,.085);for(const k of [-.3,0,.3])thuja(x+k*w,z,1.7,.75);}
 // lattice of garden paths
 for(const k of [-1,1]){for(const x of [9,19])strip(pave,k*x-.65,k*x+.65,12.3,25.6,.033);strip(pave,k>0?2.3:-24,k>0?27:-2.3,18.1,19.4,.037);}
@@ -310,7 +309,7 @@ for(const [x,z] of [[-13.5,25.2],[13.5,25.2],[-14,-33.2]]){box(door,x,.46,z,1.7,
 
 /* ---------- Greenery ---------- */
 function thuja(x,z,h,w=h*.3,solidTree=false){trees.push([x,z,h,0]);put(thujaGeo,rand()<.5?thujaM:thujaM2,x,.02,z,w,h,w,rand()*6);if(solidTree)solid(x-.25,x+.25,z-.25,z+.25);}
-function spruce(x,z,h){trees.push([x,z,h,1]);put(cyl,trunk,x,h*.45,z,h*.035,h*.9,h*.035);put(spruceGeo,needles,x,0,z,h,h,h,rand()*6);put(plane,ao,x,.075,z,h*.5,h*.5,1,0,-Math.PI/2);solid(x-.3,x+.3,z-.3,z+.3);}
+function spruce(x,z,h){trees.push([x,z,h,1]);if(DEREVO.on)DEREVO.wait.push([x,z,h,1,'el']);else{put(cyl,trunk,x,h*.45,z,h*.035,h*.9,h*.035);put(spruceGeo,needles,x,0,z,h,h,h,rand()*6)}put(plane,ao,x,.075,z,h*.5,h*.5,1,0,-Math.PI/2);solid(x-.3,x+.3,z-.3,z+.3);}
 function shrub(x,z,s,m=bush){put(blob,bushCore,x,s*.22,z,s*.68,s*.5,s*.68,rand()*6);put(bushGeo,m,x,s*.24,z,s*1.12,s*.82,s*1.12,rand()*6);}
 function flowers(x,z,n,r){for(let i=0;i<n;i++)shrub(x+(rand()-.5)*r,z+(rand()-.5)*r*.6,.45+rand()*.25,rand()<.75?hosta:bush);}
 // front garden: paired columnar thujas along the walk, the walk itself stays 8 m clear
@@ -322,7 +321,8 @@ const treePhoto=new Image();
 const readyTrees=new Promise(resolve=>{treePhoto.onload=()=>{vegetation.forEach((m,i)=>{const c=m.map.image;c.getContext('2d').drawImage(treePhoto,-[0,292,812][i],0);m.map.needsUpdate=true});if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;resolve()};treePhoto.src=TREES});
 const aoMap=tex(96,96,g=>{const gr=g.createRadialGradient(48,48,1,48,48,48);gr.addColorStop(0,'#101909ae');gr.addColorStop(1,'#10190900');g.fillStyle=gr;g.fillRect(0,0,96,96)});
 const ao=new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false});
-function tree(x,z,h,i=1,solidTree=true){trees.push([x,z,h,i]);const w=h*[.32,.6,.83][i];put(plane,ao,x,.075,z,h*.75,h*.55,1,0,-Math.PI/2);for(let j=0;j<3;j++)put(plane,vegetation[i],x,h*.489,z,w,h,1,j*Math.PI/3+rand());if(solidTree)solid(x-.28,x+.28,z-.28,z+.28);}
+DEREVO.wait=[];DEREVO.init({T,renderer,photo:treePhoto,ready:readyTrees,FAST:PHONE||LITE});
+function tree(x,z,h,i=1,solidTree=true){trees.push([x,z,h,i]);const w=h*[.32,.6,.83][i];put(plane,ao,x,.075,z,h*.75,h*.55,1,0,-Math.PI/2);if(DEREVO.on)DEREVO.wait.push([x,z,h,i]);else for(let j=0;j<3;j++)put(plane,vegetation[i],x,h*.489,z,w,h,1,j*Math.PI/3+rand());if(solidTree)solid(x-.28,x+.28,z-.28,z+.28);}
 // big crowns seen on the photos: between the front blocks, by the tower, along the back yard
 for(const [x,z,q] of [[46.6,-99,8.5],[46.8,-104.6,9.5],[50.2,-108.2,8]]){spruce(x,z,q);put(cyl,whiteTrunk,x,.7,z,q*.04,1.4,q*.04);}
 tree(-39,21,9.5,2);tree(-50,17,8,2);
