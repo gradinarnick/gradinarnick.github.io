@@ -338,6 +338,7 @@ WORLD.mini=()=>{const w=mini.width,h=mini.height,drv=mech.driving,k=drv?1.15:1.9
  const co=Math.cos(turn),s=Math.sin(turn),pt=(x,z,edge)=>{const [a,b]=inv(x,z),u=(a-e)*k,v=(n-b)*k;let X=u*co-v*s,Y=u*s+v*co;if(edge){const q=Math.min(1,(w/2-16)/Math.max(1,Math.abs(X)),(Y<0?cy-16:h-cy-16)/Math.max(1,Math.abs(Y)));X*=q;Y*=q}return[w/2+X,cy+Y]};
  for(const o of mech.cars)if(o.root.visible&&!(mech.atWheel&&o===mech.car)){const [x,y]=pt(o.x,o.z);if(x<-9||y<-9||x>w+9||y>h+9)continue;mg.save();mg.translate(x,y);mg.rotate(face(o.h)+turn);mg.fillStyle=o.spec.color||'#fff';mg.strokeStyle='#0d0f12';mg.lineWidth=2;mg.beginPath();mg.roundRect(-4,-8,8,16,3);mg.stroke();mg.fill();mg.restore()}
  {const put=[];for(const m of campus.metas){const [x,y]=pt(m.x,m.z);if(x<-20||y<-20||x>w+20||y>h+20||put.some(q=>Math.hypot(q[0]-x,q[1]-y)<26))continue;put.push([x,y]);sign(mg,x,y,m.id,15)}}
+ WORLD.miniMore?.(mg,pt);
  for(const [jx,jz,k] of WORLD.jobs?.()||[]){const [x,y]=pt(jx,jz);if(x>-9&&y>-9&&x<w+9&&y<h+9)jobDot(mg,x,y,k,true)}
  for(const p of c.friends()){const [x,y]=pt(p.x,p.z,true);arrow(mg,x,y,face(p.h)+turn,10,'#7cc4ff')}
  if(WORLD.target){const [x,y]=pt(WORLD.target.x,WORLD.target.z,true);mg.beginPath();mg.arc(x,y,9,0,7);mg.fillStyle='#e0483c';mg.fill();mg.lineWidth=3;mg.strokeStyle='#fff';mg.stroke()}

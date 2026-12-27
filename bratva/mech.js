@@ -3,7 +3,7 @@
 // Every placement value that depends on the campus layout.
 const MECH_PLACE={
  spawn:[0,24],                                   // hero start, as in reset() of game.js
- cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},cross:{x:-24.3,z:35,h:-Math.PI/2},klaus:{x:21.5,z:41.5,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17}},   // the bicycle leans on the front fence
+ cars:{sedan:{x:-11.7,z:35,h:-Math.PI/2},jeep:{x:11.7,z:35,h:Math.PI/2},wagon:{x:-17.900,z:35,h:-Math.PI/2},bus:{x:18.600,z:35,h:Math.PI/2},cross:{x:-24.3,z:35,h:-Math.PI/2},klaus:{x:21.5,z:41.5,h:Math.PI/2},yellow:{x:5.5,z:35,h:Math.PI/2},blue:{x:-5.5,z:35,h:-Math.PI/2},bike:{x:5.02,z:29.46,h:Math.PI/2,lean:-.17},velo1:{x:46.05,z:-98.55,h:Math.PI/2},velo2:{x:46.05,z:-97.75,h:Math.PI/2},velo3:{x:46.05,z:-96.95,h:Math.PI/2}},   // the bicycle leans on the front fence, the red ones stand before McNeil
  bounds:[-2620,1000,-2950,1200],                         // xmin,xmax,zmin,zmax
  fence:{z:29,from:3.1,to:56},                   // fence along z, on both sides of the gate (|x|)
  noCar:[[-5.6,5.6,-6,10.2]],                      // rectangles closed to cars (entrance hall)
@@ -317,7 +317,8 @@ const SPECS={
 };
 SPECS.white={...SPECS.blue,title:'Альфа белая',build:shell=>blueBody(shell,['#cfd4da','#eef1f4','#101214']),color:'#ffffff'};
 SPECS.bike={title:'Велосипед Клауса',bike:true,shape:'bike',build:null,color:'#17408c',seated:true,side:1,half:.86,wide:.3,rad:.34,wheelbase:1,axles:[],r:BIKE.R,drive:5.2,vmax:24.4,brake:9.5,reverse:1.1,grip:16,lat:8.6,low:.95,high:.3,roll:0,yaw:8};
-['Шоссейный','Горный','Городской'].forEach((title,i)=>SPECS['bike'+(i+1)]={...SPECS.bike,title,bikeV:i+1});   // the bicycle every player chooses for himself
+['Шоссейный','Горный','Дорожный'].forEach((title,i)=>SPECS['bike'+(i+1)]={...SPECS.bike,title,bikeV:i+1});   // the bicycle every player chooses for himself
+for(const n of [1,2,3])SPECS['velo'+n]={...SPECS.bike,title:'Красный велосипед',bikeV:4,color:'#c4161c'};   // the stand before McNeil, anybody may take one (velo.js)
 SPECS.dark={...SPECS.blue,title:'Альфа чёрная',build:shell=>blueBody(shell,['#17191e','#30333b','#040506']),color:'#8f97a3'};
 // bodies from cars.js: the colour of the paint is the colour of the instance
 const needleGeo=new T.BoxGeometry(.0035,.034,.002).translate(0,.013,0),needleM=new T.MeshBasicMaterial({color:'#ff5a4a'});const dialMs={};
@@ -334,7 +335,7 @@ const shapeCar=(k,hex)=>shell=>{const o=new T.InstancedMesh(k==='klaus'?CARS.kla
  common={build:null,side:-1,r:.37,wheelbase:2.8,grip:12,lat:13.5,low:.55,high:.15,roll:.0095,yaw:7.5,color:'#dfe4e8',drive:4.4,vmax:33.7,brake:14,reverse:6};
 Object.assign(SPECS,{sedan:{...common,title:'Седан',half:2.2,axles:[1.33,-1.4]},wagon:{...common,title:'Универсал',half:2.22,axles:[1.33,-1.42],drive:4.3},cross:{...common,title:'ЗУРУС',half:2.4,axles:[1.47,-1.47],wheelbase:2.94,drive:8.8,vmax:70.4,brake:19,grip:12,lat:14,roll:.0085,yaw:8,color:'#aeb6c0'},jeep:{...common,title:'Внедорожник',half:2.02,axles:[1.16,-1.2],wheelbase:2.4,drive:4.3,vmax:33.5,roll:.013},
  van:{...common,title:'Фургон',half:2.6,axles:[1.73,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013},bus:{...common,title:'Микроавтобус',half:2.6,axles:[1.68,-1.8],wheelbase:3.5,drive:3.6,vmax:33.4,brake:12,yaw:5.5,roll:.013}});
-const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus',...CARS.NEW],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','klaus','bike'];
+const KINDS=['blue','yellow','cross','sedan','wagon','jeep','van','bus',...CARS.NEW],HOME=['yellow','blue','sedan','jeep','wagon','bus','cross','klaus','bike','velo1','velo2','velo3'];
 for(const k of CARS.NEW){const D=CARS.K[k],big=D.half>2.5;SPECS[k]={...common,title:D.title,wheelbase:D.axles[0]-D.axles[1],engine:D.engine||'sedan',paint:CARS.COLOR[k],...({bison:{drive:6.4,vmax:46,grip:9},bull:{drive:6.9,vmax:48,grip:8.6},comet:{drive:9.6,vmax:66,brake:20,lat:15},wedge:{drive:7.4,vmax:56,brake:17,lat:14},slide:{drive:6,vmax:45,grip:10},rally:{drive:6.4,vmax:42,lat:14.5},rod:{drive:6.2,vmax:41,grip:9},fins:{drive:3.9,vmax:36,roll:.014,yaw:6},pick:{drive:3.7,vmax:33,roll:.013},bug:{drive:3.4,vmax:30},lada:{drive:3.8,vmax:36},klaus:{drive:4.6,vmax:47,roll:.012}})[k],...D.go}}
 Object.entries({sedan:'#8f1622',jeep:'#1f5c3c',wagon:'#33475c',bus:'#e8e8e4',van:'#2c5f96',cross:'#1a1c1f'}).forEach(([k,c])=>SPECS[k].paint=c);
 for(const k of KINDS.slice(1)){const D=CARS.K[k];Object.assign(SPECS[k],{seated:true,shape:k,build:shapeCar(k),axles:D.axles,r:D.r,half:D.half})}
@@ -357,7 +358,7 @@ function buildCar(name){
   wheels.push({pivot,wheel,front:z>0});
  }
  if(spec.hybrid)extra.needles=dials(shell,'blue');
- CARS.dress({spec,root,shell,wheels},name);
+ CARS.dress({spec,root,shell,wheels},name);CARS.wear({spec,root,shell,wheels},name);
  return {name,spec,root,shell,wheels,door:extra.door,helm:extra.wheel,needles:extra.needles};
 }
 function makeCar(name){
@@ -462,7 +463,7 @@ function drive(dt){
    car.h=angle(way+beta);car.w=angle(car.h-was)/h;car.vx=Math.sin(way)*V2;car.vz=Math.cos(way)*V2;car.x+=car.vx*h;car.z+=car.vz*h;collideCar();continue;
   }
   let a=0;throttle=0;
-  if(up){if(u<-.4)a=K.brake;else{const f=Math.max(0,u);a=(K.drive*(1-Math.pow(f/K.vmax,3))+.11*f)*(.35+.65*car.gas);throttle=1;
+  if(up){if(u<-.4)a=K.brake;else{const f=Math.max(0,u);a=(K.drive*(1-Math.pow(f/K.vmax,3+(K.box||0)))+.11*f)*(.35+.65*car.gas);throttle=1;
     // in a sharp turn the car slows down by itself to a speed at which it can make it
     const bend=lerp(K.vmax,S.bike?8.5:12.5,Math.pow(Math.min(1,Math.abs(car.steer)),1.3));if(!hand&&f>bend)a=-Math.min(7,(f-bend)*1.6)}}
   if(down){if(u>.4)a=-K.brake;else{a=u>-K.reverse?-5:0;throttle=.6}}
@@ -929,7 +930,7 @@ function minimap(g,mapX,mapZ){
 const told={},round2=v=>Math.round(v*100)/100;
 function tell(o){told[o.name]=[o.name,round2(o.x),round2(o.z),round2(o.h)];c.onPark?.(told[o.name]);}
 const moved=()=>Object.values(told);
-const carNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o||typeof n!=='string'||!CALLED.test(n)||cars.length>28)return o;const q=makeCar(n);q.owner=from;q.root.visible=!c.active||c.active()||driving;cars.push(q);return q};
+const carNamed=(n,from)=>{const o=cars.find(q=>q.name===n);if(o||typeof n!=='string'||!CALLED.test(n)||cars.length>31)return o;const q=makeCar(n);q.owner=from;q.root.visible=!c.active||c.active()||driving;cars.push(q);return q};
 function drop(o){if(!o||HOME.includes(o.name))return;const i=cars.indexOf(o);if(i<0)return;if(driving&&o===car)return;if(riding?.car===o)rideStop('');cars.splice(i,1);delete told[o.name];scene.remove(o.root,o.shade);o.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});o.shade.material.dispose();if(car===o)car=cars[0]}
 const mine=[],MY=Math.random().toString(36).slice(2,7).padEnd(5,'x');let myNo=0;
 // A new car appears beside the hero; the fourth one takes the place of the oldest.
@@ -937,7 +938,8 @@ const mine=[],MY=Math.random().toString(36).slice(2,7).padEnd(5,'x');let myNo=0;
 function call(kind,hex,tag){if(kind==='klaus'&&barred({name:kind}))return false;
  if(!KINDS.includes(kind)&&!(/^(own|bike\d)/.test(kind)&&SPECS[kind])||!/^#[0-9a-f]{6}$/i.test(hex))return false;if(riding){notify('Сначала выйди из машины');return false}
  const half=SPECS[kind].half,free=(x,z,h)=>{for(const k of [-half+.5,-half/2,0,half/2,half-.5])for(const s of [-.8,.8]){const X=x+Math.sin(h)*k+Math.cos(h)*s,Z=z+Math.cos(h)*k-Math.sin(h)*s;if(c.solid(X,Z)||cars.some(o=>o!==swapOut&&o.root.visible&&onCar(X,Z,.35,o))||solids.some(([a,b,d,e])=>X>a-.1&&X<b+.1&&Z>d-.1&&Z<e+.1))return false}return true};
- if(tag)for(const q of mine.filter(q=>q.name.startsWith(kind+':')&&!(driving&&q===car)&&!q.taken)){mine.splice(mine.indexOf(q),1);c.onDrop?.(q.name);drop(q)}
+ // everybody has one car and one bicycle on the street: a new one takes the place of the old one
+ if(tag)for(const q of mine.filter(q=>!!q.spec.bike===!!SPECS[kind].bike&&!(driving&&q===car)&&!q.taken)){mine.splice(mine.indexOf(q),1);c.onDrop?.(q.name);drop(q)}
  const swapOut=driving?car:null;let at=null;
  if(swapOut&&Math.hypot(car.vx,car.vz)>3){notify('Сначала притормози');return false}
  if(swapOut)at=[car.x,car.z,car.h];
@@ -985,7 +987,7 @@ const raceSnap=()=>{snap=true;place(car);for(const w of car.wheels)w.last=null};
 function own(id,o){const D=o.K;SPECS[id]={...common,title:o.title,seated:true,seatK:id,shape:o.glb?'cross':id,engine:o.engine,build:o.glb?null:shapeCar(id),glb:o.glb,axles:D.axles,r:D.r,half:D.half,wheelbase:Math.max(1.8,D.axles[0]-D.axles[1]),drive:o.drive,vmax:o.vmax,brake:o.vmax>45?18:14,lat:o.vmax>45?14:13.5,paint:o.paint};if(o.glb)CARS.SEAT[id]=o.seat;if(!o.glb){CARS.K[id]=D;CARS.SEAT[id]=o.seat;CARS.forget(id)}
  for(const q of cars)if(q.name.startsWith(id+':')&&!(driving&&q===car)&&riding?.car!==q){scene.remove(q.root);const b=buildCar(q.name);b.root.rotation.order='YXZ';delete q.dmg;Object.assign(q,b);scene.add(q.root);q.shade.scale.set(1.65,q.spec.half*2,1);place(q)}}
 const ownGone=id=>{for(const o of cars.filter(q=>q.name.startsWith(id+':')&&mine.includes(q)&&!(driving&&q===car))){c.onDrop?.(o.name);mine.splice(mine.indexOf(o),1);drop(o)}delete SPECS[id]};
-return mechApi={own,ownGone,wreck,hurt,repair,get hurts(){return cars.filter(o=>o.dmg&&(wreck.any(o)||o.dmg.fire)).map(o=>[o.name,...wreck.code(o)])},get onIce(){return onIce&&!aboard()},get iceBoost(){return iceBoost},icePush,burst,shift(dx,dz){player.x+=dx;player.z+=dz;focus.x+=dx;focus.z+=dz},glideOff(){glideSound(0,0,.1)},get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}else if(riding)rideStop('')},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
+return mechApi={own,ownGone,wreck,hurt,repair,get hurts(){return cars.filter(o=>o.dmg&&(wreck.any(o)||o.dmg.fire)).map(o=>[o.name,...wreck.code(o)])},get onIce(){return onIce&&!aboard()},get iceBoost(){return iceBoost},icePush,burst,shift(dx,dz){player.x+=dx;player.z+=dz;focus.x+=dx;focus.z+=dz},glideOff(){glideSound(0,0,.1)},get carY(){return car.y||0},liftAt,raceIn,raceOut,raceSnap,call,dropNamed,dropOf,KINDS,specOf,setEngine,go,setDrift,get drift(){return drift},get braking(){return car.stopping},get riding(){return riding},get atWheel(){return driving},carOf:id=>cars.find(o=>o.taken===id),model,moved,parked,home(n){const o=cars.find(q=>q.name===n);if(o&&!o.taken&&!(driving&&o===car)){coast.delete(o);o.roll=o.lie=0;o.fell=false;delete told[n];park_(o)}},ghost,release,free,passenger,stride:strideRate,toggleOut(){if(driving){car.vx=car.vz=car.u=0;leave()}else if(riding)rideStop('')},get car(){return car},cars,seat,player,vel,mark,ctx:c,people,solids,trunks,walk,body,follow,look:look_,update,hud,peopleStep,blocks,reset,leave,hide,suspend,resume,minimap,toggle,park,
  view:nextView,get inside(){return indoors()},get firstPerson(){return !aboard()&&viewOf()===0},get gauge(){return gauge},get points(){return points},
  lens:()=>indoors()?66:55+9*clamp((Math.hypot(car.vx,car.vz)-6)/16,0,1)+(mechRace?.fov||0),
  get driving(){return aboard()},get stamina(){return stamina},get crouch(){return crouch}};

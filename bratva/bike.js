@@ -3,8 +3,9 @@
 const BIKE=(()=>{
  const R=.338,BB=[.272,-.085],REAR=[R,-.5],FRONT=[R,.5],SEAT=[.822,-.253],HEAD=[.688,.342],TOP=[.818,.302],AX=Math.atan2(TOP[1]-HEAD[1],TOP[0]-HEAD[0]),CR=.17,HIP=[.985,-.215],PAINT='#17408c';
  // 0 the road bicycle of Klaus, 1 the same with a stand, 2 for mud: fat tyres and flat bars, 3 for the town: swept bars, mudguards, a rack and a basket
+ // 4 the red one of the stand at McNeil: a thick light frame with a falling top tube, flat bars, smooth tyres
  const GS=[];
- function parts(T,v=0){if(GS[v])return GS[v];const mud=v===2,town=v===3,TW=mud?.0265:town?.0165:.0115,RR=R-(TW-.0115)*2,fat=mud?1.42:1,V=(x,y,z)=>new T.Vector3(x,y,z),up=V(0,1,0),steel=[],paint=[],dark=[],tape=[];
+ function parts(T,v=0){if(GS[v])return GS[v];const mud=v===2||v===4,sport=v===4,town=v===3,TW=sport?.0165:mud?.0265:town?.0165:.0115,RR=R-(TW-.0115)*2,fat=sport?1.5:mud?1.42:1,V=(x,y,z)=>new T.Vector3(x,y,z),up=V(0,1,0),steel=[],paint=[],dark=[],tape=[];
   // a tube between two points; r2 lets it grow thinner
   const tube=(L,a,b,r,r2=r,n=12)=>{if(L===paint){r*=fat;r2*=fat}const d=b.clone().sub(a),g=new T.CylinderGeometry(r2,r,d.length(),n);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.clone().normalize()));g.translate(...a.clone().add(b).multiplyScalar(.5).toArray());L.push(g)},
    bend=(L,p,r,n=40,k=8)=>L.push(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q=>V(...q)),false,'catmullrom',.35),n,r,k)),ball=(L,x,y,z,r)=>{const g=new T.SphereGeometry(r,12,8);g.translate(x,y,z);L.push(g)},
@@ -13,7 +14,7 @@ const BIKE=(()=>{
   const p=(q,x=0)=>V(x,q[0],q[1]),out={};
   // the frame
   const mid=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
-  tube(paint,p(BB),p(SEAT),.0143);tube(paint,p([SEAT[0]-.012,SEAT[1]+.004]),p([TOP[0]-.018,TOP[1]+.004]),.0128);tube(paint,p(mid(HEAD,TOP,.2)),p(BB),.0145);tube(paint,p(HEAD),p(TOP),.0182,.0182,16);
+  tube(paint,p(BB),p(SEAT),.0143);tube(paint,p(sport?mid(SEAT,BB,.2):[SEAT[0]-.012,SEAT[1]+.004]),p([TOP[0]-.018,TOP[1]+.004]),.0128);tube(paint,p(mid(HEAD,TOP,.2)),p(BB),.0145);tube(paint,p(HEAD),p(TOP),.0182,.0182,16);
   for(const s of [-1,1]){tube(paint,p([BB[0],BB[1]-.02],s*.026),p([REAR[0]+.002,REAR[1]+.018],s*.062),.0098,.0062);tube(paint,p([SEAT[0]-.006,SEAT[1]-.006],s*.014),p([REAR[0]+.014,REAR[1]+.006],s*.062),.0068,.0058);block(steel,s*.062,REAR[0]+.004,REAR[1]+.01,.004,.038,.03)}
   tube(paint,p(BB,-.036),p(BB,.036),.0205,.0205,16);tube(paint,p(mid(BB,REAR,.24),-.03),p(mid(BB,REAR,.24),.03),.006);{const m=mid(SEAT,REAR,.24);tube(paint,p(m,-.026),p(m,.026),.006)}
   // chrome: rings of the steering head, the clamp of the seat, the seat post
@@ -46,21 +47,22 @@ const BIKE=(()=>{
   brake(crown[0]-.004,crown[1]+.03,1);
   out.forkPaint=join(paint);out.forkMetal=join(steel);out.forkDark=join([...dark,...tape].splice(0));dark.length=tape.length=0;
   // a wheel: a thin black tyre, a black rim, thirty-six spokes, a small hub
-  {const t=new T.TorusGeometry(R-TW,TW,10,72);if(mud){const p=t.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),l=Math.hypot(x,y);if(l>R-TW*.75&&((i%73)%2)){p.setX(i,x*(1-.0055/l));p.setY(i,y*(1-.0055/l))}}t.computeVertexNormals()}t.rotateY(Math.PI/2);dark.push(t);const r=new T.LatheGeometry([[R-.036,-.0095],[R-.02,-.0105],[R-.018,0],[R-.02,.0105],[R-.036,.0095],[R-.039,0],[R-.036,-.0095]].map(q=>new T.Vector2(q[0]-R+RR,q[1]*(mud?1.7:1))),72);r.rotateZ(Math.PI/2);dark.push(r);
+  {const t=new T.TorusGeometry(R-TW,TW,10,72);if(mud&&!sport){const p=t.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),l=Math.hypot(x,y);if(l>R-TW*.75&&((i%73)%2)){p.setX(i,x*(1-.0055/l));p.setY(i,y*(1-.0055/l))}}t.computeVertexNormals()}t.rotateY(Math.PI/2);dark.push(t);const r=new T.LatheGeometry([[R-.036,-.0095],[R-.02,-.0105],[R-.018,0],[R-.02,.0105],[R-.036,.0095],[R-.039,0],[R-.036,-.0095]].map(q=>new T.Vector2(q[0]-R+RR,q[1]*(mud?1.7:1))),72);r.rotateZ(Math.PI/2);dark.push(r);
    tube(steel,V(-.045,0,0),V(.045,0,0),.0125);for(const s of [-1,1]){disc(steel,s*.03,0,0,.024,.003,24);disc(steel,s*.055,0,0,.0075,.012,10)}
-   const P=[];for(let i=0;i<36;i++){const s=i%2?1:-1,a=i/36*Math.PI*2,b=a+(i%4<2?.42:-.42);P.push(s*.03,Math.cos(b)*.022,Math.sin(b)*.022,s*.002,Math.cos(a)*(RR-.037),Math.sin(a)*(RR-.037))}out.spokes=new T.BufferGeometry();out.spokes.setAttribute('position',new T.Float32BufferAttribute(P,3));out.tyre=join(dark);out.hub=join(steel)}
+   // the spokes are thin bars in one piece with the hub: drawn as lines they took the height of the land from an older picture and hung over the wheel of a friend
+   for(let i=0;i<36;i++){const s=i%2?1:-1,a=i/36*Math.PI*2,b=a+(i%4<2?.42:-.42);tube(steel,V(s*.03,Math.cos(b)*.022,Math.sin(b)*.022),V(s*.002,Math.cos(a)*(RR-.037),Math.sin(a)*(RR-.037)),.0014,undefined,3)}out.tyre=join(dark);out.hub=join(steel)}
   // one toothed wheel in front, one behind, the chain between them, on the right side (-x)
   const X=-.047,r1=.094,r2=.036;{const g=new T.TorusGeometry(r1-.006,.0045,4,48);g.rotateY(Math.PI/2);g.translate(X,0,0);steel.push(g);const h=new T.TorusGeometry(.05,.004,4,28);h.rotateY(Math.PI/2);h.translate(X,0,0);steel.push(h);for(let i=0;i<5;i++){const a=i/5*Math.PI*2;tube(steel,V(X,Math.cos(a)*.012,Math.sin(a)*.012),V(X,Math.cos(a)*(r1-.006),Math.sin(a)*(r1-.006)),.006,.0045,6)}}
   for(const s of [-1,1]){tube(steel,V(s*.058,0,0),V(s*.068,-s*CR,0),.0095,.0075,8);disc(steel,s*.058,0,0,.015,.018);}tube(steel,V(-.058,0,0),V(.058,0,0),.0085);out.crank=join(steel);
   {disc(steel,0,0,0,.0075,.1);for(const z of [-.028,.028])block(steel,0,0,z,.078,.013,.004);for(const x of [-.038,.038])block(steel,x,0,0,.004,.013,.058);out.pedal=join(steel)}
   {const g=new T.TorusGeometry(r2-.002,.0035,4,26);g.rotateY(Math.PI/2);g.translate(X,REAR[0],REAR[1]);steel.push(g);const dz=BB[1]-REAR[1],dy=BB[0]-REAR[0],D=Math.hypot(dz,dy),t=Math.atan2(dy,dz),k=Math.asin((r1-r2)/D);for(const s of [1,-1]){const a=t+s*(Math.PI/2+k),on=(c,r)=>V(X,c[0]+Math.sin(a)*r,c[1]+Math.cos(a)*r);tube(dark,on(REAR,r2),on(BB,r1),.0036,.0036,5)}out.chain=join(dark);out.cog=join(steel)}
   if(v){tube(steel,V(.03,BB[0]-.01,BB[1]-.05),V(.165,.03,BB[1]-.16),.0075);ball(steel,.165,.026,BB[1]-.16,.012);out.stand=join(steel)}
-  const M=(o)=>new T.MeshStandardMaterial(o);out.m=GS[0]?{...GS[0].m}:{paint:paintOf(T,PAINT),steel:M({color:'#c9ced4',roughness:.24,metalness:.78}),black:M({color:'#141517',roughness:.72}),spoke:new T.LineBasicMaterial({color:'#a9afb6',transparent:true,opacity:.75})};
+  const M=(o)=>new T.MeshStandardMaterial(o);out.m=GS[0]?{...GS[0].m}:{paint:paintOf(T,PAINT),steel:M({color:'#c9ced4',roughness:.24,metalness:.78}),black:M({color:'#141517',roughness:.72})};
   for(const k of ['paint','steel','black'])out.m[k].userData.dry=true;return GS[v]=out}
  const paints={},paintOf=(T,hex)=>paints[hex]??=Object.assign(new T.MeshPhysicalMaterial({color:hex,roughness:.28,metalness:.35,clearcoat:.9,clearcoatRoughness:.12}),{userData:{dry:true}});
  function build(T,shell,v=0,hex=PAINT){const g=parts(T,v),m={...g.m,paint:paintOf(T,hex)},add=(geo,mat,to)=>{const o=new T.Mesh(geo,mat);o.castShadow=true;to.add(o);return o};
   add(g.frame,m.paint,shell);add(g.metal,m.steel,shell);add(g.dark,m.black,shell);add(g.chain,m.black,shell);add(g.cog,m.steel,shell);
-  const wheel=()=>{const w=new T.Group();add(g.tyre,m.black,w);add(g.hub,m.steel,w);w.add(new T.LineSegments(g.spokes,m.spoke));return w};
+  const wheel=()=>{const w=new T.Group();add(g.tyre,m.black,w);add(g.hub,m.steel,w);return w};
   // the slanted axis: axis > turn > back to upright
   const axis=new T.Group(),pivot=new T.Group(),bars=new T.Group();axis.position.set(0,HEAD[0],HEAD[1]);axis.rotation.x=AX;bars.rotation.x=-AX;axis.add(pivot);pivot.add(bars);shell.add(axis);const fork=new T.Group();fork.position.set(0,-HEAD[0],-HEAD[1]);bars.add(fork);
   add(g.forkPaint,m.paint,fork);add(g.forkMetal,m.steel,fork);add(g.forkDark,m.black,fork);const f=wheel();f.position.set(0,...FRONT);fork.add(f);const still=new T.Group(),r=wheel();r.position.set(0,...REAR);shell.add(still);still.add(r);
