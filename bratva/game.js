@@ -6581,7 +6581,7 @@ function cupOpen(){
  const l=cupRivals(),at=cupNext(),last=at<0&&!!CUP_BOSS,box=cupEl.firstElementChild,left=l.length-l.filter(i=>cupWon.includes(i)).length,mark=k=>`<i class="bi s-${k}"></i>`;
  box.innerHTML=`<header><div class="you"><span class="pic"></span><div><small>Ты играешь за</small><h3></h3></div></div><button data-c="close">${duel?mark('home')+'Выйти':mark('close')+'Закрыть'}</button></header>
  <p>Победи всех по очереди. Бой идёт до двух побед. Если проиграл, повтори тот же бой: пройденное не пропадёт.</p>
- <div class="ladder">${l.map((i,n)=>`<div data-i="${i}" class="${cupWon.includes(i)?'won':n===at?'now':'shut'}"><span class="pic"></span><b>${names[i]}</b><small>${cupWon.includes(i)?mark('check')+'Побеждён':n===at?'Сейчас':'Бой '+(n+1)}</small></div>`).join('')}<div class="boss ${last?'now':'shut'}"><span class="pic">${last?'':mark('lock')}</span><b>${last?CUP_BOSS.name:'Секрет'}</b><small>${last?'Сейчас':CUP_BOSS?'Последний бой':'Скоро'}</small></div></div>
+ <div class="ladder">${l.map((i,n)=>`<div data-i="${i}" class="${cupWon.includes(i)?'won':n===at?'now':'shut'}"><span class="pic"></span><b>${names[i]}</b><small>${cupWon.includes(i)?mark('check')+'Победа':n===at?'Сейчас':'Бой '+(n+1)}</small></div>`).join('')}<div class="boss ${last?'now':'shut'}"><span class="pic">${last?'':mark('lock')}</span><b>${last?CUP_BOSS.name:'Секрет'}</b><small>${last?'Сейчас':CUP_BOSS?'Последний бой':'Скоро'}</small></div></div>
  <footer>${cupWon.length?`<button data-c="new">${mark('again')}Начать заново</button>`:''}<span>${left?'Осталось боёв: '+(left+(CUP_BOSS?1:0)):last?'Последний бой. Награда '+CUP_BOSS.prize+' ₽':''}</span><button data-c="go" class="main">${mark('fist')}В бой: ${last?CUP_BOSS.name:names[l[at]]}</button></footer>`;
  box.querySelector('h3').textContent=nickMe.name||names[cupHero()];const pic=(to,i,dark)=>{const p=portraits[i];if(!p)return;const c=document.createElement('canvas');c.width=c.height=144;const g=c.getContext('2d');g.drawImage(p,0,0);if(dark){g.globalCompositeOperation='multiply';g.fillStyle='#4a1a20';g.fillRect(0,0,144,144)}to.append(c)};
  pic(box.querySelector('.you .pic'),cupHero());for(const e of box.querySelectorAll('[data-i]'))pic(e.firstElementChild,+e.dataset.i);if(last)pic(box.querySelector('.boss .pic'),cupBossHero(),CUP_BOSS.shadow);
@@ -6589,7 +6589,7 @@ function cupOpen(){
 cupEl.onclick=e=>{const k=e.target.closest('[data-c]')?.dataset.c;if(!k)return;haptic('tap');if(k==='new'){cupWon=[];cupKeep();cupOpen()}else if(k==='go')startStage();else{cupShut();if(duel)leaveDuel()}};
 addEventListener('keydown',e=>{if(cupEl.hidden||duel||!/^(Enter|Escape)$/.test(e.code))return;e.preventDefault();e.stopImmediatePropagation();cupEl.querySelector(e.code==='Enter'?'[data-c=go]':'[data-c=close]').click()},true);
 function startStage(){
- const l=cupRivals(),at=cupNext(),boss=at<0;if(boss&&!CUP_BOSS)return;cupShut();if(started&&!duel)NET.back??=[player.x,player.z,yaw,mark.rotation.y];cup={hero:cupHero(),stage:boss?l.length:at,all:l.length,boss};
+ const l=cupRivals(),at=cupNext(),boss=at<0;if(boss&&!CUP_BOSS)return;cupShut();if(started&&!duel){if(mech.driving||mech.riding)mech.toggleOut();if(RIDE.on)rideOff(true)}if(started&&!duel)NET.back??=[player.x,player.z,yaw,mark.rotation.y];cup={hero:cupHero(),stage:boss?l.length:at,all:l.length,boss};
  picks=[cup.hero,boss?cupBossHero():l[at]];if(boss&&CUP_BOSS.shadow)BW.pair=[bwMine,bwMine];arenaNext=arenaOf(boss?CUP_BOSS.arena:CUP_PLACES[at%CUP_PLACES.length]);enterDuel(false);
  $('opponent').textContent='КОМПЬЮТЕР';if(boss)$('label1').textContent=CUP_BOSS.name;$('progressCup').hidden=false;$('progressCup').textContent=boss?'Турнир · секретный бой':'Турнир · бой '+(at+1)+' из '+l.length}
 // called by the fight when one side has two rounds
@@ -8725,7 +8725,7 @@ for(const n of ['keydown','keyup'])ghBox.addEventListener(n,e=>{e.stopPropagatio
  const shut=closePick;closePick=function(c){if(GH.open)ghShut();return shut(c)}}
 const ghMake=()=>ghMany()&&ME.cfg?ghOpen():meOpen();
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=122;
+const UI_VERSION=123;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -10599,7 +10599,7 @@ const TOP_LIST=()=>[
  ['Моя машина','t-side',()=>callCar(),()=>!mech.driving&&!mech.riding&&!callBusy(),'появится рядом'],
  ['Велосипед','t-bike',()=>callBike(),()=>!mech.driving&&!mech.riding&&!callBusy(),'появится рядом'],
  ['Гонка','flag',...topBtn('raceOpen'),'трассы и соперники'],
- ['Турнир','cup',()=>cupOpen(),()=>!mech.driving&&!mech.riding&&!RIDE.on&&!SITE.now,'бои по очереди'],
+ ['Турнир','cup',()=>cupOpen(),()=>true,'бои по очереди'],
  ['Скачки','horse',()=>skaMenu(),()=>!mech.driving&&!mech.riding&&!RIDE.race,'верхом, соло и с друзьями'],
  NET.on?['Игроки: '+(NET.players.size+1),'people',...topBtn('netCount'),'чат и звонки']:['По сети','globe',...topBtn('netJoin'),'играть с друзьями'],
  ['Радио','music',()=>radioOpen(),()=>true,rdOf(RAD.ride||RAD.s)?.[1]||''],
