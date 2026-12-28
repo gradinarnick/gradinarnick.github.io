@@ -8388,8 +8388,8 @@ function bwPlainOf(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK
    otherwise those written here: the sliders of the tab "Тело" over the table BODIES, which itself stays as it is, or saved bodies would change. */
 const BRO_NPC={6:{b:{tall:.5,fat:.8,arms:1.1,shoulders:1,chestW:.5,back:.4,neck:.5,upper:.4,fore:.4,legs:.5,calf:.6,belly:-.3},f:null}},bwNpcs={};
 function bwNpcOf(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;const own=BW.on[id],r=own&&(own.b||own.f)?own:BRO_NPC[id];if(!r)return bwPlainOf(id);
- const k=960+id,s=JSON.stringify([r.b,r.f]),o=bwNpcs[id]??={at:'',ask:''};if(o.ask!==s&&BW.edit!==id){o.ask=s;const rec={w:bwFirst(id),t:BW_TXT[id]||'',b:r.b||null,f:r.f||null};bfBuild(id,rec,k).then(d=>{if(!d||o.ask!==s)return;const was=heroAssets[k];heroAssets[k]=d;o.at=s;o.n=(o.n||0)+1;setTimeout(()=>{was?.geo.dispose();was?.hair?.geo.dispose()},3000)}).catch(e=>console.warn('bw',e))}
- return heroAssets[k]?k:-1}
+ const k=960+id,s=JSON.stringify([r.b,r.f]),o=bwNpcs[id]??={at:'',ask:''};if(o.ask!==s&&BW.edit!==id){o.ask=s;const rec={w:bwFirst(id),t:BW_TXT[id]||'',b:r.b||null,f:r.f||null};bfBuild(id,rec,k).then(d=>{if(!d||o.ask!==s)return;const was=heroAssets[k];heroAssets[k]=d;o.at=s;o.n=(o.n||0)+1;setTimeout(()=>{was?.geo.dispose();was?.hair?.geo.dispose()},3000)}).catch(e=>{console.warn('bw',e);o.bad=(o.bad||0)+1;if(o.bad<4)setTimeout(()=>{if(o.ask===s)o.ask=''},4000*o.bad)})}
+ o.t??=performance.now();return heroAssets[k]?k:o.bad||performance.now()-o.t>2500?bwPlainOf(id):-1}   // nobody stays unseen: till his own body is ready he stands in the usual one
 // a new body is put on whoever already stands there
 const bwNpcKey=id=>{const k=bwNpcOf(id);return k<0?'':k>=960?k+'.'+bwNpcs[id].n:''+k};
 function bwData(id,rec,look){
@@ -10110,6 +10110,8 @@ function misCard(title,text,buttons){const w=misEl.misWin;keys.clear();w.dataset
 /* ---- the guys in the world: made like friends in a room, but moved from here ---- */
 function misActor(w,x,z,h=0){const id=misWho(w);let p=MIS.cast.get(id);if(!p){[x,z]=siteFree(x,z);p={id:'mis'+id,mis:true,name:names[id],hero:id,tagColor:'gold',x,z,h,stride:0,gait:0,run:0,speed:0};MIS.cast.set(id,p)}p.keep=true;return p}
 function misGone(id){const p=MIS.cast.get(id);if(!p)return;sayClear(p);netUndress(p);if(p.root){scene.remove(p.root);p.shadow?.material.dispose()}if(p.tag){scene.remove(p.tag);p.tag.material.map.dispose();p.tag.material.dispose()}MIS.cast.delete(id)}
+// between missions the one who waits stands exactly at his place, wherever the story has left him
+function misStand(p,m){const at=m.at+'';if(p.post===at)return;p.post=at;[p.x,p.z]=siteFree(...m.at)}
 let misBorn=0;
 function misActors(dt,now){for(const [id,p] of MIS.cast){
  if(!p.keep){misGone(id);continue}const d=Math.hypot(p.x-camera.position.x,p.z-camera.position.z),near=d<(PHONE?60:85);
@@ -10183,19 +10185,20 @@ function misRun(dt){   // sets the thing of the step in motion and tells whether
   const was=o.h;o.h+=Math.atan2(Math.sin((o.to??o.h)-o.h),Math.cos((o.to??o.h)-o.h))*Math.min(1,dt*3.2);mech.ghost('mis',k.car,o.x,o.z,o.h,T.MathUtils.clamp((o.h-was)/Math.max(dt,.004)*.8,-1,1),k.u,dt);if(k.aim){k.aim.x=o.x;k.aim.z=o.z}
   if(!go){misStepIn(MIS.n+1);return}if(k.wait>-5)return;   // a few seconds to set off
   const close=d<11,off=d>95;if(close||off){k.bad+=dt;k.hot=true;k.note=close?'Слишком близко, отстань!':'Уходит, догоняй!';if(k.bad>(close?2.2:6))misFail(close?'Тебя заметили. Держись метрах в тридцати.':'Машина ушла. Не отставай сильно.')}else{k.bad=Math.max(0,k.bad-dt);k.note='Едешь следом: '+Math.round(d)+' м'}}
- else if(s.t==='fight'){if(MIS.won){MIS.won=false;const p=MIS.cast.get(misWho(s.who));if(p)mech.go(p.x,p.z+2.3);misStepIn(MIS.n+1);return}misPill('Начать бой',()=>{if(NET.on){notify('Этот бой идёт только вне общей комнаты');return}if(mech.driving||heroNeeded())return;MIS.won=false;MIS.fight=misWho(s.who);misPill('');picks=[selected,MIS.fight];cup=null;arenaNext=arenaOf(s.arena);MIS.lost=(MIS.lostAt===MIS.m.id?MIS.lost:0);MIS.lostAt=MIS.m.id;enterDuel(false);duel.ease=misEase()})}}
+ else if(s.t==='fight'){if(MIS.won){MIS.won=false;const p=MIS.cast.get(misWho(s.who));if(p)mech.go(p.x,p.z+2.3);misStepIn(MIS.n+1);return}misPill('Начать бой',()=>{if(mech.driving){notify('Выйди из машины');return}if(heroNeeded()||$('start').disabled)return;MIS.won=false;MIS.fight=misWho(s.who);misPill('');picks=[selected,MIS.fight];cup=null;arenaNext=arenaOf(s.arena);MIS.lost=(MIS.lostAt===MIS.m.id?MIS.lost:0);MIS.lostAt=MIS.m.id;enterDuel(false);if(duel)duel.ease=misEase()})}}
 // the first fights of a beginner: the rival thinks slower, and slower still after every defeat
 const misEase=()=>Math.max(.2,.5-.1*(MIS.lost||0));
 {const was=lifeDuel;lifeDuel=function(){if(MIS.fight!==undefined&&duel){if(duel.net||picks[1]!==MIS.fight)MIS.fight=undefined;else{if(duel.done&&duel.winner===0){MIS.won=true;$('again').hidden=true}else if(duel.done&&!duel.counted){duel.counted=true;MIS.lost=(MIS.lost||0)+1}duel.ease??=misEase()}}was()}}
 function misStep(dt){
  const now=performance.now(),free=misFree();if(!free){if(MIS.talk&&!started){MIS.talk=null;misEl.misTalk.hidden=true;document.body.classList.remove('mis-talking')}if(!started&&MIS.m)misStop();misPill('');misBar();for(const p of MIS.cast.values()){if(p.root)p.root.visible=false;if(p.tag)p.tag.visible=false}return}
- const halt=!misEl.misWin.hidden||WORLD.isOpen(),m=MIS.m||MIS.again||misNext();
- for(const p of MIS.cast.values())p.keep=false;
+ const halt=!misEl.misWin.hidden||WORLD.isOpen(),own=misNext(),two=MIS.m?[]:[MIS.again,own].filter(q=>q).sort((a,b)=>misFar(...a.at)-misFar(...b.at)).filter((q,i,l)=>l.findIndex(o=>o.who===q.who)===i),m=MIS.m||two[0];   // who asked to repeat a mission still finds the one who waits with the next: both stand at their places
+ for(const p of MIS.cast.values()){p.keep=false;if(MIS.m)p.post=''}
  if(MIS.talk){keys.clear();phoneStick.x=phoneStick.y=0;vel.set(0,0,0);if(mech.atWheel){mech.car.vx*=.9;mech.car.vz*=.9}}
  // the one who gives the mission stands at his place; at the end all come
  if(m&&!(MIS.s?.t==='catch'&&MIS.s.who===m.who)){const run=MIS.keepAt,p=misActor(m.who,...(run||m.at));p.go=0;if(run&&MIS.n>=2&&MIS.m){p.x=run[0];p.z=run[1]}
+  if(!MIS.m){misStand(p,m);for(const q of two)if(q!==m){const o=misActor(q.who,...q.at);o.go=0;misStand(o,q)}}
   const cast=MIS.s?.cast;if(cast){const l=cast.filter(w=>misWho(w)===w).slice(0,PHONE?4:7);if(!MIS.k.cupAt){MIS.k.cupAt=siteFree(1,20);if(!MIS.s.nocup)misMesh('cup',...MIS.k.cupAt).scale.setScalar(1.6)}l.forEach((w,i)=>{const a=Math.PI+(i-(l.length-1)/2)*.5,q=misActor(w,0,0);q.go=0;[q.x,q.z]=[MIS.k.cupAt[0]+Math.sin(a)*3,MIS.k.cupAt[1]+Math.cos(a)*3];q.h=0})}
-  if(!MIS.m){MIS.keepAt=null;const d=Math.hypot(p.x-player.x,p.z-player.z);if(!halt&&!MIS.talk&&d<3.2&&lifeRoam()&&!JOB.on&&!lifeHold())misPill('Поговорить: '+p.name,()=>{if(WORLD.target)WORLD.setTarget(null);misPill('');misBegin(m)});else misPill('')}}
+  if(!MIS.m){MIS.keepAt=null;const d=Math.hypot(p.x-player.x,p.z-player.z);if(!halt&&!MIS.talk&&d<3.2&&lifeRoam()&&!JOB.on&&!lifeHold())misPill('Поговорить: '+p.name,()=>{if(WORLD.target)WORLD.setTarget(null);misPill('');misBegin(m)});else if(!halt&&!MIS.talk&&d<3.2&&JOB.on&&lifeRoam())misPill('Поговорить: '+p.name,()=>notify('Сначала закончи смену'));else misPill('')}}
  if(MIS.s?.t==='catch'&&MIS.s.who!=='dog')MIS.k.who.keep=true;
  if(MIS.s?.with!==undefined&&MIS.cast.has(MIS.s.with)){const q=MIS.cast.get(MIS.s.with);q.keep=true;q.go=0}
  if(MIS.m&&!MIS.talk&&!halt&&!MIS.k.over)misRun(dt);else if(MIS.m&&MIS.s?.t==='tail')mech.ghost('mis',MIS.k.car,MIS.k.who.x,MIS.k.who.z,MIS.k.who.h,0,0,dt);
