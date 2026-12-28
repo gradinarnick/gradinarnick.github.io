@@ -333,8 +333,12 @@ addEventListener('keydown',e=>{if(win.hidden)return;if(e.code==='KeyM'||e.code==
 
 /* ---- the small one turns with the hero ---- */
 const mini=$('mini'),mg=mini.getContext('2d');
+// the streets around are painted once for every 25 metres of the way
+const land={c:document.createElement('canvas'),e:1e9,n:0,k:0};
+function miniLand(e,n,k,R){const Z=1.5,q=land,far=Math.hypot(e-q.e,n-q.n);if(q.k!==k||far>25||q.route!==route||q.cold!==WORLD.frozen||q.R<R){Object.assign(q,{e,n,k,route,R,cold:WORLD.frozen});const s=R+26,W=Math.ceil(2*s*k*Z);if(q.c.width!==W)q.c.width=q.c.height=W;const g=q.c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);g.scale(k*Z,k*Z);g.translate(s-e,s+n);paint(g,[e-s,n-s,e+s,n+s],1/k,true);q.s=s}
+ mg.imageSmoothingQuality='high';mg.drawImage(q.c,q.e-q.s,-q.n-q.s,2*q.s,2*q.s)}
 WORLD.mini=()=>{const w=mini.width,h=mini.height,drv=mech.driving,k=drv?1.15:1.9,[e,n]=inv(player.x,player.z),turn=-face(drv?mech.car.h:c.yaw()+Math.PI),cy=h*.62;mg.setTransform(1,0,0,1,0,0);mg.fillStyle=(WORLD.frozen?SNOWY:INK).land;mg.fillRect(0,0,w,h);
- mg.save();mg.translate(w/2,cy);mg.rotate(turn);mg.scale(k,k);mg.translate(-e,n);const r=h/k;paint(mg,[e-r,n-r,e+r,n+r],1/k,true);mg.restore();
+ mg.save();mg.translate(w/2,cy);mg.rotate(turn);mg.scale(k,k);mg.translate(-e,n);miniLand(e,n,k,Math.hypot(w/2,cy)/k);mg.restore();
  const co=Math.cos(turn),s=Math.sin(turn),pt=(x,z,edge)=>{const [a,b]=inv(x,z),u=(a-e)*k,v=(n-b)*k;let X=u*co-v*s,Y=u*s+v*co;if(edge){const q=Math.min(1,(w/2-16)/Math.max(1,Math.abs(X)),(Y<0?cy-16:h-cy-16)/Math.max(1,Math.abs(Y)));X*=q;Y*=q}return[w/2+X,cy+Y]};
  for(const o of mech.cars)if(o.root.visible&&!(mech.atWheel&&o===mech.car)){const [x,y]=pt(o.x,o.z);if(x<-9||y<-9||x>w+9||y>h+9)continue;mg.save();mg.translate(x,y);mg.rotate(face(o.h)+turn);mg.fillStyle=o.spec.color||'#fff';mg.strokeStyle='#0d0f12';mg.lineWidth=2;mg.beginPath();mg.roundRect(-4,-8,8,16,3);mg.stroke();mg.fill();mg.restore()}
  {const put=[];for(const m of campus.metas){const [x,y]=pt(m.x,m.z);if(x<-20||y<-20||x>w+20||y>h+20||put.some(q=>Math.hypot(q[0]-x,q[1]-y)<26))continue;put.push([x,y]);sign(mg,x,y,m.id,15)}}
@@ -343,6 +347,8 @@ WORLD.mini=()=>{const w=mini.width,h=mini.height,drv=mech.driving,k=drv?1.15:1.9
  for(const p of c.friends()){const [x,y]=pt(p.x,p.z,true);arrow(mg,x,y,face(p.h)+turn,10,'#7cc4ff')}
  if(WORLD.target){const [x,y]=pt(WORLD.target.x,WORLD.target.z,true);mg.beginPath();mg.arc(x,y,9,0,7);mg.fillStyle='#e0483c';mg.fill();mg.lineWidth=3;mg.strokeStyle='#fff';mg.stroke()}
  arrow(mg,w/2,cy,drv?0:face(c.heading())+turn,13,'#fff');
- const R=Math.min(w,h)/2-13,nx=Math.sin(-turn),X=w/2+Math.sin(turn)*(w/2-16),Y=clamp(cy-Math.cos(turn)*h,16,h-16);mg.fillStyle='#0d0f12d8';mg.beginPath();mg.arc(X,Y,12,0,7);mg.fill();mg.fillStyle='#fff';mg.font='800 15px Golos,system-ui';mg.textAlign='center';mg.textBaseline='middle';mg.fillText('С',X,Y+1)};
+ const R=Math.min(w,h)/2-13,nx=Math.sin(-turn),X=w/2+Math.sin(turn)*(w/2-16),Y=clamp(cy-Math.cos(turn)*h,16,h-16);mg.drawImage(north_(),X-14,Y-14,28,28)};
+// a font set on a canvas makes the browser count the styles of the whole page, so the letter is written once
+let northC=null;const north_=()=>{if(northC)return northC;const c=document.createElement('canvas');c.width=c.height=56;const g=c.getContext('2d');g.scale(2,2);g.fillStyle='#0d0f12d8';g.beginPath();g.arc(14,14,12,0,7);g.fill();g.fillStyle='#fff';g.font='800 15px Golos,system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('С',14,15);if(document.fonts?.status!=='loading')northC=c;return c};
 return WORLD;
 }

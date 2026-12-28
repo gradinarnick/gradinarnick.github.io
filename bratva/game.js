@@ -607,11 +607,11 @@ function bindMark(group,list,id){
   if(parent){node.position.sub(joints[parent].rest);joints[parent].add(node)}
   bones.push(node);joints[name]=node;
  }
- if(data.hair){const o=new T.Mesh(data.hair.geo,data.hair.mat);o.position.copy(joints.head.rest).negate();o.castShadow=true;o.frustumCulled=false;joints.head.add(o)}
- const geo=data.geo.clone();
- const model=new T.SkinnedMesh(geo,data.materials);model.frustumCulled=false;model.add(joints.hips);
- model.bind(new T.Skeleton(bones));group.add(model);headsBlink(model);fineWatch(model);
- const shade=new T.SkinnedMesh(headsShadow(geo,data.solid,data.geo),actorShade);shade.frustumCulled=false;shade.bind(model.skeleton,model.bindMatrix);shade.renderOrder=1;group.add(shade);
+ if(data.hair){const o=new T.Mesh(data.hair.geo,data.hair.mat);o.position.copy(joints.head.rest).negate();speedHair(o);joints.head.add(o)}
+ speedHead(data);const geo=data.geo.clone();
+ const model=new T.SkinnedMesh(geo,data.materials);model.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),3);model.add(joints.hips);
+ model.bind(new T.Skeleton(bones));group.add(model);headsBlink(model);fineWatch(model);speedHeadWatch(model);
+ const shade=new T.SkinnedMesh(headsShadow(geo,data.solid,data.geo),actorShade);shade.boundingSphere=model.boundingSphere;shade.bind(model.skeleton,model.bindMatrix);shade.renderOrder=1;group.add(shade);
  if(data.collar)klausCollar(joints,geo,data.shirt);if(group!==body)group.scale.setScalar(data.tall||1);
  actors.set(group,{model,joints,sole:data.sole,shade,solid:data.solid});
 }
@@ -4384,7 +4384,7 @@ function mfFur(at,cfg,cut,where=(x,y,z)=>mfScalpAt(x,y,z,cfg),beard=0){   // lay
   const r=Math.hypot(x,z-.045),ang=y>1.80?.1*Math.atan2(y-1.80,r):0,vv=(y>1.80?1.80+ang*1.35:y);
   for(let l=0;l<layers;l++){const h=(l+.35)/(layers-.65),o=l*k+q,e=len*h,b=len*bend*h*h*1.25;for(let u=0;u<3;u++){const g=[nx,ny,nz][u],w=c[u]/cl;pos[o*3+u]=V[i*3+u]+g*(e*(1-bend*.35*h)+.0006)+w*b;nor[o*3+u]=g*(1-.25*h)+w*.25*h}uv[o*2]=a/(2*Math.PI)+(wrap?1:0);uv[o*2+1]=vv;ex[o*3]=h;ex[o*3+1]=S[i];ex[o*3+2]=y}}
  for(let l=0;l<layers;l++)for(let j=0;j<use.length;j++)idx[l*use.length+j]=map[use[j]]+l*k;
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('fur',new T.BufferAttribute(ex,3));g.setIndex(new T.BufferAttribute(idx,1));return g}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('fur',new T.BufferAttribute(ex,3));g.setIndex(new T.BufferAttribute(idx,1));g.userData.layers=layers;return g}
 function mfLineMap(cfg){const N=512,d=new Float32Array(N*4);for(let i=0;i<N;i++)d[i*4]=mfLine((i+.5)/N*Math.PI,cfg);const t=new T.DataTexture(d,N,1,T.RGBAFormat,T.FloatType);t.magFilter=t.minFilter=T.NearestFilter;t.needsUpdate=true;return t}
 function mfFurMat(color,curl,cfg){const m=new T.MeshLambertMaterial({color,side:T.DoubleSide,alphaToCoverage:true,toneMapped:false}),map=mfFurTex(),edge=cfg?mfLineMap(cfg):null;if(edge)m.addEventListener('dispose',()=>edge.dispose());
  m.onBeforeCompile=s=>{s.uniforms.fur={value:map};s.uniforms.curl={value:curl};s.uniforms.lineAt={value:edge};s.uniforms.sides={value:cfg?crSides(cfg):1};if(edge)s.defines={...s.defines,HAIRLINE:1};
@@ -4407,7 +4407,7 @@ gl_FragColor=vec4(diffuseColor.rgb*mix(1.,clamp(lum*1.15,.25,1.4),.75),diffuseCo
  m.customProgramCacheKey=()=>edge?'mfFurLine':'mfFur';return m}
 function mfJoin(parts){   // several pieces, one mesh
  const total=k=>parts.reduce((s,[g])=>s+g.attributes[k].array.length,0),g=new T.BufferGeometry(),mats=[];let v=0,i=0;const lead=parts.some(([p])=>p.attributes.tan);if(lead)for(const [p] of parts)if(!p.attributes.tan)p.setAttribute('tan',new T.BufferAttribute(new Float32Array(p.attributes.position.count*4),4));for(const [k,w] of [['position',3],['normal',3],['uv',2],['fur',3],...(lead?[['tan',4]]:[])]){const a=new Float32Array(total(k));let o=0;for(const [p] of parts){a.set(p.attributes[k].array,o);o+=p.attributes[k].array.length}g.setAttribute(k,new T.BufferAttribute(a,w))}
- const idx=new Uint32Array(parts.reduce((s,[p])=>s+p.index.count,0));parts.forEach(([p,m],q)=>{for(let j=0;j<p.index.count;j++)idx[i+j]=p.index.array[j]+v;g.addGroup(i,p.index.count,q);i+=p.index.count;v+=p.attributes.position.count;mats.push(m)});g.setIndex(new T.BufferAttribute(idx,1));mats.dispose=()=>mats.forEach(m=>m.dispose());return{geo:g,mat:mats}}
+ const idx=new Uint32Array(parts.reduce((s,[p])=>s+p.index.count,0));parts.forEach(([p,m],q)=>{for(let j=0;j<p.index.count;j++)idx[i+j]=p.index.array[j]+v;g.addGroup(i,p.index.count,q);i+=p.index.count;v+=p.attributes.position.count;mats.push(m)});const [X,thin]=speedThin(idx,parts.map(([p],q)=>({a:g.groups[q].start,c:g.groups[q].count,layers:p.userData.layers})));g.userData.thin=thin;g.setIndex(new T.BufferAttribute(X,1));mats.dispose=()=>mats.forEach(m=>m.dispose());return{geo:g,mat:mats}}
 function mfHair(at,cfg){const col=new T.Color(cfg.hair||'#3a2618'),wig=cfg.wig,cut=wig?MF_BASE:MF_CUT[cfg.base]||MF_CUT[0],look=at.look,parts=[[mfFur(at,cfg,cut),mfFurMat(col,cut.curl,cfg)]];
  if(look.beard>.75&&look.chin<.55&&look.sides>.3){const c=new T.Color().setRGB(...look.hair.map(v=>v/255),T.SRGBColorSpace).multiplyScalar(1.5);parts.push([mfFur(at,cfg,{...MF_BASE,comb:0,up:.6},(x,y,z)=>Math.hypot(x/.036,(y-1.690)/.0135)<1&&z>.13?0:mfBeardAt(x,y,z,look)*(1-meStep(1.700,1.708,y)*(1-meStep(.35,.5,Math.abs(mfTurn(x,z)))))*look.beard,.0055),mfFurMat(c,.25)])}
  if(look.glass)parts.push(mfGlasses(at,look));
@@ -8730,7 +8730,7 @@ for(const n of ['keydown','keyup'])ghBox.addEventListener(n,e=>{e.stopPropagatio
  const shut=closePick;closePick=function(c){if(GH.open)ghShut();return shut(c)}}
 const ghMake=()=>ghMany()&&ME.cfg?ghOpen():meOpen();
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=124;
+const UI_VERSION=125;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -11277,6 +11277,69 @@ function smartFrame(dt){const S=SMART;if(!S.on&&S.k<=0){if(S.g?.visible)S.g.visi
  else t=smMap(u,h,[[-1,1],[1,1],[1,-1],[-1,-1]].map(([x,y],i)=>{const v=SM_V[i].set(x*SM_W/2,y*SM_H/2,.0004).applyMatrix4(g.matrixWorld).project(camera);return[(v.x+1)/2*W,(1-v.y)/2*H]}));
  if(S.sent!==t+show){S.sent=t+show;b.style.transform=t;b.style.opacity=show}}
 addEventListener('resize',()=>{if(SMART.on)setTimeout(smLay,60)});
+/* ---------- speed: nothing is drawn that cannot be seen, and nothing new is prepared inside a picture ---------- */
+// 1. A thing behind the haze, or smaller than a dot on the screen, is passed by. 2. Shapes, pictures and shaders of the places ahead are
+// handed to the graphics card a few at a time, before the hero gets there: otherwise the picture stood still for a moment at every new street.
+const SPEED={on:false,cam:null,far:0,dot:0,warm:false,queue:[],all:null,n:3,wait:0};
+{const F=T.Frustum.prototype,sphere=F.intersectsSphere,object=F.intersectsObject,S=new T.Vector3(),H=new T.Vector2();let piece=0;
+ // the largest piece of a many-times drawn shape; whatever moves its pieces is never judged by size
+ const sizeOf=o=>{const k=o.__piece,v=o.instanceMatrix.version;if(k&&k.v===v)return k.r;if(k){k.v=v;return k.r=Infinity}const g=o.geometry;g.boundingSphere||g.computeBoundingSphere();const m=o.instanceMatrix.array;let r=0;for(let i=0,n=o.count*16;i<n;i+=16)r=Math.max(r,m[i]**2+m[i+1]**2+m[i+2]**2,m[i+4]**2+m[i+5]**2+m[i+6]**2,m[i+8]**2+m[i+9]**2+m[i+10]**2);
+  r=Math.sqrt(r)*g.boundingSphere.radius;o.__piece={v,r};return r};
+ const hazy=m=>Array.isArray(m)?m.every(q=>q.fog):m.fog;
+ let judge=false,haze=false;
+ F.intersectsObject=function(o){if(SPEED.warm)return true;if(!SPEED.on||o.isSkinnedMesh)return object.call(this,o);
+  if(this===SPEED.shade){   // a shadow narrower than a dot of the shadow picture
+   if(o.isInstancedMesh?sizeOf(o)<SPEED.thin:(o.geometry.boundingSphere||(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere)).radius*o.matrixWorld.getMaxScaleOnAxis()<SPEED.thin)return false;return object.call(this,o)}
+  piece=o.isInstancedMesh?sizeOf(o):0;judge=true;haze=hazy(o.material);const r=object.call(this,o);judge=false;return r};
+ F.intersectsSphere=function(s){if(judge){judge=false;const d=s.center.distanceTo(SPEED.cam)-s.radius;if(haze&&d>SPEED.far||d>0&&(piece||s.radius)<d*SPEED.dot)return false}return sphere.call(this,s)};
+ const draw=renderer.render;
+ if(renderer.isWebGLRenderer)renderer.render=(s,c)=>{const on=s===scene&&c.isPerspectiveCamera&&!SPEED.warm&&!SPEED.off;
+  if(on){SPEED.on=true;SPEED.cam=S.setFromMatrixPosition(c.matrixWorldAutoUpdate?(c.updateMatrixWorld(),c.matrixWorld):c.matrixWorld);SPEED.far=scene.fog.far+2;SPEED.shade=sun.shadow.getFrustum();SPEED.thin=CHEAP?.34:.16;
+   // half of the width of a dot, in shares of the distance; more when the processor is late
+   SPEED.dot=(CHEAP?1.1:.7)*(1+.9*viewFew)*Math.tan(c.fov*Math.PI/360)/Math.max(300,renderer.getSize(H).y)}
+  try{draw(s,c)}finally{SPEED.on=false}}}
+// the program of a shader is asked for its errors only in the test build: the answer makes the game wait for the graphics card
+if(renderer.debug)renderer.debug.checkShaderErrors=false;
+function speedList(){const L=[],P=new T.Vector3();scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.material||o.layers.mask!==1)return;L.push(o)});let i=0;const out=[];
+ return SPEED.all=()=>{const end=performance.now()+1.2;while(i<L.length&&performance.now()<end)for(let k=0;k<20&&i<L.length;k++){const o=L[i++],g=o.geometry;if(!g?.attributes?.position)continue;
+  if(o.isInstancedMesh){if(!o.count)continue;const m=o.instanceMatrix.array;out.push([o,m[12]+o.matrixWorld.elements[12],m[14]+o.matrixWorld.elements[14]])}
+  else{g.boundingSphere||g.computeBoundingSphere();o.updateWorldMatrix(true,false);P.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);out.push([o,P.x,P.z])}}
+  return i>=L.length?out:null}}
+// three.js starts to listen to a thing when it hands it over
+const speedMet=o=>!!((o.isInstancedMesh?o:o.geometry)._listeners?.dispose&&[].concat(o.material).every(m=>m._listeners?.dispose));
+// a new shader costs a moment, so it is made while the hero stands (or is being chosen), never on the way
+const speedAt=new T.Vector3();let speedStill=0;function speedCalm(){speedStill=speedAt.distanceToSquared(player)<1e-6?speedStill+1:0;speedAt.copy(player);return speedStill>20&&speedStill%(started&&!choosing?12:3)===0}
+function speedStep(){
+ if(!renderer.isWebGLRenderer||SPEED.off||duel||!SPEED.go)return;
+ if(typeof SPEED.all!=='object'||!SPEED.all){const l=(SPEED.all||speedList())();if(!l)return;SPEED.all=l}
+ if(--SPEED.wait<0){SPEED.wait=50;const R=phoneFar()+75,x=player.x,z=player.z;SPEED.queue=SPEED.all.filter(q=>Math.abs(q[1]-x)<R&&Math.abs(q[2]-z)<R).sort((a,b)=>Math.hypot(b[1]-x,b[2]-z)-Math.hypot(a[1]-x,a[2]-z));}
+ const calm=speedCalm(),Q=SPEED.queue,B=[],late=[];while(Q.length&&B.length<SPEED.n){const q=Q.pop(),o=q[0];q.met=true;if(speedMet(o))continue;const fresh=[].concat(o.material).some(m=>!m._listeners?.dispose);if(fresh&&(!calm||B.length)){q.met=false;late.push(q);if(calm)break;continue}let p=o;while(p.parent)p=p.parent;if(p===scene&&o.geometry.attributes.position){B.push(o);if(fresh)break}}
+ if(calm)Q.push(...late);
+ if(!Q.length||SPEED.wait===0)SPEED.all=SPEED.all.filter(q=>!q.met);
+ if(!B.length)return;
+ const kids=scene.children,m=renderer.shadowMap,due=m.needsUpdate,seen=B.map(o=>o.visible),at=performance.now(),st=renderer.getScissorTest(),sc=new T.Vector4();renderer.getScissor(sc);
+ try{SPEED.warm=true;m.needsUpdate=false;for(const o of B)o.visible=true;scene.children=[...SPEED.lights,...B];renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);renderer.render(scene,camera)}
+ catch(e){console.warn('warm',e);SPEED.off=true}
+ finally{scene.children=kids;B.forEach((o,i)=>o.visible=seen[i]);renderer.setScissor(sc);renderer.setScissorTest(st);m.needsUpdate=due;SPEED.warm=false}
+ const ms=performance.now()-at;SPEED.n=ms>2?1:Math.min(6,SPEED.n+1)}
+// the light must be the same as in the picture itself, otherwise the shaders would be made for another one
+function speedStart(){SPEED.lights=[];const walk=o=>{if(!o.visible)return;if(o.isLight)SPEED.lights.push(o);for(const c of o.children)walk(c)};walk(scene);SPEED.go=true}
+/* hair is made of layers, one over another: from a few steps away every second one is enough, from afar every fourth */
+// index: the whole hair of all the parts, then the thinned copies; LOD[level][part] = [start, count]
+function speedThin(index,parts){const I=[],out=[parts.map(p=>[p.a,p.c])];let n=index.length;for(const step of [2,4])out.push(parts.map(p=>{if(!p.layers)return[p.a,p.c];const per=p.c/p.layers,at=n;for(let l=(p.layers-1)%step;l<p.layers;l+=step){I.push(index.subarray(p.a+l*per,p.a+(l+1)*per));n+=per}return[at,n-at]}));
+ const X=new Uint32Array(n);X.set(index);let o=index.length;for(const q of I){X.set(q,o);o+=q.length}return[X,out]}
+const speedP=new T.Vector3(),speedC=new T.Vector3();
+function speedHair(o){const g=o.geometry,L=g.userData.thin;if(!L)return;const A=PHONE?3:5,B=PHONE?8:12;let k=0;
+ o.onBeforeRender=(r,s,camera)=>{if(!camera.isPerspectiveCamera)return;const d=speedP.setFromMatrixPosition(o.matrixWorld).distanceTo(speedC.setFromMatrixPosition(camera.matrixWorld))*camera.fov/50;k=d>B+(k>1?-.6:0)?2:d>A+(k>0?-.4:0)?1:0;L[k].forEach(([a,c],n)=>{g.groups[n].start=a;g.groups[n].count=c})}}
+/* the painted heads and hands have seventy thousand triangles: from a few steps away points closer than a dot of the screen become one */
+// strands and glasses (kinds 4 and 5) stay whole, and so do the arms under the sleeves, or skin would show through the shirt. The simple shapes are kept at the end of the index.
+function speedHead(data){const g=data.geo,G=g.groups;if(g.userData.head||FINE.hold||G.length!==4||!g.index)return;const I=g.index.array,s=G[3].start,c=G[3].count,p=g.attributes.position,u=g.attributes.uv;if(c<60000)return;
+ const lv=[[s,c]],add=[];let at=I.length;for(const cell of [.0048,.013]){const first=new Map(),to=new Int32Array(p.count).fill(-1),O=[],rep=i=>{if(to[i]>=0)return to[i];const k=Math.round(u.getX(i));if(k===4||k===5||k===6&&p.getY(i)>1.16)return to[i]=i;const key=((Math.round(p.getX(i)/cell)+500)*1000+Math.round(p.getY(i)/cell)+100)*1000*10+(Math.round(p.getZ(i)/cell)+500)*10+k,w=first.get(key);if(w===undefined){first.set(key,i);return to[i]=i}return to[i]=w};
+  for(let t=s;t<s+c;t+=3){const a=rep(I[t]),b=rep(I[t+1]),d=rep(I[t+2]);if(a!==b&&b!==d&&a!==d)O.push(a,b,d)}lv.push([at,O.length]);at+=O.length;add.push(O)}
+ const X=new I.constructor(at);X.set(I);let o=I.length;for(const O of add){X.set(O,o);o+=O.length}g.setIndex(new T.BufferAttribute(X,1));g.userData.head=lv}
+function speedHeadWatch(model){const g=model.geometry,L=g.userData.head;if(!L)return;const was=model.onBeforeRender,A=PHONE?3.2:5.5,B=PHONE?9:13;let k=0;
+ model.onBeforeRender=function(r,s,camera){was.apply(this,arguments);if(!camera.isPerspectiveCamera)return;const d=speedP.setFromMatrixPosition(model.matrixWorld).setY(speedC.setFromMatrixPosition(camera.matrixWorld).y).distanceTo(speedC)*camera.fov/50;
+  k=d>B+(k>1?-.6:0)?2:d>A+(k>0?-.4:0)?1:0;g.groups[3].start=L[k][0];g.groups[3].count=L[k][1]}}
 
 let selected=0,candidate=0,choosing=false,spin=0,closeView=false,turnX=null,freeze=null;
 const studio=new T.Scene(),eye=new T.PerspectiveCamera(33,1,.04,25);
@@ -11384,7 +11447,7 @@ worldInit({T,scene,renderer,sun,sky,camera,campus,player,mech,$,notify,grassMesh
 swimInit();
 phoneInit.jump=()=>{if(jump===0&&!lifeSlow()&&!lifeHold())vert=5.9};phoneInit.air=()=>jump;
 phoneInit({renderer,resize,keys,driving:()=>mech.driving,riding:()=>!!mech.riding,drift:()=>mech.drift,tap:code=>movesTap(code),hold:(code,on)=>on?heldFight.add(code):heldFight.delete(code),redraw:()=>renderer.render(scene,camera)});
-function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){if(nickMe.tag)nickMe.tag.visible=false;showcase(dt);return}if(duel){stepDuel(dt);lifeDuel();return}
+function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFrame(now);if(phonePaused&&!NET.on){last=now;return}const dt=T.MathUtils.clamp((now-last)/1000,0,NET.on?.09:.05);last=now;t+=dt;mechAnim=null;netFrame(dt);musicBox.mood(duel?'fight':mech.driving?'car':'walk');if(choosing){if(nickMe.tag)nickMe.tag.visible=false;speedStep();showcase(dt);return}if(duel){stepDuel(dt);lifeDuel();return}
  let moving=false,sprint=false;if(started){const by=camBase(dt);front.set(-Math.sin(by),0,-Math.cos(by));right.set(Math.cos(by),0,-Math.sin(by));if(CAM.steer)right.set(0,0,0);delta.set(0,0,0);
  const held=(a,b)=>keys.has(a)||keys.has(b);
  if(held('KeyW','ArrowUp'))delta.add(front);if(held('KeyS','ArrowDown'))delta.sub(front);if(held('KeyD','ArrowRight'))delta.add(right);if(held('KeyA','ArrowLeft'))delta.sub(right);
@@ -11409,11 +11472,11 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  if(player.z>-130){camera.position.set(-128,112,66);camera.lookAt(4,0,-24)}else{camera.position.set(player.x+92,96,player.z+98);camera.lookAt(player.x,0,player.z)}
  }else{camera.position.copy(camPos);camera.position.y+=floorY;tmp.copy(aim);tmp.y+=floorY;camera.lookAt(tmp)}
  scene.fog.near=overview?250:phoneFar()*.255;scene.fog.far=overview?520:phoneFar();document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():mech.firstPerson?68:53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
- smartFrame(dt);
+ smartFrame(dt);speedStep();
  if(window.__free){const f=window.__free;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}
  dogFrame(dt);petStep(dt);WORLD.frame(dt,t);mfkLight();swimFrame(dt);if(!swimDraw(dt)){stage(player.x,player.z,t);
  renderer.render(scene,camera)}if(Math.floor(t*15)!==Math.floor((t-dt)*15))minimap();}
 window.__map={over(v){overview=v},info(){return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles}}};
 readyFaces.then(()=>{if(PHONE)warmList=[0,1,6];setTimeout(warmNext,400)});
-minimap();requestAnimationFrame(loop);
+speedStart();minimap();requestAnimationFrame(loop);
 })();

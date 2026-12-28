@@ -19,7 +19,8 @@ const GPU_NONE=/SwiftShader|Basic Render|llvmpipe|Software/i.test(GPU),gfxAsk=ne
 const LITE=!PHONE&&(gfxAsk==='fast'||gfxAsk!=='full'&&(GPU_NONE||/Intel(?!.*Arc)|Radeon\(TM\) (Vega \d+ )?Graphics|Radeon Vega|Mali|Adreno|GeForce (MX|GT |9\d\dM|8\d\dM)/i.test(GPU)));if(LITE)document.body.classList.add('lite');
 const phoneCool=()=>PHONE&&phoneCfg.power!=='smooth',CHEAP=PHONE||LITE;
 // The view comes nearer when the pictures are late (see pace below).
-let viewNear=0;const phoneFar=()=>{const a=(CHEAP?170:235)+LAND.vista*(CHEAP?130:265);return a+(80-a)*viewNear};
+let viewNear=0,viewFew=0;   // viewFew: small things go out of the picture sooner, when neither fewer dots nor the haze has helped
+const phoneFar=()=>{const a=(CHEAP?170:235)+LAND.vista*(CHEAP?130:265);return a+(80-a)*viewNear};
 let phoneDrawn=0;const phoneTick=now=>{if(now-phoneDrawn<(phoneCool()?23:10.4))return false;phoneDrawn=now;return true};
 if(PHONE){
  // The page is laid out for a virtual screen. With an upright phone and "always horizontal" the whole body is turned
@@ -53,7 +54,7 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
   // when there is time to spare, everything comes back. 'level' 0 is the best picture, 1 the quickest.
   const dots=n=>Math.sqrt(n/Math.max(1,PHONE?phoneView.w*phoneView.h:innerWidth*innerHeight)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fine=gfxAsk==='full',
    // never below this: a picture that is soft like soap is worse than a few pictures less
-   best=()=>Math.min(devicePixelRatio,PHONE?fine?2.2:phoneCool()?1.6:1.8:LITE?Math.min(1,dots(1.3e6)):1.55),floor=()=>Math.min(best(),PHONE?fine?1.8:gfxAsk==='fast'?1.05:1.35:clamp(dots(LITE?5.2e5:7e5),.45,.9));
+   best=()=>Math.min(devicePixelRatio,PHONE?fine?2.2:Math.min(phoneCool()?1.6:1.8,Math.max(1,dots(phoneCool()?1.7e6:2.2e6))):LITE?Math.min(1,dots(1.3e6)):1.55),floor=()=>Math.min(best(),PHONE?fine?1.8:(gfxAsk==='fast'?1.05:clamp(dots(8.5e5),1,1.35)):clamp(dots(LITE?5.2e5:7e5),.45,.9));
   // soft 0..1: fewer dots; near 0..1: the haze comes nearer. Whatever does not make it quicker is given back at once.
   let soft=0,near=0,last=0,sum=0,count=0,good=0,rest=0,shown=0,trial=null,held={soft:0,near:0};
   const apply=()=>{const t=best(),r=t+(floor()-t)*soft;viewNear=near*(PHONE?.6:1);if(Math.abs(r-shown)>.012){shown=r;renderer.setPixelRatio(r);resize()}};
@@ -66,8 +67,8 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
     const t=trial;trial=null;if(mean>t.mean*.95&&mean>want){if(t.k==='soft')soft=t.was;else near=t.was;held[t.k]=now+60000;apply();return}}
    if(now<rest){apply();return}
    if(mean>want){good=0;const big=mean>want*1.5?.5:.25,k=soft<1&&now>held.soft?'soft':near<1&&now>held.near?'near':'';
-    if(k){trial={k,mean,was:k==='soft'?soft:near};if(k==='soft')soft=Math.min(1,soft+big);else near=Math.min(1,near+big)}else rest=now+15000}
-   else if((soft||near)&&++good>=9){good=0;if(near)near=Math.max(0,near-.25);else soft=Math.max(0,soft-.2)}
+    if(k){trial={k,mean,was:k==='soft'?soft:near};if(k==='soft')soft=Math.min(1,soft+big);else near=Math.min(1,near+big)}else{viewFew=1;rest=now+15000}}
+   else if((soft||near||viewFew)&&++good>=9){good=0;if(viewFew)viewFew=0;else if(near)near=Math.max(0,near-.25);else soft=Math.max(0,soft-.2)}
    apply();
   };
   window.__pace=()=>[+soft.toFixed(2),+near.toFixed(2),+shown.toFixed(2),Math.round(phoneFar())];

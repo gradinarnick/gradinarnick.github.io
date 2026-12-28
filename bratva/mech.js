@@ -659,24 +659,25 @@ const swimmer=WORLD.me??={};let swimNoise=0,swam=false;
 function body(){mark.rotation.x=pitchLean+crouch*.05;mark.rotation.z=lean;}
 
 // ---------- Camera ----------
-function camSolid(x,y,z){
+function camSolid(x,y,z,walls=collide,trees=trunks){
  if(HALLS.any(player.x)&&(!HALLS.where(x,z)||y>HALLS.height(player.x)-.12))return true;
  {const g=MFK.ground(player.x,player.z);if(g){y+=g;}if(MFK.where(player.x,player.z)&&MFK.where(x,z)&&(y>MFK.ceil(x,z)-.12||y<MFK.ground(x,z)+.12))return true}
  if(SAMA.now&&y>SAMA.TOP-.32)return true;if(player.x>1500&&player.x<2400)y+=BATH.ground(player.x,player.z);   // the picture is lifted together with the floor
  if(x>1500&&x<2400){const [u,v]=BATH.to(x,z);if(BATH.room(u,v)&&(y>BATH.TOP-.12||y<BATH.ground(x,z)+.15)||ICEHALL.shut(u,v,y))return true}
- for(const [a,b,d,e] of collide){
+ for(const [a,b,d,e] of walls){
   if(x<a-.24||x>b+.24||z<d-.24||z>e+.24)continue;
   const furniture=inHall((a+b)/2,(d+e)/2);
   if(!furniture||y<1.25)return true;
  }
  if(c.north.inside(x,z,.18,y))return true;
- for(const t of trunks){const q=Math.hypot(x-t.x,z-t.z);if(q<t.r+.14&&y<t.h)return true;if(q<t.crown&&y>t.h*.24&&y<t.h)return true;}
+ for(const t of trees){const q=Math.hypot(x-t.x,z-t.z);if(q<t.r+.14&&y<t.h)return true;if(q<t.crown&&y>t.h*.24&&y<t.h)return true;}
  return false;
 }
 function reach(from,to){  // how far along from→to the view stays in the open (0..1)
  const len=from.distanceTo(to),n=Math.max(8,Math.ceil(len/.14));
+ const x0=Math.min(from.x,to.x)-2,x1=Math.max(from.x,to.x)+2,z0=Math.min(from.z,to.z)-2,z1=Math.max(from.z,to.z)+2,walls=collide.filter(q=>q[0]<x1&&q[1]>x0&&q[2]<z1&&q[3]>z0),trees=trunks.filter(t=>t.x>x0&&t.x<x1&&t.z>z0&&t.z<z1);
  let started=false;
- for(let i=1;i<=n;i++){const f=i/n,x=lerp(from.x,to.x,f),y=lerp(from.y,to.y,f),z=lerp(from.z,to.z,f),s=camSolid(x,y,z);
+ for(let i=1;i<=n;i++){const f=i/n,x=lerp(from.x,to.x,f),y=lerp(from.y,to.y,f),z=lerp(from.z,to.z,f),s=camSolid(x,y,z,walls,trees);
   if(!s)started=true;else if(started||f*len>.9)return Math.max(0,(i-1)/n);}
  return 1;
 }

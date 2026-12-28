@@ -571,7 +571,7 @@ const bathRoads=[[0,[[-74,90],[74,90]],9,'Борисовское шоссе'],[1
 
 for(const c of chunks.values()){
  for(const [m,q] of c.strips||[]){const g=new T.BufferGeometry();q.i=REL.cut(q.p,q.u,q.i);const n=new Float32Array(q.p.length);for(let i=1;i<n.length;i+=3)n[i]=1;g.setAttribute('position',new T.Float32BufferAttribute(q.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(q.u,2));g.setAttribute('normal',new T.BufferAttribute(n,3));g.setIndex(q.i);const o=new T.Mesh(g,m);o.userData.noCast=true;o.frustumCulled=false;c.g.add(o);}c.strips=null;
- for(const [g,byM] of c.parts)for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.m.length);a.m.forEach((v,i)=>o.setMatrixAt(i,v));if(colored.has(m)){const w=C('white');a.c.forEach((v,i)=>o.setColorAt(i,v||w));}if(m===ao)o.userData.noCast=true;o.frustumCulled=false;c.g.add(o);}
+ for(const [g,byM] of c.parts)for(const [m,a] of byM){const o=new T.InstancedMesh(g,m,a.m.length);a.m.forEach((v,i)=>o.setMatrixAt(i,v));if(colored.has(m)){const w=C('white');a.c.forEach((v,i)=>o.setColorAt(i,v||w));}if(m===ao)o.userData.noCast=true;o.frustumCulled=!m.userData.depth;c.g.add(o);}
  for(const o of c.g.children)if(o.isMesh&&!o.isInstancedMesh)o.geometry=REL.bend(o.geometry);c.parts=null;c.g.updateMatrixWorld(true);c.g.traverse(o=>o.matrixAutoUpdate=false);scene.add(c.g);}
 const list=[...chunks.values()],ball=new T.Sphere(),fru=new T.Frustum(),pv=new T.Matrix4(),R=SIZE*.71+9;
 let target=null,eye=null;
