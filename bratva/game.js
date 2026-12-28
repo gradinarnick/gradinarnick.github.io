@@ -3022,34 +3022,32 @@ function jackieMake(){
  {const [p,n]=K.D.buckle,q=at('neck',new T.Mesh(new T.BoxGeometry(.030,.027,.008),K.steel),...p);q.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...n));const r=new T.Mesh(new T.BoxGeometry(.016,.015,.010),K.bandM);r.position.z=.001;q.add(r)}
  for(const s of [-1,1]){const u=at('head',new T.Mesh(K.toothG,K.tooth),s*O.fang[0],O.fang[1],O.fang[2]);u.rotation.x=Math.PI;const l=at('jaw',new T.Mesh(K.toothG,K.tooth),s*O.low[0],O.low[1],O.low[2]);l.scale.setScalar(.9);for(let i=0;i<4;i++){const t=at('jaw',new T.Mesh(K.toothG,K.tooth),s*O.teeth[i][0],O.teeth[i][1],O.teeth[i][2]);t.scale.set(.9,.55,.9)}}
  root.traverse(o=>{if(o.isMesh)o.receiveShadow=false});
- return {root,mesh:m,b,sk,shells:null,phase:0,t:Math.random()*9,s:{run:0,gal:0,sit:0,lie:0,mouth:0,ears:0,wag:0,lunge:0,air:0,down:0,turn:0,look:0,nod:0,dip:0}}
+ return {root,mesh:m,b,sk,shells:null,phase:0,t:Math.random()*9,s:{sit:0,lie:0,mouth:0,ears:0,wag:0,lunge:0,air:0,down:0,turn:0,look:0,nod:0,dip:0}}
 }
 // close by, on a strong machine, the coat stands off the skin
 function jackieFur(d,on){if(on===!!d.furry)return;d.furry=on;if(on&&!d.shells){const K=jackieKit();K.shells??=[.3,.6,1].map(h=>K.coat(h));d.shells=K.shells.map(q=>{const m=new T.SkinnedMesh(K.g,q);m.bind(d.sk,new T.Matrix4());m.frustumCulled=false;d.root.add(m);return m})}for(const m of d.shells||[])m.visible=on}
 /* w: speed (m/s), sit, lie, mouth, ears (1 up, -1 back), wag, lunge 0..1, air, down, turn (rad/s), look, nod: 0..1 or radians */
 function jackiePose(d,w,dt){
  const s=d.s,b=d.b,ease=(k,v,r)=>s[k]+=((v||0)-s[k])*(1-Math.exp(-r*dt));d.t+=dt;const v=Math.abs(w.speed||0);
- ease('run',Math.min(1,v/1.6),9);ease('gal',v>4.2?1:0,6);for(const [k,r] of [['sit',6],['lie',6],['mouth',9],['ears',8],['wag',7],['lunge',26],['air',12],['down',10],['turn',7],['look',7],['nod',8],['dip',16]])ease(k,w[k],r);
- const len=s.gal>.5?1.15+v*.09:.42+v*.13;d.phase+=v*dt/len*Math.PI*2;const P=d.phase,A=s.run*(1-s.sit)*(1-s.lie),G=s.gal*A,Q=A-G,sit=s.sit*(1-s.lie),lie=s.lie,L=s.lunge,air=s.air,br=Math.sin(d.t*(2.2+s.mouth*9))*(.010+.012*s.mouth);
- const set=(n,x,y=0,z=0)=>b[n].rotation.set(x,y,z),amp=.42+.22*Math.min(1,v/4);
- const flex=G*.34*Math.sin(P);
- const pitch=-.60*sit-.20*L+.10*G*Math.sin(P+.7);
- b.hips.position.copy(b.hips.userData.rest);b.hips.position.y+=-.128*sit-.205*lie+Q*.010*Math.abs(Math.sin(P))+G*.035*Math.sin(P+1.2)-.02*L;b.hips.position.z+=.02*sit+.05*L;
- set('hips',pitch+flex*.5,.10*Q*Math.sin(P)+.06*Math.sin(d.t*13)*s.wag*(1-A),-.05*Q*Math.sin(P));
- set('spine',br-flex*.6+.10*sit,-.07*Q*Math.sin(P)-s.turn*.05,0);set('chest',-br-flex*.4+.08*sit,-.05*Q*Math.sin(P)-s.turn*.07,.03*Q*Math.sin(P));
- set('neck',-(pitch*.45)+.10*G+.30*lie*0-.10*L+.16*s.nod+.95*s.dip-.05*Math.sin(P*2)*Q,s.look*.45+s.turn*.06,0);
- set('head',-(pitch*.45)-.06*L+.22*s.nod-.25*s.dip+.05*Math.sin(P*2)*Q,s.look*.55,.10*Math.sin(d.t*.9)*(1-A)*(s.mouth>.4?1:.3));
- b.jaw.rotation.x=.46*Math.max(0,Math.min(1.15,s.mouth*(.86+.14*Math.sin(d.t*11))));
+ for(const [k,r] of [['sit',6],['lie',6],['mouth',9],['ears',8],['wag',7],['lunge',26],['air',12],['down',10],['turn',7],['look',7],['nod',8],['dip',16]])ease(k,w[k],r);
+ const go=jackieClock(d,v,(w.turn||0)*(1-s.sit),dt),gt=d.gait,A=go*(1-s.sit)*(1-s.lie),G=gt.run*A,Q=A-G,P=gt.u*Math.PI*2,sit=s.sit*(1-s.lie),lie=s.lie,L=s.lunge,air=s.air;
+ // the breath has a clock of its own: its pace changes with the mouth, and it must not jump
+ d.breath=(d.breath||0)+dt*(2.2+s.mouth*6);const br=Math.sin(d.breath)*(.008+.004*s.mouth)*(1-.7*A);
+ const set=(n,x,y=0,z=0)=>b[n].rotation.set(x,y,z);
+ const flex=G*.20*Math.sin(P+.4);
+ const pitch=-.60*sit-.20*L+.06*G*Math.sin(P+1.1);
+ b.hips.position.copy(b.hips.userData.rest);b.hips.position.y+=-.128*sit-.205*lie+Q*(-.007+.005*Math.sin(P*2+.6))+G*(-.012+.020*Math.sin(P+1.6))-.02*L;b.hips.position.z+=.02*sit+.05*L;
+ set('hips',pitch+flex*.5,.045*Q*Math.sin(P)+.022*Math.sin(d.t*9)*s.wag*(1-A),-.025*Q*Math.sin(P));
+ set('spine',br-flex*.6+.10*sit,-.03*Q*Math.sin(P)-s.turn*.05,0);set('chest',-br-flex*.4+.08*sit,-.03*Q*Math.sin(P)-s.turn*.07,.015*Q*Math.sin(P));
+ set('neck',-(pitch*.45)+.10*G+.30*lie*0-.10*L+.16*s.nod+.95*s.dip-.020*Math.sin(P*2)*Q,s.look*.45+s.turn*.06,0);
+ set('head',-(pitch*.45)-.06*L+.22*s.nod-.25*s.dip+.020*Math.sin(P*2)*Q,s.look*.55,.10*Math.sin(d.t*.9)*(1-A)*(s.mouth>.4?1:.3));
+ b.jaw.rotation.x=.46*Math.max(0,Math.min(1.15,s.mouth*(.90+.10*Math.sin(d.breath))));
  for(const [n,q] of [['earR',1],['earL',-1]]){const tw=Math.max(0,Math.sin(d.t*1.3+q)*8-7.4);set(n,-.62*Math.max(0,-s.ears)-.18*G+.25*tw,-q*.35*Math.max(0,-s.ears),-q*(.22+.55*Math.max(0,-s.ears)-.10*s.ears*(s.ears>0?1:0)))}
  const wg=Math.sin(d.t*13)*s.wag;for(let i=1;i<5;i++)set('tail'+i,(i===1?.75*s.down+.25*G-.35*sit+.2*lie:-.10*i*.3+.12*G),wg*(i===1?.30:.20),wg*(i===1?.35:.12));
- for(const [sd,o] of [['R',0],['L',Math.PI]]){
-  // trot: a front leg goes with the hind leg of the other side; gallop: pairs
-  const f=P+o,h=P+o+Math.PI,gf=P+(o?.55:0),gh=P+Math.PI*.95+(o?.5:0);
-  const sf=Math.sin(f)*amp*Q+Math.sin(gf)*.95*G,sh=Math.sin(h)*amp*Q+Math.sin(gh)*.85*G,lf=Math.max(0,Math.cos(f))*Q+Math.max(0,Math.cos(gf))*1.25*G,lh=Math.max(0,Math.cos(h))*Q+Math.max(0,Math.cos(gh))*1.1*G;
-  const r=sd==='R'?1:-1;
-  set('fl'+sd,-sf-.25*lf-pitch*.98-(flex*-.5)+air*-.75-1.05*lie-.55*L,0,r*.03);set('fk'+sd,.95*lf+1.0*air*.7+.0*sit-.42*lie+.25*L,0,0);set('fp'+sd,.55*lf+.5*air+1.45*lie*.0,0,0);
-  set('hl'+sd,-sh-.12*lh-pitch-.78*sit-1.0*lie+.75*air-(-.35*L),0,r*(.10*sit+.12*lie));set('hk'+sd,.75*lh+1.02*sit+1.25*lie-.35*air-.25*L,0,0);set('hp'+sd,-.55*lh-.30*sit-.35*lie-.25*air-.12*L+.0*A,0,0);
- }
+ for(const sd of ['R','L']){const r=sd==='R'?1:-1;   // sitting, lying, jumping: the legs by hand
+  set('fl'+sd,-pitch*.98+air*-.75-1.05*lie-.55*L,0,r*.03);set('fk'+sd,.70*air-.42*lie+.25*L,0,0);set('fp'+sd,.5*air,0,0);
+  set('hl'+sd,-pitch-.78*sit-1.0*lie+.75*air-(-.35*L),0,r*(.10*sit+.12*lie));set('hk'+sd,1.02*sit+1.25*lie-.35*air-.25*L,0,0);set('hp'+sd,-.30*sit-.35*lie-.25*air-.12*L,0,0)}
+ jackieLegs(d,Math.min(1,Math.max(sit,lie,s.down,air,L)));
  d.root.rotation.z=1.42*s.down;d.root.userData.low=s.down*.10;
 }
 
@@ -3075,7 +3073,7 @@ function dogWear(key,obj,rig,dt,o={}){
  else{const act=o.act||'';if(TRICKS[act]){over=obj.rotation.x;roll=obj.rotation.z;w.air=TRICKS[act].kind==='a'?1:0;if(TRICKS[act].kind==='s')w.sit=1;w.mouth=1}else if(act==='down'||Math.abs(obj.rotation.x)>.5)w.down=1;else if(/^(jab|jab2|upper)$/.test(act)){w.lunge=1;w.mouth=1;w.ears=-1;if(!d.hit)jackieRoar(.34,.3,150)}else if(act==='hurt'){w.lie=.3;w.ears=-1}if(o.swim){w.speed=Math.max(1.2,w.speed);y-=.2*k;w.mouth=.3}}
  if(!f)d.hit=w.lunge===1;jackiePose(d,w,dt);r.scale.set(k*obj.scale.x,k*obj.scale.y,k*obj.scale.z);r.rotation.set(over,yaw,roll);const h=.3*k;r.position.set(x,y+d.root.userData.low*k,z);
  if(over||roll){r.position.y+=h-h*Math.cos(over)*Math.cos(roll);const b=-h*Math.sin(over),e=h*Math.sin(roll);r.position.x+=Math.sin(yaw)*b+Math.cos(yaw)*e;r.position.z+=Math.cos(yaw)*b-Math.sin(yaw)*e}
- d.blob.visible=r.visible&&!o.swim;d.blob.position.set(x-Math.sin(yaw)*.02,(o.floor||0)+.106,z);d.blob.rotation.z=yaw;d.blob.material.opacity=Math.max(.2,1-Math.max(0,y-(o.floor||0))*.5);
+ d.blob.visible=r.visible&&!o.swim;d.blob.position.set(x-Math.sin(yaw)*.02,(o.floor||0)+.070,z);d.blob.rotation.z=yaw;d.blob.material.opacity=Math.max(.2,1-Math.max(0,y-(o.floor||0))*.5);
  jackieFur(d,!CHEAP&&r.visible&&r.getWorldPosition(dogV).distanceTo(camera.position)<9*k);
 }
 // once a frame, when everybody already stands where he will be drawn
@@ -3150,10 +3148,14 @@ function petPeople(){const l=[];if(started&&!choosing&&!duel){const q=mech.drivi
 const petLease=()=>PET.lease&&performance.now()<PET.lease.until?PET.lease.id:null;
 const petHost=()=>{const own=petLease();if(own)return own==='me';if(!NET.on)return true;const me=NET.bus?.id;for(const p of NET.players.values())if(!p.away&&p.buf.length&&p.id<me)return false;return true};
 const petGone=()=>!petLease()&&petAway(),petAway=()=>selected===DOG_ID||NET.on&&[...NET.players.values()].some(p=>p.hero===DOG_ID&&!p.away);
-function petGo(x,z,v,dt){   // runs towards a point, round whatever stands in the way
- const a=Math.atan2(x-PET.x,z-PET.z),step=Math.max(.35,v*.16);let best=null;for(const o of [0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3]){const h=a+o,X=PET.x+Math.sin(h)*step,Z=PET.z+Math.cos(h)*step;if(!petBad(X,Z)&&!petBad(PET.x+Math.sin(h)*step*2.4,PET.z+Math.cos(h)*step*2.4)){best=h;break}}
+function petGo(x,z,v,dt){   // runs towards a point, round whatever stands in the way; having gone round on one side, he keeps to it for a while
+ const a=Math.atan2(x-PET.x,z-PET.z),step=Math.max(.35,v*.16),far=Math.hypot(x-PET.x,z-PET.z),open=(h,r)=>{for(let q=step;q<r+step*.9;q+=step){const e=Math.min(q,r);if(petBad(PET.x+Math.sin(h)*e,PET.z+Math.cos(h)*e))return false}return true};let best=null;
+ // a way round is chosen three times a second and kept in between, or he would shake his head at every corner
+ const now=performance.now();if(PET.side&&now<PET.wantT&&open(PET.want,step*1.3))best=PET.want;
+ else{if(PET.side&&open(a,Math.min(far,2.6)))PET.side=0;if(!PET.side&&open(a,step*2.4))best=a;
+  else{for(const sd of PET.side?[PET.side,-PET.side]:[1,-1]){for(const o of [.4,.7,1,1.3,1.6,2,2.4])if(open(a+o*sd,step*2.4)){best=a+o*sd;PET.side=sd;break}if(best!==null)break}PET.want=best;PET.wantT=now+330}}
  if(best===null){PET.stuck=(PET.stuck||0)+dt;PET.v=0;return}const d=Math.atan2(Math.sin(best-PET.h),Math.cos(best-PET.h));PET.h+=d*Math.min(1,dt*7);PET.v+=(v*(Math.abs(d)>1.4?.35:1)-PET.v)*Math.min(1,dt*5);
- const X=PET.x+Math.sin(PET.h)*PET.v*dt,Z=PET.z+Math.cos(PET.h)*PET.v*dt;if(petBad(X,Z)){PET.stuck=(PET.stuck||0)+dt;PET.h+=dt*4}else{PET.x=X;PET.z=Z;PET.stuck=Math.max(0,(PET.stuck||0)-dt)}}
+ const X=PET.x+Math.sin(PET.h)*PET.v*dt,Z=PET.z+Math.cos(PET.h)*PET.v*dt;if(petBad(X,Z)){PET.stuck=(PET.stuck||0)+dt;if(!petBad(X,PET.z))PET.x=X;else if(!petBad(PET.x,Z))PET.z=Z;else PET.v*=Math.exp(-9*dt)}else{PET.x=X;PET.z=Z;PET.stuck=Math.max(0,(PET.stuck||0)-dt)}}
 function petPut(x,z,h=0){let r=0,X=x,Z=z;while(petBad(X,Z)&&r<8){r+=.7;X=x+Math.sin(r*2.4)*r;Z=z+Math.cos(r*2.4)*r}PET.x=X;PET.z=Z;PET.h=h;PET.v=0;PET.stuck=0}
 const petFace=(q,dt)=>{const a=Math.atan2(q.x-PET.x,q.z-PET.z),d=Math.atan2(Math.sin(a-PET.h),Math.cos(a-PET.h));PET.h+=d*Math.min(1,dt*6)};
 function petMode(m,who=PET.who){PET.mode=m;PET.t=0;PET.who=who}
@@ -3178,7 +3180,7 @@ function petThink(dt,now){
   else if(PET.mode==='rest'){P.sit=1;P.mouth=.8;P.look=.6*Math.sin(now*.0007);PET.v*=Math.exp(-8*dt);if(PET.t>PET.rest)petMode('walk',null)}
   else{if(!PET.to||Math.hypot(PET.to[0]-PET.x,PET.to[1]-PET.z)<1.2||PET.stuck>1.4||PET.t>26){PET.stuck=0;const again=!!PET.to;PET.t=0;if(petNear(PET.x,PET.z)[0]<40&&PET.z<-300){const l=petStreet(),i=1+Math.random()*(l.length-1)|0;PET.to=[l[i][0],l[i][1]]}else{const c=[...petCampus].sort(()=>Math.random()-.5)[0];PET.to=c}PET.fast=Math.random()<.45;
      const pal=L.filter(p=>!p.drv&&Math.hypot(p.x-PET.x,p.z-PET.z)<45&&now-(PET.pals.get(p.id)||-1e9)>6e4)[0];if(pal&&PET.home==='campus'){PET.pals.set(pal.id,now);petMode('friend',pal.id);if(Math.random()<.5)petBark(1)}else if(again&&Math.random()<.35){PET.rest=3+Math.random()*5;petMode('rest',null)}}
-   if(PET.mode==='walk')petGo(...PET.to,PET.fast?4.8:1.9,dt)}}
+   if(PET.mode==='walk')petGo(...PET.to,PET.fast?2.8:1.1,dt)}}
 }
 function petBark(n){jackieBark(PET,n);PET.woof=(PET.woof||0)+1;PET.woofN=n}
 function petNip(id){if(id==='me')petBite();else{NET.bus?.send(id,{k:'nip'})}jackieBark(PET,1,.8)}
@@ -3188,10 +3190,10 @@ function petStep(dt){
  const now=performance.now(),gone=!started||duel||choosing||!renderer.isWebGLRenderer||petGone();if(gone){dogHide('pet');if(PET.tag)PET.tag.visible=false;if(!petGone()&&NET.on&&petHost()&&duel){}return}
  if(!PET.on){PET.on=true;petPut(6,27,Math.PI)}
  if(petHost()||now-PET.got>9000){petThink(dt,now);if(NET.on&&petHost()){const moving=PET.v>.2||PET.pose.lunge>0;for(const p of NET.players.values()){const b=p.buf.at(-1);if(!b||Math.hypot(b[1]-PET.x,b[2]-PET.z)>150&&now-(p.pet||0)<4000)continue;const gap=NET.bus.isDirect(p.id)?moving?120:500:moving?700:2500;if(now-(p.pet||-1e9)<gap)continue;p.pet=now;const P=PET.pose;NET.bus.send(p.id,{k:'dog',v:[netRound(PET.x),netRound(PET.z),netRound(PET.h),netRound(PET.v),netRound(P.sit||0),netRound(P.mouth||0),netRound(P.ears||0),netRound(P.wag||0),netRound(P.lunge||0),PET.woof||0,PET.woofN||1]})}}}
- else if(PET.net){const n=PET.net,age=Math.min(.8,(now-PET.got)/1000),X=n.x+Math.sin(n.h)*n.v*age,Z=n.z+Math.cos(n.h)*n.v*age,far=Math.hypot(X-PET.x,Z-PET.z)>9,k=far?1:1-Math.exp(-7*dt);PET.x+=(X-PET.x)*k;PET.z+=(Z-PET.z)*k;PET.h+=Math.atan2(Math.sin(n.h-PET.h),Math.cos(n.h-PET.h))*(far?1:1-Math.exp(-8*dt));PET.v=n.v}
+ else if(PET.net){const n=PET.net,age=Math.min(.8,(now-PET.got)/1000),X=n.x+Math.sin(n.h)*n.v*age,Z=n.z+Math.cos(n.h)*n.v*age,far=Math.hypot(X-PET.x,Z-PET.z)>9,k=far?1:1-Math.exp(-7*dt);PET.x+=(X-PET.x)*k;PET.z+=(Z-PET.z)*k;PET.h+=Math.atan2(Math.sin(n.h-PET.h),Math.cos(n.h-PET.h))*(far?1:1-Math.exp(-8*dt));PET.v=mix(PET.v,n.v,far?1:1-Math.exp(-7*dt))}
  const d2=Math.hypot(PET.x-camera.position.x,PET.z-camera.position.z);if(d2<150)jackieLoad();const d=d2<(CHEAP?70:110)?dogOf('pet'):null;if(!d){dogHide('pet');if(PET.tag)PET.tag.visible=false;return}
  const r=d.root,g=campus.north.ground(PET.x,PET.z);if(r.parent!==scene)scene.add(r,d.blob);r.visible=d.blob.visible=true;PET.y=PET.y===undefined?g:mix(PET.y,g,1-Math.exp(-12*dt));const turn=dt>0?Math.atan2(Math.sin(PET.h-(d.yaw??PET.h)),Math.cos(PET.h-(d.yaw??PET.h)))/dt:0;d.yaw=PET.h;
- jackiePose(d,{...PET.pose,speed:PET.v,turn:T.MathUtils.clamp(turn,-3,3)},dt);r.rotation.set(0,PET.h,0);r.scale.setScalar(1.12);r.position.set(PET.x,PET.y+.066,PET.z);d.blob.position.set(PET.x,PET.y+.107,PET.z);d.blob.rotation.z=PET.h;
+ jackiePose(d,{...PET.pose,speed:PET.v/1.12,turn:T.MathUtils.clamp(turn,-3,3)},dt);r.rotation.set(0,PET.h,0);r.scale.setScalar(1.12);r.position.set(PET.x,PET.y+.066,PET.z);d.blob.position.set(PET.x,PET.y+.070,PET.z);d.blob.rotation.z=PET.h;
  jackieFur(d,!CHEAP&&d2<9);netTag(PET);if(d2<42)nickPut(PET.tag,PET.x,PET.y+1.02,PET.z);else PET.tag.visible=false;
 }
 
@@ -3225,6 +3227,38 @@ function petStrike(id,man){const a=Math.atan2(PET.x-(man||player).x,PET.z-(man||
 window.petCall=petCall;window.petMay=()=>jackieMay();
 {const b=document.createElement('button');b.id='petBtn';b.title='Джеки, взять! · Z';b.setAttribute('aria-label','Позвать Джеки');b.dataset.key='Z';b.onclick=()=>{petCall();PHONE||renderer.domElement.focus()};PET.btn=b;
  addEventListener('keydown',e=>{if(e.repeat||e.code!=='KeyZ'||/INPUT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||!lifeRoam())return;e.preventDefault();petCall()})}
+/* ---------- the steps of Jackie: a paw that stands on the ground stays where it stands ----------
+   Each paw has a time on the ground and a time in the air. On the ground it goes back under the body exactly as fast as the body goes
+   forward (and round, when he turns), so nothing slides. The bones of the leg are then bent to reach the paw. */
+const JS={L:v=>.28+.30*v,REACH:.31,
+ // when each paw comes down, in parts of the step: a walk one by one, a trot crosswise, a gallop hind and then front
+ WALK:{hlL:0,flL:.25,hlR:.5,flR:.75},TROT:{hlL:0,flL:.5,hlR:.5,flR:1},RUN:{hlL:0,flL:.46,hlR:.12,flR:.60},
+ v:new T.Vector3(),m:new T.Matrix4(),i:new T.Matrix4()};
+const jsLegs=(()=>{let l=null;return()=>l??=['flL','flR','hlL','hlR'].map(n=>{const at=k=>JACKIE.bones.find(q=>q[0]===k)[2],f=n[0],s=n[2],a=at(n),k=at(f+'k'+s),p=at(f+'p'+s),u=[k[1]-a[1],k[2]-a[2]],w=[p[1]-k[1],p[2]-k[2]],fu=Math.atan2(u[1],u[0]),fw=Math.atan2(w[1],w[0]);
+ return{n,k:f+'k'+s,p:f+'p'+s,front:f==='f',top:f==='f'?'chest':'hips',a,paw:p,la:Math.hypot(...u),lc:Math.hypot(...w),fu,rel:Math.atan2(Math.sin(fw-fu),Math.cos(fw-fu))}})})();
+// the clock of the steps; dt in seconds, v in metres, w is the turn in radians per second. Answers how much he goes now, 0..1
+function jackieClock(d,v,w,dt){
+ const g=d.gait??={u:0,go:0,trot:0,run:0,fast:false,v:0,w:0},e=r=>1-Math.exp(-r*dt);g.v+=(v-g.v)*e(14);g.w+=(w-g.w)*e(9);v=g.v;
+ g.fast=g.fast?v>3.5:v>4.3;const q=Math.max(0,Math.min(1,(v-1.5)/.8));g.trot+=((g.fast?1:q)-g.trot)*e(5);g.run+=((g.fast?1:0)-g.run)*e(5);
+ g.pace=v+Math.min(1.4,Math.abs(g.w)*.42);g.go+=((g.pace>.10?1:0)-g.go)*e(g.pace>.10?12:7);g.len=JS.L(g.pace);g.u=(g.u+g.pace*dt/g.len)%1;return g.go}
+function jackieLegs(d,free){   // free 0..1: how much the legs belong to the pose (sitting, lying, a jump) and not to the ground
+ const b=d.b,g=d.gait,duty=Math.max(.10,Math.min(.62,JS.REACH/g.len)),time=duty*g.len/Math.max(.05,g.pace),up=.030+.016*g.trot+.030*g.run,r=Math.min(1.1,(1-duty)/duty);
+ for(const n of ['hips','spine','chest'])b[n].updateMatrix();const hips=b.hips.matrix,chest=JS.m.multiplyMatrices(b.hips.matrix,b.spine.matrix).multiply(b.chest.matrix),w=1-free;
+ for(const l of jsLegs()){const root=b[l.n],rest=root.userData.rest;root.position.copy(rest);if(w<.005)continue;
+  const A=JS.WALK[l.n],B=JS.TROT[l.n],C=JS.RUN[l.n],o=A+(B-A)*g.trot+(C-B)*g.run,t=((g.u-o)%1+1)%1,on=t<duty,s=on?t/duty:(t-duty)/(1-duty);
+  // on the ground: straight and even; in the air: forward in a smooth arc, that begins and ends at the speed of the ground
+  const k=on?.5-s:-.5+s*s*(3-2*s)-r*(s*(1-s)*(1-s)-s*s*(1-s)),lift=on?0:Math.sin(Math.PI*Math.pow(s,.85))*up,[px,py,pz]=l.paw;
+  // the paw rolls over the toes: the heel is behind them when it lands and before them when it leaves
+  const f0=l.front?-.45:-.30,f1=l.front?.70:.50,roll=(on?f0+(f1-f0)*s*s*(3-2*s):f1+(f0-f1)*s*s*(3-2*s)+Math.sin(Math.PI*s)*(1-s)*1.1)*g.go;
+  // the point of the ground under the paw moves in the body by the way and by the turn
+  const dz=k*time*(g.v-g.w*px)*g.go,dx=k*time*g.w*pz*g.go,c=Math.cos(roll),q=Math.sin(roll),toe=.022,y=lift*g.go+py*c+toe*q,z=pz+toe+dz+py*q-toe*c;
+  const par=l.front?chest:hips,P=JS.v.set(px,y,z).applyMatrix4(JS.i.copy(par).invert());let Y=P.y-rest.y,Z=P.z-rest.z;const far=Math.hypot(Y,Z),most=l.la+l.lc-.0012;
+  // the shoulder blade slides after a leg that reaches far
+  if(far>most){const e=Math.min(.055,far-most)*w;root.position.y+=Y/far*e;root.position.z+=Z/far*e;Y-=Y/far*e;Z-=Z/far*e}
+  const D=Math.max(Math.abs(l.la-l.lc)+.004,Math.min(most,Math.hypot(Y,Z))),rel=Math.sign(l.rel)*Math.acos(Math.max(-1,Math.min(1,(D*D-l.la*l.la-l.lc*l.lc)/(2*l.la*l.lc)))),top=Math.atan2(Z,Y)-Math.atan2(l.lc*Math.sin(rel),l.la+l.lc*Math.cos(rel));
+  const ang=a=>Math.atan2(Math.sin(a),Math.cos(a)),x1=ang(top-l.fu),x2=ang(rel-l.rel),tilt=b.hips.rotation.x+(l.front?b.spine.rotation.x+b.chest.rotation.x:0);
+  const put=(n,x,z)=>{const R=b[n].rotation;R.set(R.x+(x-R.x)*w,0,R.z+(z-R.z)*w)};put(l.n,x1,dx/(l.la+l.lc));put(l.k,x2,0);put(l.p,roll-(tilt+x1+x2),0)}
+}
 /* ---------- the voice of Jackie: no recording and no oscillator, but a throat. Folds which open unevenly,
    breath that rushes through them, and a mouth whose shape colours it. Each time it sounds a little different ---------- */
 const JV={rate:24000,bank:{},last:{}};
@@ -4716,7 +4750,8 @@ function netUndress(p){
 }
 function netBody(p){
  if(!p.root){p.root=new T.Group();p.root.rotation.order='YXZ';p.shadow=shadow.clone();p.shadow.material=shadow.material.clone();p.shadow.position.set(0,.104,0);p.root.add(p.shadow);scene.add(p.root);netTag(p)}
- if(!p.rig){p.rig=new T.Group();p.root.add(p.rig);bindMark(p.rig,[],p.bath?bathBody(p.hero,p):bwOf(p,p.hero))}
+ const npc=p.mis?bwNpcKey(p.hero):'';if(p.mis&&npc&&p.rig&&p.npc!==npc)netUndress(p);
+ if(!p.rig){p.npc=npc;p.rig=new T.Group();p.root.add(p.rig);bindMark(p.rig,[],p.bath?bathBody(p.hero,p):p.mis?npc?parseInt(npc):bwPlainOf(p.hero):bwOf(p,p.hero))}
 }
 let netDressed=0;
 const netTurn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
@@ -8290,6 +8325,15 @@ function bwMine(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D=
 // the usual clothes of each: also cut by the wardrobe, so that trousers and shirt sit as on a living man
 const BW_TXT={0:'I SPEAK|FLUENT|SARKSM'},bwAsked={};
 function bwPlainOf(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;const k=950+id;if(heroAssets[k])return k;if(!bwAsked[id]){bwAsked[id]=1;bwBuild(id,{w:bwFirst(id),t:BW_TXT[id]||''},k).catch(e=>console.warn('bw',e))}return id}
+/* ---- the bratva whom one meets in the missions and on the campus ----
+   They wear their usual clothes. The body, the face and the hair are those of the player's own brother, when he has changed them;
+   otherwise those written here: the sliders of the tab "Тело" over the table BODIES, which itself stays as it is, or saved bodies would change. */
+const BRO_NPC={6:{b:{tall:.5,fat:.8,arms:1.1,shoulders:1,chestW:.5,back:.4,neck:.5,upper:.4,fore:.4,legs:.5,calf:.6,belly:-.3},f:null}},bwNpcs={};
+function bwNpcOf(id){if(!(id>=0&&id<7)||!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return id;const own=BW.on[id],r=own&&(own.b||own.f)?own:BRO_NPC[id];if(!r)return bwPlainOf(id);
+ const k=960+id,s=JSON.stringify([r.b,r.f]),o=bwNpcs[id]??={at:'',ask:''};if(o.ask!==s&&BW.edit!==id){o.ask=s;const rec={w:bwFirst(id),t:BW_TXT[id]||'',b:r.b||null,f:r.f||null};bfBuild(id,rec,k).then(d=>{if(!d||o.ask!==s)return;const was=heroAssets[k];heroAssets[k]=d;o.at=s;o.n=(o.n||0)+1;setTimeout(()=>{was?.geo.dispose();was?.hair?.geo.dispose()},3000)}).catch(e=>console.warn('bw',e))}
+ return heroAssets[k]?k:-1}
+// a new body is put on whoever already stands there
+const bwNpcKey=id=>{const k=bwNpcOf(id);return k<0?'':k>=960?k+'.'+bwNpcs[id].n:''+k};
 function bwData(id,rec,look){
  const base=markData(id),meta=MARK3D.meta,hero=meta.heroes[id],raw=heroShared.raw,B=WARD.body,cfg=meClean({arms:0,fat:-.1});cfg.sex=0;cfg.wear=crWear(rec.w,cfg);cfg.txt=rec.t||'';cfg.wig=0;
  const S=WARD.shape(cfg,1),wearing=crDress(cfg,S),H=wearing.H,cov=wearing.cov,h=headsUnpack(raw,meta.hands,hero.head),nh=meta.hands.n,P=h.pos;bfBend(id,rec,h,nh);
@@ -8623,7 +8667,7 @@ for(const n of ['keydown','keyup'])ghBox.addEventListener(n,e=>{e.stopPropagatio
  const shut=closePick;closePick=function(c){if(GH.open)ghShut();return shut(c)}}
 const ghMake=()=>ghMany()&&ME.cfg?ghOpen():meOpen();
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=120;
+const UI_VERSION=121;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -9316,7 +9360,7 @@ const BRO_AT=[[6,26],[-12,-22],[20,-20],[-22,-34],[40,-52],[-8,58],[12,-40]];
 var stBro;stBro={id:-1,day:-1,at:null,root:null,rig:null,pos(){return[this.at[0],campus.north.ground(...this.at),this.at[1]]}};window.stBro=stBro;
 function stBroStep(dt){if(!ST.on)return;const day=stSlot();if(stBro.day!==day||stBro.id===selected){stActorGone(stBro.o);stBro.o=stBro.root=null;stBro.day=day;let id=(day*3+1)%7;if(id===selected)id=(id+1)%7;stBro.id=id;stBro.at=siteFree(...BRO_AT[(day*2+1)%BRO_AT.length])}
  const d=Math.hypot(stBro.at[0]-player.x,stBro.at[1]-player.z),see=started&&!duel&&!choosing&&d<70;if(!see){if(stBro.root)stBro.root.visible=false;return}
- if(!stBro.o){if(!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return;const k=bwPlainOf(stBro.id);if(k===stBro.id)return;const o=stBro.o=stActor(k);stBro.root=o.root;o.root.position.set(...stBro.pos());o.root.rotation.y=Math.atan2(player.x-stBro.at[0],player.z-stBro.at[1]);{const c=stOfNpc({name:names[stBro.id]});netTag(o.tagger={name:names[stBro.id],badge:c.k+c.c})}}
+ if(!stBro.o){if(!renderer.isWebGLRenderer||typeof MARK3D==='undefined')return;const k=bwNpcOf(stBro.id);if(k<950)return;const o=stBro.o=stActor(k);stBro.root=o.root;o.root.position.set(...stBro.pos());o.root.rotation.y=Math.atan2(player.x-stBro.at[0],player.z-stBro.at[1]);{const c=stOfNpc({name:names[stBro.id]});netTag(o.tagger={name:names[stBro.id],badge:c.k+c.c})}}
  const o=stBro.o;stBro.root.visible=true;if(d<7){const a=Math.atan2(player.x-stBro.at[0],player.z-stBro.at[1]);o.root.rotation.y+=Math.atan2(Math.sin(a-o.root.rotation.y),Math.cos(a-o.root.rotation.y))*Math.min(1,dt*5)}if(d<45)stActorPose(o,dt);if(o.bubble&&performance.now()>o.bubble.until)sayClear(o);if(o.tagger.tag){const [x,y,z]=stBro.pos();nickPut(o.tagger.tag,x,y+2.12,z);o.tagger.tag.visible=d<30}}
 {const was=stActorGone;stActorGone=function(o){if(o?.tagger?.tag){scene.remove(o.tagger.tag);o.tagger.tag.material.map.dispose();o.tagger.tag.material.dispose()}was(o)}}
 stActs.push(()=>stBro.o&&ST.frAt<stSlot()&&Math.hypot(stBro.at[0]-player.x,stBro.at[1]-player.z)<2.8?{t:'Поговорить с '+stWith(stBro.id),i:'chat',go:stTalk}:null);
@@ -10005,13 +10049,13 @@ misEl.misWin.onclick=e=>{const w=misEl.misWin,b=e.target.closest('button');if(e.
 function misCard(title,text,buttons){const w=misEl.misWin;keys.clear();w.dataset.hard=1;w.innerHTML=`<div class="box end"><h2></h2><p></p><footer>${buttons.map(([k,i,t,main])=>`<button data-k="${k}" class="${main?'main':''}">${misBi(i)}${t}</button>`).join('')}</footer></div>`;w.querySelector('h2').textContent=title;w.querySelector('p').textContent=text;w.hidden=false}
 
 /* ---- the guys in the world: made like friends in a room, but moved from here ---- */
-function misActor(w,x,z,h=0){const id=misWho(w);let p=MIS.cast.get(id);if(!p){[x,z]=siteFree(x,z);p={id:'mis'+id,name:names[id],hero:id,tagColor:'gold',x,z,h,stride:0,gait:0,run:0,speed:0};MIS.cast.set(id,p)}p.keep=true;return p}
+function misActor(w,x,z,h=0){const id=misWho(w);let p=MIS.cast.get(id);if(!p){[x,z]=siteFree(x,z);p={id:'mis'+id,mis:true,name:names[id],hero:id,tagColor:'gold',x,z,h,stride:0,gait:0,run:0,speed:0};MIS.cast.set(id,p)}p.keep=true;return p}
 function misGone(id){const p=MIS.cast.get(id);if(!p)return;sayClear(p);netUndress(p);if(p.root){scene.remove(p.root);p.shadow?.material.dispose()}if(p.tag){scene.remove(p.tag);p.tag.material.map.dispose();p.tag.material.dispose()}MIS.cast.delete(id)}
 let misBorn=0;
 function misActors(dt,now){for(const [id,p] of MIS.cast){
  if(!p.keep){misGone(id);continue}const d=Math.hypot(p.x-camera.position.x,p.z-camera.position.z),near=d<(PHONE?60:85);
  if(!near||!WARD.ready&&!WARD.asked){if(!WARD.ready&&near){WARD.asked=1;WARD.load().catch(()=>{})}if(p.root)p.root.visible=false;if(p.tag)p.tag.visible=false;continue}
- if(!p.rig){if(now-misBorn<350)continue;misBorn=now}netBody(p);p.root.visible=true;
+ if(!p.rig){if(bwNpcOf(p.hero)===-1||now-misBorn<350)continue;misBorn=now}netBody(p);p.root.visible=true;
  if(p.bubble&&now>p.bubble.until)sayClear(p);const v=p.go||0;p.speed=mix(p.speed,v,1-Math.exp(-9*dt));if(!v&&misFar(p.x,p.z)<9)p.h=Math.atan2(player.x-p.x,player.z-p.z);
  const y=campus.north.ground(p.x,p.z);p.root.rotation.y+=Math.atan2(Math.sin(p.h-p.root.rotation.y),Math.cos(p.h-p.root.rotation.y))*Math.min(1,dt*8);p.root.position.set(p.x,y,p.z);
  const was=[stride,gait,runBlend,mechAnim];stride=p.stride;gait=p.gait;runBlend=p.run;mechAnim={gait:T.MathUtils.clamp(p.speed/3.1,0,1),dstride:p.speed*dt*mech.stride(p.speed),crouch:0};
