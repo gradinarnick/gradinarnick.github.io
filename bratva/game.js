@@ -5903,7 +5903,7 @@ async function vhSetPass(){const w=await askText('Новый пароль, от 
 async function regCloudRead(uid){const v=(await netApp.database().ref('players/'+uid+'/p').get()).val();try{return JSON.parse(v||'null')}catch{return null}}
 let vhPulling=false;
 async function regPull(){const u=netApp?.auth?.().currentUser;if(vhPulling||!u||u.isAnonymous||REG.acc?.s!==0||REG.acc.u!==u.uid)return;vhPulling=true;
- try{const o=await vhWait(regCloudRead(u.uid),9000,undefined);if(o===undefined||REG.acc?.u!==u.uid)return;if(o?.life&&(tuneFresh()||lifeLess(o.life))){lifeTake(o.life);lifeKeep()}studyLogin(o,u.uid);
+ try{const o=await vhWait(regCloudRead(u.uid),9000,undefined);if(o===undefined||REG.acc?.u!==u.uid)return;ledTake(o,u.uid);
   maTake(o,u.uid);REG.acc.s=1;regAccKeep();regCloudPut();topPut()}
  catch(e){console.warn('account',e?.code||e)}finally{vhPulling=false}}
 setInterval(()=>{if(REG.acc?.s===0)regPull()},30000);
@@ -5961,11 +5961,9 @@ regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||REG.ask){vhPass(false
  if(!kept)notify('Браузер не разрешил сохранить никнейм');regCloudPut();setTimeout(()=>regSeen(),800);done()};
 // the nickname lives in the account: with no answer from the database nobody is asked again, he is told to try once more
 const nickRead=async uid=>{try{return(await netApp.database().ref('names/'+uid).get()).val()||''}catch(e){if(/permission/i.test(e?.message||e?.code||''))return'';throw{code:'network'}}};
-// a guest played on this device before signing in: the account wins when it has more, or its progress would be written over
-const lifeLess=o=>{const r=+o.r||0;return r>LIFE.r||r===LIFE.r&&(+o.m||0)+(o.gar?.g?0:TUNE_CAPITAL)>LIFE.m};
 async function regEnter(user,login=''){   // the account is known: from now on this device stays signed in
  if(NET.on)netStop();const own0=REG.acc?.u===user.uid&&REG.acc.s!==0;REG.acc={u:user.uid,p:NET_CONFIG.projectId,h:vhTrust(user)?await regPrint(user.email):'',m:0,a:0,s:0,l:vhOwn(user.email)?login:''};REG.lost=REG.ask=false;vhGuest(false);if(login)REG.me=regClean({...REG.me,n:login,h:login,c:1});if(REG.me)delete REG.me.k;regAccKeep();const w=(user.displayName||'').trim().split(/\s+/),[saved,named]=await Promise.all([vhWait(regCloudRead(user.uid),5000,undefined).catch(()=>undefined),vhWait(nickRead(user.uid),5000,'').catch(()=>'')]);if(saved!==undefined||own0){REG.acc.s=1;regAccKeep()}   // a database that does not answer keeps nobody out: the account is read later (regPull)
- await regList();maTake(saved,user.uid);const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;if(saved?.life&&(tuneFresh()||ST.u!==user.uid&&lifeLess(saved.life))){lifeTake(saved.life);lifeKeep()}studyLogin(saved,user.uid);
+ await regList();maTake(saved,user.uid);const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;ledTake(saved,user.uid);
  REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:0,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old){regKeep(REG.me);if(!named)nickTake(old).then(r=>{if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})})}
  const then=regThen;if(old){regBox.classList.remove('first');regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);setTimeout(()=>regSeen(),1500);facFirst(()=>{if(then)then();else if(!ME.cfg&&!regMember())meOpen()})}else{regBox.classList.add('first');regOpen(then)}}
 const regWhy=e=>{const c=e?.code||'';return /cancelled-popup/.test(c)?'':/popup-closed/.test(c)?vhShut():/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Сервер Google не отвечает. Можно играть без входа.':'Не получилось войти. Нажми ещё раз.'+(c?' Код: '+c.replace('auth/',''):'')};
@@ -8773,21 +8771,21 @@ function maTake(o,uid){   // o is undefined when the database did not answer
  if(!MA.ask&&ME.cfg&&maReady(ME.cfg)&&was!==uid){let q=null;try{q=JSON.parse(localStorage.getItem('bratva-me-mine')||'null')}catch{}if(q){q=meClean(q);if(!maSame(q,ME.cfg)&&!maReady(q)){MA.ask={o:{me:q,mt:0,old:1},c:q};maAskSoon()}}}   // the hero over whom she was put
  const h=Number.isInteger(o.hr)?o.hr:null;if(h!==null&&(MA.cloud.ht>MA.ht||HERO_LAST.id===null)){MA.ht=MA.cloud.ht;HERO_LAST.id=h;try{localStorage.setItem('bratva-hero',h)}catch{}}
  maKeep();regHeroes()}
-const maBusy=()=>!meBox.hidden||GH.open||BW.edit>=0;
+const maBusy=()=>MAKER.on||!meBox.hidden||GH.open||BW.edit>=0;
 function maGot(s,uid){clearTimeout(MA.late);if(s===MA.sent&&BC.uid===uid)return;if(netApp?.auth?.().currentUser?.uid!==uid)return;if(maBusy()){MA.late=setTimeout(()=>maGot(s,uid),1500);return}   // nothing changes under the hands of the one who is choosing clothes
- let o=null;try{o=JSON.parse(s||'null')}catch{}o=o&&typeof o==='object'?o:{};const first=BC.uid!==uid;maTake(o,uid);const more=maMine().some(([k,v])=>v>(+o[k]||0));broTake(o,uid);if(first||more)regCloudPut()}
+ let o=null;try{o=JSON.parse(s||'null')}catch{}o=o&&typeof o==='object'?o:{};const first=BC.uid!==uid;maTake(o,uid);const ahead=ledTake(o,uid),more=maMine().some(([k,v])=>v>(+o[k]||0));broTake(o,uid);if(first||more)regCloudPut();else if(ahead){clearTimeout(LED.wait);LED.wait=setTimeout(()=>{LED.at=performance.now();regCloudPut()},Math.max(0,LED.at+20000-performance.now()))}}   // two devices never answer each other more often than that
 const maMine=()=>[['mt',MA.ask&&!MA.ask.o.old?+MA.ask.o.mt||0:MA.t],['ht',MA.ht],['bt',BC.t],['lt',BC.l]];
 // the record is listened to: a change made on one device is seen on the others at once
 broSync=async function(){const u=netApp?.auth?.().currentUser;if(!u||u.isAnonymous||MA.uid===u.uid)return;maOff();MA.uid=u.uid;const db=netApp.database(),r=MA.ref=db.ref('players/'+u.uid+'/p');
  db.ref('.info/serverTimeOffset').once('value').then(q=>MA.off=+q.val()||0).catch(()=>{});
  r.on('value',q=>{try{maGot(q.val(),u.uid)}catch(e){console.warn('account',e)}},e=>{console.warn('account',e?.code||e);if(MA.ref===r){MA.ref=null;MA.uid=''}})};
-function maOff(){MA.ref?.off();clearTimeout(MA.late);MA.ref=null;MA.uid=BC.uid=MA.sent='';MA.ask=null;MA.cloud=null;maAskBox.hidden=true}
+function maOff(){MA.ref?.off();clearTimeout(MA.late);MA.ref=null;MA.uid=BC.uid=MA.sent='';MA.ask=null;MA.cloud=null;ledOff();maAskBox.hidden=true}
 
 /* ---- the record goes ---- */
-function maPut(r,o){const m=MA.ask&&!MA.ask.o.old?MA.ask.o:(!ME.cfg&&MA.cloud?.me?MA.cloud:null);o.mt=MA.t;o.ht=MA.ht;if(HERO_LAST.id!==null)o.hr=HERO_LAST.id;if(m){o.me=m.me;o.mt=m.mt;if(m.ha)o.ha=m.ha}
- const s=JSON.stringify(o),mine=[['mt',o.mt],['ht',o.ht],['bt',+o.bt||0],['lt',+o.lt||0]];MA.sent=s;
+function maPut(r,o){const sc=ledSend(),uid=MA.uid;if(!sc)return;const m=MA.ask&&!MA.ask.o.old?MA.ask.o:(!ME.cfg&&MA.cloud?.me?MA.cloud:null);o.mt=MA.t;o.ht=MA.ht;if(HERO_LAST.id!==null)o.hr=HERO_LAST.id;if(m){o.me=m.me;o.mt=m.mt;if(m.ha)o.ha=m.ha}
+ const mine=[['mt',o.mt],['ht',o.ht],['bt',+o.bt||0],['lt',+o.lt||0]];
  // whoever has a newer hero or newer clothes there is read first, then this device writes again
- r.transaction(v=>{let c=null;try{c=JSON.parse(v||'null')}catch{}if(c&&mine.some(([k,t])=>(+c[k]||0)>t))return;return s},null,false).then(q=>{if(q.committed)return;MA.sent='';clearTimeout(MA.again);MA.again=setTimeout(()=>regCloudPut(),5000);if(MA.uid)maGot(q.snapshot.val(),MA.uid)}).catch(e=>{MA.sent='';console.warn('account',e?.code||e)})}
+ r.transaction(v=>{let c=null;try{c=JSON.parse(v||'null')}catch{}if(c&&mine.some(([k,t])=>(+c[k]||0)>t))return;return MA.sent=JSON.stringify({...o,...sc.mix(c)})},null,false).then(q=>{sc.end(q.committed,uid);if(q.committed)return;MA.sent='';clearTimeout(MA.again);MA.again=setTimeout(()=>regCloudPut(),5000);if(MA.uid)maGot(q.snapshot.val(),MA.uid)}).catch(e=>{MA.sent='';sc.end(null,uid);console.warn('account',e?.code||e)})}
 
 /* ---- two different heroes: asked once ---- */
 const maAskBox=document.createElement('section');maAskBox.id='meAcc';maAskBox.hidden=true;maAskBox.innerHTML='<div><b>Какой герой твой?</b><p>Он будет на всех твоих устройствах.</p><nav><button data-v="here"><i></i><span>С этого устройства</span></button><button data-v="acc"><i></i><span>Из аккаунта</span></button></nav></div>';document.body.append(maAskBox);
@@ -8800,8 +8798,64 @@ maAskBox.onclick=e=>{const v=e.target.closest('button')?.dataset.v,a=MA.ask;if(!
  if(v==='here'){maShelve('acc:'+MA.u,a.c,a.o.mt);meSave()}else{maShelve('here:'+MA.u,ME.cfg,MA.t);const t=MA.t;maWear(a.o,a.c);if(a.o.old){MA.t=t;meSave()}maKeep();regCloudPut()}};
 for(const n of ['keydown','keyup'])addEventListener(n,e=>{if(!maAskBox.hidden)e.stopImmediatePropagation()},true);
 setTimeout(()=>{if(regNeed&&REG.acc)regFire().then(()=>vhNow(netApp)).then(()=>broSync()).catch(()=>{})},1500);
+/* ---------- rating, money, garage and study: one account on every device ----------
+   LED.base is what this device and the account last agreed upon. A device sends only what has changed since then: 100 roubles earned on the
+   phone and 50 spent on the computer make +50, whoever writes last. ws in the record tells the last writing of each device, so nothing is counted twice.
+   Without a base (a device from an older version) or after a writing of an older version the greater of two is kept: nobody loses anything. */
+const LED={base:null,u:'',dev:'',pend:{},fly:null,more:false,at:-2e4,wait:0};
+const ledLife0=()=>({r:0,m:TUNE_CAPITAL,n:0,c:'',own:[],s:0,f:0,w:0,mi:[],gar:{...tuneNew(),g:1},dn:[]}),ledFresh=()=>({fresh:1,life:ledLife0(),study:ST_NEW()}),ledNow=()=>JSON.parse(JSON.stringify({life:lifeAll(),study:studyAll()}));
+try{LED.dev=localStorage.getItem('bratva-dev')||'';if(!/^d[a-z0-9]{6,12}$/.test(LED.dev)){LED.dev='d'+Math.random().toString(36).slice(2,10).padEnd(6,'0');localStorage.setItem('bratva-dev',LED.dev)}
+ const o=JSON.parse(localStorage.getItem('bratva-life-at')||'null');if(o){LED.u=String(o.u||'');const life=localStorage.getItem('bratva-life'),study=localStorage.getItem('bratva-study');
+  // the base is true only for the very numbers it was written with: lost or foreign numbers must never be sent as a loss
+  if(!life)LED.base=ledFresh();else if(o.life===life&&o.study===study){LED.base=o.base||null;LED.pend=o.pend||{}}}
+ else{let s=null;try{s=JSON.parse(localStorage.getItem('bratva-study')||'null')}catch{}LED.u=String(s?.u||REG.acc?.u||'');if(!LED.u||!localStorage.getItem('bratva-life')||tuneFresh())LED.base=ledFresh()}}catch{}
+const ledSave=()=>{if(MAKER.on)return;try{const life=JSON.stringify(lifeAll()),study=JSON.stringify(studyAll());localStorage.setItem('bratva-life',life);localStorage.setItem('bratva-study',study);localStorage.setItem('bratva-life-at',JSON.stringify({u:LED.u,base:LED.base,pend:LED.pend,life,study}))}catch{}};
+{const was=lifeKeep;lifeKeep=function(){was();ledSave()};const keep=studyKeep;studyKeep=function(cloud){keep(cloud);ledSave()}}
+
+/* ---- three sides: b the base, m this device, c the account. Without b both are kept, the greater of numbers ---- */
+const ledEq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),ledObj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},ledNum=v=>Number.isFinite(+v)?+v:0;
+const ledOne=(b,m,c,clash)=>m===undefined&&!b?c:c===undefined&&!b?m:ledEq(m,c)?c:b&&ledEq(m,b.v)?c:b&&ledEq(c,b.v)?m:clash(m,c);
+const ledSum=(b,m,c,low=0)=>b?Math.max(low,ledNum(c)+ledNum(m)-ledNum(b.v)):Math.max(ledNum(m),ledNum(c));
+function ledSet(b,m,c){const A=v=>Array.isArray(v)?v:[],k=v=>JSON.stringify(v),M=new Set(A(m).map(k)),C=new Set(A(c).map(k)),out=[];for(const v of [...new Set([...A(c).map(k),...A(m).map(k)])]){const was=b&&A(b.v).some(q=>k(q)===v);if(was?M.has(v)&&C.has(v):M.has(v)||C.has(v))out.push(JSON.parse(v))}return out}
+function ledMap(b,m,c,clash){const o={};m=ledObj(m);c=ledObj(c);const B=b&&ledObj(b.v);for(const k of new Set([...Object.keys(c),...Object.keys(m)])){const v=ledOne(b&&{v:B[k]},m[k],c[k],(x,y)=>x===undefined?y:y===undefined?x:clash(x,y));if(v!==undefined)o[k]=v}return o}
+const ledMax=(x,y)=>typeof x==='number'&&typeof y==='number'?Math.max(x,y):x??y,ledDigits=(x,y)=>{x=String(x||'');y=String(y||'');return x.length!==y.length?x.length>y.length?x:y:[...x].map((v,i)=>v>y[i]?v:y[i]).join('')};
+function ledLife(b,m,c){const B=k=>b&&{v:b[k]},o={};for(const k of ['r','m','n','s','f','w'])o[k]=ledSum(B(k),m[k],c[k],k==='r'?-500:0);for(const k of ['own','mi','dn'])o[k]=ledSet(B(k),m[k],c[k]);o.c=ledOne(B('c'),m.c,c.c,(x,y)=>x||y);
+ const g=ledObj(m.gar),h=ledObj(c.gar),w=b&&ledObj(b.gar),G=k=>b&&{v:w[k]};o.gar={g:1,b:ledOne(G('b'),g.b,h.b,(x,y)=>x||y)||null,c:ledOne(G('c'),g.c,h.c,(x,y)=>x||y)||'',o:ledMap(G('o'),g.o,h.o,(x,y)=>({...y,...x,u:ledDigits(x.u,y.u),x:ledDigits(x.x,y.x)}))};return o}
+const LED_ADD=new Set('card debt don vol fa sm meals run got tr lib meet caf film bath ev dip weeks dorm'.split(' ')),LED_LAST=new Set('hun on club room init home wo pw flat'.split(' '));
+function ledStudy(b,m,c){const o={},later=ledNum(m.t)>=ledNum(c.t),pick=(x,y)=>later?x??y:y??x;for(const k of Object.keys(ST_NEW())){const B=b&&{v:b[k]},x=m[k],y=c[k],any=x??y;
+  if(k==='u'||k==='v')o[k]=m[k];else if(k==='own'||k==='ord')o[k]=ledSet(B,x,y);else if(any&&typeof any==='object'&&k!=='wed'&&k!=='eng')o[k]=ledMap(B,x,y,ledMax);
+  else if(LED_ADD.has(k)&&!ledEq(x,y)&&(b||k!=='debt'))o[k]=ledSum(B,x,y);
+  else o[k]=ledOne(B,x,y,typeof any==='number'&&!LED_LAST.has(k)&&k!=='debt'?ledMax:(p,q)=>pick(p||null,q||null)??(typeof any==='string'?'':any===null?null:0))}
+ o.ord=o.ord.filter(q=>!o.own.includes(q?.[0]));if(o.wed)o.eng=null;return o}
+
+/* ---- an account of an older version: its clock and its first money ---- */
+function ledRead(o){let L=o?.life&&typeof o.life==='object'?o.life:null,S=o?.study&&typeof o.study==='object'?o.study:null;if(L&&!L.gar?.g)L={...L,m:ledNum(L.m)+TUNE_CAPITAL,gar:{...ledObj(L.gar),g:1}};
+ if(S&&S.v!==2)S={...S,v:2,t:ledNum(S.t)*10,frAt:-1,ord:(Array.isArray(S.ord)?S.ord:[]).filter(Array.isArray).map(q=>[q[0],ledNum(q[1])*10])};return{life:L,study:S,ws:ledObj(o?.ws)}}
+function ledMix(o,now,at=LED){const c=ledRead(o),base=at.pend[c.ws[LED.dev]]||at.base,b=base&&(Object.keys(c.ws).length||base.fresh)?base:null;
+ return{life:c.life?ledLife(b?.life,now.life,c.life):now.life,study:c.study?ledStudy(b?.study,now.study,c.study):now.study}}
+
+/* ---- the record has come. Gives true when this device has something that the account has not ---- */
+function ledTake(o,uid){if(MAKER.on)return false;if(LED.u&&LED.u!==uid)ledSwap(uid);if(!LED.u){LED.u=uid;if(!LED.base)LED.base=ledFresh()}ST.u=uid;if(o===undefined){ledSave();return false}
+ const now=ledNow(),at={base:LED.base,pend:{...LED.pend}},all=ledMix(o,now),c=ledRead(o);all.study.u=uid;if(!ledEq(all.life,now.life)){lifeTake(all.life);lifeChipSet();if(NET.on)for(const id of NET.players.keys())NET.bus.send(id,lifeSelf())}
+ const on=ledStir(all.study);if(on!==ledStir(now.study)||all.study.t>now.study.t+60)studyTake(all.study);
+ if(c.life||c.study){const f=LED.fly,p=f&&c.ws[LED.dev]!==f&&LED.pend[f];if(p)Object.assign(p,ledMix(o,p,at));LED.base={life:c.life||ledLife0(),study:c.study||ST_NEW()};LED.pend=p?{[f]:p}:{}}else LED.base=ledFresh();   // what is on its way is counted from the new base too
+ ledSave();const q=ledNow();return!c.life||!c.study||!ledEq(ledLine(q.life),ledLine({...ledLife0(),...c.life}))||ledStir(q.study)!==ledStir({...ST_NEW(),...c.study})}
+const ledLine=l=>[l.r,l.m,l.n,l.s,l.f,l.w,l.c,l.own,l.mi,l.dn,l.gar?.b,l.gar?.c,Object.keys(ledObj(l.gar?.o)).sort().map(k=>[k,l.gar.o[k].p,l.gar.o[k].u,l.gar.o[k].l,l.gar.o[k].x||'00',l.gar.o[k].s||'00'])];
+// the clock and the hunger go by themselves and are no news
+const ledStir=s=>JSON.stringify(Object.keys(ST_NEW()).filter(k=>!/^(t|hun|u|v)$/.test(k)).map(k=>{const v=s[k];return v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().map(q=>[q,v[q]]):v??null}));
+
+/* ---- the record goes: one writing at a time ---- */
+function ledSend(){if(LED.fly){LED.more=true;return null}const n='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),now=ledNow(),at=JSON.parse(JSON.stringify({base:LED.base,pend:LED.pend}));LED.fly=n;LED.pend[n]=JSON.parse(JSON.stringify(now));for(const k of Object.keys(LED.pend).slice(0,-3))delete LED.pend[k];ledSave();let last=null;
+ return{mix(o){last=ledMix(o,now,at);const ws={...ledObj(o?.ws)};delete ws[LED.dev];const keep=Object.entries(ws).slice(-11);last.ws={...Object.fromEntries(keep),[LED.dev]:n};return last},
+  end(ok,uid){if(LED.fly!==n)return;LED.fly=null;if(ok&&LED.u===uid&&LED.pend[n])ledTake(last,uid);else if(ok===false){delete LED.pend[n];ledSave()}if(LED.more){LED.more=false;setTimeout(()=>regCloudPut(),1500)}}}}
+function ledOff(){clearTimeout(LED.wait);LED.fly=null;LED.more=false}
+
+/* ---- the progress of another account waits on the device for its owner ---- */
+function ledSwap(uid){let was={};try{was=JSON.parse(localStorage.getItem('bratva-life-was')||'{}')||{}}catch{}delete was[LED.u];was[LED.u]={...ledNow(),base:LED.base,pend:LED.pend};const mine=was[uid];
+ for(;;){try{localStorage.setItem('bratva-life-was',JSON.stringify(was));break}catch{const k=Object.keys(was)[0];if(!k||k===LED.u)break;delete was[k]}}
+ LED.u=uid;LED.pend=mine?.pend||{};LED.base=mine?mine.base||null:ledFresh();ledOff();lifeTake(mine?.life||ledLife0());studyTake(mine?.study||ST_NEW());ST.u=uid;lifeChipSet();ledSave()}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=126;
+const UI_VERSION=127;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -9061,8 +9115,6 @@ function studyTake(o){const n=ST_NEW();if(!o||typeof o!=='object')return;const I
 const studyAll=()=>({...ST,t:Math.round(ST.t),vol:Math.round(ST.vol),hun:Math.round(ST.hun*10)/10,fa:Math.round(ST.fa*10)/10});
 let stSaveAt=0;
 function studyKeep(cloud=true){try{localStorage.setItem('bratva-study',JSON.stringify(studyAll()))}catch{}if(cloud)lifeKeep()}
-// the account knows more than this device (or this device belongs to somebody else): called when one signs in
-function studyLogin(saved,uid){const o=saved?.study,other=ST.u&&ST.u!==uid;if(o&&(other||(+o.t||0)*(o.v===2?1:10)>ST.t))studyTake(o);else if(other)Object.assign(ST,ST_NEW());else if(!ST.fac)ST.fac=facOk(o?.fac);ST.u=uid;studyKeep(false);}
 
 /* ---- the clock ---- */
 const stDay=()=>Math.floor(ST.t/ST_DAY),stClock=()=>ST.t%ST_DAY/ST_DAY*24,stPart=()=>stClock()<6?0:stClock()<12?1:2,stSlot=()=>stDay()*3+stPart(),stMonth=()=>Math.floor(stDay()/ST_MONTH),stHour=()=>{const h=(6+stClock())%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*6)*10).padStart(2,'0')};
@@ -10037,7 +10089,7 @@ const GRAD_P={...INIT_P,first:'Звучит музыка, выпускники �
 stActs.unshift(()=>HALLS.meet.has(player.x)&&SIT.at&&!SV.on&&gradMay()?{t:'Начать выпускной',i:'st-cap',go:()=>svStart(GRAD_P)}:null);
 /* ---------- the study wakes up last, when everything it speaks about is there ---------- */
 try{studyTake(JSON.parse(localStorage.getItem('bratva-study')||'null'))}catch{}
-if(ST.u&&REG.acc?.u&&ST.u!==REG.acc.u)Object.assign(ST,ST_NEW());
+if(LED.u&&REG.acc?.u&&LED.u!==REG.acc.u)ledTake(undefined,REG.acc.u);   // closed in the middle of a change of the account
 CH.next=60+Math.random()*45;addEventListener('pagehide',()=>{if(ST.on)studyKeep(false)});
 /* ---------- every button of every menu has its own picture. The words of a button choose the picture ---------- */
 {const L=(d,f='')=>[d,f],C=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' fill-opacity='.34'/>`,D=(x,y,r=1.2)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
