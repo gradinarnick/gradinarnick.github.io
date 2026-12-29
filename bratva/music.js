@@ -1,7 +1,7 @@
 // Background music: a small original tune, played by the browser itself, no recordings.
 // Calm in the campus, with a beat in the car, faster and darker in a fight.
 const musicBox=(()=>{
- let ctx=null,out=null,noise=null,next=0,step=0,mood='walk',timer=0,lastMood='',hush=false;
+ let ctx=null,out=null,noise=null,next=0,step=0,mood='walk',timer=0,lastMood='',hush=true;
  const f=m=>440*2**((m-69)/12);
  const SONG={
   walk:{bpm:78,chords:[[57,60,64,67],[53,57,60,64],[48,55,60,64],[55,59,62,67]],lead:[76,0,0,79,0,76,0,0,72,0,0,74,0,0,0,0, 72,0,0,76,0,72,0,0,69,0,0,0,0,0,0,0, 67,0,72,0,76,0,0,74,0,0,72,0,0,0,0,0, 74,0,0,71,0,0,67,0,0,0,69,0,71,0,0,0]},
