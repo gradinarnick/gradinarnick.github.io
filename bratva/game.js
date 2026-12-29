@@ -5857,7 +5857,7 @@ addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagNa
 /* ---------- the entrance: play at once as a guest, a nickname with a password for any device, Google as before ----------
    REG.guest: plays without an account, everything stays on this device. REG.ask: the entrance is shown over the game, it may be closed.
    A nickname account is an ordinary e-mail account of Firebase with an invented address at VH_DOM, nothing is ever sent there. */
-const VH_DOM='igrok.bratva-zaokski.web.app',VH={pw:null,busy:false,make:false};
+const VH_DOM='igrok.bratva-zaokski.web.app',VH={pw:null,busy:false};
 const vhMail=n=>[...n.toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'-'+c.codePointAt(0).toString(16)+'-').join('').replace(/^-|-$/g,'_')+'@'+VH_DOM;
 const vhOwn=m=>String(m||'').endsWith('@'+VH_DOM);
 // an address counts for rights only when it is proved: by Google or by a letter. An invented one belongs to its player alone
@@ -5865,7 +5865,6 @@ const vhTrust=u=>!!u?.email&&(vhOwn(u.email)||u.emailVerified||u.providerData?.s
 /* On an iPhone, an iPad and in Safari the library waits for a page of Google before it even looks who is signed in: where Google answers
    slowly or not at all the player seemed signed out. The page is needed only by the Google button, so it is loaded there */
 function vhQuick(app){try{const r=app.auth()._delegate._popupRedirectResolver;if(r)Object.defineProperty(r,'_shouldInitProactively',{value:false,configurable:true})}catch(e){console.warn('auth',e)}return app}
-const vhGoogleReady=async()=>{const app=await regFire(),d=app.auth()._delegate,r=d._popupRedirectResolver;await app.auth()._delegate._initializationPromise;if(r)await r._initialize(d)};
 // who is signed in: a user, null for nobody, undefined when there is no answer
 const vhWait=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,v))]);
 const vhNow=app=>app.auth().currentUser||vhWait(new Promise(r=>{const off=app.auth().onAuthStateChanged(v=>{off();r(v)})}),12000,undefined);
@@ -5876,9 +5875,19 @@ function vhGuest(on){REG.guest=on;try{on?localStorage.setItem('bratva-guest','1'
 // the entrance over the game: for a guest who wants an account and for one whose sign-in has run out
 function regLogin(then=null,why=''){REG.ask=true;regOpen(then);regBad(why)}
 const vhWhy=e=>{const c=e?.code||'';return /invalid-(login-)?credential|wrong-password|user-not-found/.test(c)?'Никнейм или пароль не подошёл. Если ты здесь впервые, нажми «Создать аккаунт».':/email-already/.test(c)?'Такой игрок уже есть. Если это ты, введи свой пароль и нажми «Войти».':/weak-password/.test(c)?'Пароль нужен от 6 знаков.':/too-many/.test(c)?'Слишком много попыток. Подожди несколько минут.':/invalid-email/.test(c)?'Проверь никнейм или почту.':/operation-not-allowed/.test(c)?'Вход по паролю пока не включён. Можно играть без входа.':/user-disabled/.test(c)?'Этот аккаунт закрыт владельцем игры.':/network|timeout/.test(c)?'Сервер входа не отвечает. Можно играть без входа, прогресс останется на этом устройстве.':'Не получилось войти. Нажми ещё раз.'};
-// the window of Google has gone and no answer came: a player must not be left before a silent button
-const vhIcon=()=>navigator.standalone===true;
-const vhShut=()=>'Окно Google закрылось, а ответ в игру не пришёл. '+(vhIcon()?'С иконки на экране «Домой» такое бывает: открой игру в Safari':'Попробуй ещё раз')+(REG.ask?'.':' или нажми «Играть», там Google не нужен.');
+/* Google without a second window: the game leaves for the page of Google and comes back through login.html with a signed token.
+   A second window got lost on an iPhone and with a slow connection. The address of login.html is written down in the console of Google.
+   bratva-go: s our number, n the secret whose print Google puts into the token, q the address of the game, t when */
+const VH_CLIENT='543556609502-he5dg77k27oimo4pla3d6rpne6lonuu9.apps.googleusercontent.com',vhHex=b=>[...b].map(v=>v.toString(16).padStart(2,'0')).join('');
+async function vhGo(){const s=vhHex(crypto.getRandomValues(new Uint8Array(12))),n=vhHex(crypto.getRandomValues(new Uint8Array(24))),d=vhHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n))));
+ localStorage.setItem('bratva-go',JSON.stringify({s,n,q:location.search,t:Date.now()}));
+ location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:VH_CLIENT,redirect_uri:REG_SITE+'login.html',response_type:'id_token',scope:'openid email profile',nonce:d,state:s,prompt:'select_account',hl:'ru'})}
+// true: it was our own trip to Google, the rest of regToken is for the programs
+async function vhBack(s,t){let o=null;try{o=JSON.parse(localStorage.getItem('bratva-go')||'null')}catch{}if(!o||o.s!==s)return false;try{localStorage.removeItem('bratva-go')}catch{}
+ if(regIn()&&!REG.ask)regLogin();if(t==='-'||Date.now()-o.t>36e5){regBad(t==='-'?'Google не подтвердил вход. Нажми ещё раз.':'Прошло слишком много времени. Нажми ещё раз.');return true}
+ regBad('Вхожу…');regBox.classList.add('wait');
+ try{const app=netApp||await regFire(),c=new firebase.auth.OAuthProvider('google.com').credential({idToken:t,rawNonce:o.n});await regEnter((await vhLate(app.auth().signInWithCredential(c))).user)}
+ catch(e){console.warn('google',e?.code||e);regBad(regWhy(e)||'Не получилось войти. Нажми ещё раз.')}finally{regBox.classList.remove('wait')}return true}
 const vhLate=p=>vhWait(p,15000,{late:1}).then(v=>{if(v?.late)throw{code:'timeout'};return v});
 async function vhPass(make){if(VH.busy)return;const n=netTidy(regForm.u.value,60).replace(/\s+/g,' '),w=regForm.p.value,mail=n.includes('@');regBad('');
  if(!n){regBad('Напиши никнейм');regForm.u.focus();return}
@@ -5930,7 +5939,7 @@ const nickGuess=o=>regNeed&&!!o?.n&&!o.c;
 const regAccKeep=()=>{try{if(REG.acc)localStorage.setItem('bratva-acc',JSON.stringify(REG.acc));else localStorage.removeItem('bratva-acc')}catch{}};
 const regPrint=async mail=>{let [a,b]=String(mail).trim().toLowerCase().split('@');if(/^(gmail|googlemail)\.com$/.test(b)){a=a.split('+')[0].replace(/\./g,'');b='gmail.com'}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bratva|'+a+'@'+b));return[...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,'0')).join('')};
 async function regList(){if(!REG.acc)return;try{const o=await (await fetch((regApp?REG_SITE:'')+'members.json?'+Date.now(),{cache:'no-store'})).json(),has=k=>Array.isArray(o[k])&&o[k].includes(REG.acc.h);REG.jl=has('jackie');window.DIANA_ACC=REG.jl;REG.base={m:has('list')?1:0,a:has('admin')?1:has('mods')?2:0,s:Object.hasOwn(movesScripts,o.supers?.[REG.acc.h]||'')?o.supers[REG.acc.h]:''}}catch{}regRoles()}
-function regRoles(){const c=REG.acc;if(!c)return;const b=REG.base,r=c.r||{},was=[c.m,c.a,c.j].join();if(b||r.m!==undefined)c.m=r.m??b.m;if(b||r.a!==undefined)c.a=b?.a===1||c.a===1&&!b?1:r.a??b.a;c.j=r.j??(c.bj||0);REG.sup=r.s!==undefined?Object.hasOwn(movesScripts,r.s)?r.s:'':b?.s||'';if(was!==[c.m,c.a,c.j].join()){const [m,a,j]=was.split(',').map(Number);if(c.m&&!m)notify('Герои братвы открыты');else if(c.a===2&&a!==2)notify('Ты теперь администратор игры. Герои братвы открыты');else if(a===2&&!c.a)notify('Ты больше не администратор');if(c.j&&!j){jackieLoad();notify('Тебе открыт Джеки: выбери его в круге героев')}}regAccKeep();regHeroes();if(NET.on)netPanel()}
+function regRoles(){const c=REG.acc;if(!c)return;const b=REG.base,r=c.r||{},was=[c.m,c.a,c.j].join();if(b||r.m!==undefined)c.m=r.m??b.m;if(b||r.a!==undefined)c.a=b?.a===1||c.a===1&&!b?1:r.a??b.a;c.j=r.j??(c.bj||0);REG.sup=r.s!==undefined?Object.hasOwn(movesScripts,r.s)?r.s:'':b?.s||'';if(was!==[c.m,c.a,c.j].join()){const [m,a,j]=was.split(',').map(Number);if(c.m&&!m)notify('Герои братвы открыты');else if(c.a===2&&a!==2)notify('Ты теперь администратор игры. Герои братвы открыты');else if(a===2&&!c.a)notify('Ты больше не администратор');if(c.j&&!j){jackieLoad();notify('Тебе открыт Джеки: выбери его в круге героев')}}regAccKeep();regHeroes();maBack();if(NET.on)netPanel()}
 // where Google does not let anybody sign in: windows inside other apps
 const regInside=!regApp&&/; wv\)|FBAN|FBAV|Instagram|TelegramBot|Telegram-|VKAndroidApp|Viber|WhatsApp|Line\//.test(navigator.userAgent);
 const regBox=document.createElement('section');regBox.id='reg';regBox.hidden=true;regBox.innerHTML=`<form novalidate><header><b></b></header><p class="lead"></p>
@@ -5949,7 +5958,7 @@ function regShow(){const inn=regIn()&&!REG.ask,full=[REG.me?.f,REG.me?.l].filter
  regForm.querySelector('footer .main').textContent=REG.me?.n&&!regBox.classList.contains('first')?'Сохранить':'Дальше';regQ('close').hidden=!REG.ask&&(!REG.me?.n||regBox.classList.contains('first'));
  {const set=!!REG.me?.k&&regNeed&&!modIs()&&!regBox.classList.contains('first');regForm.n.closest('label').querySelector('span').textContent=set?'Никнейм (сменить может только владелец игры)':regMember()?'Никнейм':'Никнейм английскими буквами';if(set&&inn)regForm.querySelector('footer .main').textContent='Попросить сменить';regBox.querySelector('.see').hidden=inn&&!regBox.classList.contains('first')}
  const tip=regBox.querySelector('.tip');tip.textContent=!inn||!regNeed||regBox.classList.contains('first')?'':REG.acc?.l?'Логин: '+REG.acc.l:REG.acc&&full?'Аккаунт Google: '+full:REG.guest?'Ты играешь без аккаунта. Прогресс хранится только на этом устройстве.':'';tip.hidden=!tip.textContent;const mine=regNeed&&inn&&!regBox.classList.contains('first');regQ('out').hidden=!(mine&&REG.acc);regQ('login').hidden=!(mine&&(REG.guest||REG.lost));regQ('pass').hidden=!(mine&&REG.acc&&!REG.lost&&VH.pw)}
-function regOpen(then=null){regThen=then;{const v=regBox.classList.contains('first')?'':REG.me?.n||'';regForm.n.value=regMember()||REG.me?.k?v:nickLatin(v)}regShow();regBad('');keys.clear();regBox.hidden=false;if(regNeed||NET_CONFIG.test)vhAsk().then(()=>{if(!regBox.hidden)regShow()});if((!regIn()||REG.ask)&&!regApp&&!regInside){const b=regQ('google');b.disabled=true;vhWait(vhGoogleReady().then(()=>VH.google=true),12000).catch(()=>{}).finally(()=>b.disabled=false)}if(regIn()&&!REG.ask&&!PHONE)regForm.n.focus()}
+function regOpen(then=null){regThen=then;{const v=regBox.classList.contains('first')?'':REG.me?.n||'';regForm.n.value=regMember()||REG.me?.k?v:nickLatin(v)}regShow();regBad('');keys.clear();regBox.hidden=false;if(regNeed||NET_CONFIG.test)vhAsk().then(()=>{if(!regBox.hidden)regShow()});if(regIn()&&!REG.ask&&!PHONE)regForm.n.focus()}
 function regKeep(o){REG.me=regClean(o);NET.name=REG.me.n;try{localStorage.setItem('bratva-id',JSON.stringify(REG.me));if(dianaGive()){meNames();mePortrait();meMake(ME_ID,ME.cfg).then(()=>netMe?.()).catch(()=>{})}localStorage.setItem('bratva-name',NET.name);return true}catch{return false}}
 let regBusy=false;
 regForm.onsubmit=async e=>{e.preventDefault();if(!regIn()||REG.ask){vhPass(false);return}if(regBusy)return;const n=netTidy(regForm.n.value,14).replace(/\s+/g,' '),first=regBox.classList.contains('first'),set=!!REG.me?.k&&regNeed&&!first,done=()=>{document.activeElement?.blur();regBox.classList.remove('first');regBox.hidden=true;const go=regThen;regThen=null;const on=()=>{if(go)go();else if(first&&!ME.cfg&&!regMember())meOpen()};if(first)facFirst(on);else on()};
@@ -5966,15 +5975,14 @@ async function regEnter(user,login=''){   // the account is known: from now on t
  await regList();maTake(saved,user.uid);const mine={...saved?.id,...REG.me,f:(user.displayName||'').trim().split(/\s+/)[0]||'',l:(user.displayName||'').trim().split(/\s+/).slice(1).join(' ')},kept=mine.n||'',own=named&&nickAuto(named,mine)&&!saved?.id?.c&&!REG.me?.c,old=named&&!own?named:nickGuess(mine)?'':nickBad(kept)?'':kept;ledTake(saved,user.uid);
  REG.me=regClean({...saved?.id,...REG.me,n:old||w[0]||'Игрок',h:old||w[0]||'Игрок',k:named?1:0,c:old?1:0,f:w[0]||'',l:w.slice(1).join(' '),g:1});if(old){regKeep(REG.me);if(!named)nickTake(old).then(r=>{if(r.ok)regKeep({...REG.me,n:r.ok,h:r.ok,k:1})})}
  const then=regThen;if(old){regBox.classList.remove('first');regBox.hidden=true;regThen=null;meNames();notify('Ты вошёл как '+old);setTimeout(()=>regSeen(),1500);facFirst(()=>{if(then)then();else if(!ME.cfg&&!regMember())meOpen()})}else{regBox.classList.add('first');regOpen(then)}}
-const regWhy=e=>{const c=e?.code||'';return /cancelled-popup/.test(c)?'':/popup-closed/.test(c)?vhShut():/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network/.test(c)?'Сервер Google не отвечает. Можно играть без входа.':'Не получилось войти. Нажми ещё раз.'+(c?' Код: '+c.replace('auth/',''):'')};
+const regWhy=e=>{const c=e?.code||'';return /cancelled-popup|popup-closed/.test(c)?'':/unauthorized-domain|operation-not-allowed/.test(c)?'Вход через Google для этого адреса не включён.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Разреши всплывающие окна и нажми ещё раз.':/network|timeout/.test(c)?'Сервер Google не отвечает. Можно играть без входа.':'Не получилось войти. Нажми ещё раз.'+(c?' Код: '+c.replace('auth/',''):'')};
 async function regGoogle(){const b=regQ('google');regBad('');b.disabled=true;
  try{if(regApp){   // Google signs nobody in inside an app: the browser does it and brings the player back
    const s=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');localStorage.setItem('bratva-login',[s,...(localStorage.getItem('bratva-login')||'').split(',')].filter(Boolean).slice(0,3).join());location.href=REG_SITE+'login.html?s='+s+(regDesk?'&d=1':'');regBad('Войди в открывшемся браузере, потом игра откроется снова.')}
-  else{if(!VH.google){regBad('Связываюсь с Google…');await vhWait(vhGoogleReady(),9000,{late:1}).then(v=>{if(v?.late)throw{code:'auth/network-request-failed'}});VH.google=true;regBad('Google ответил. Нажми кнопку ещё раз.');b.disabled=false;return}   // the window may open only straight from a press
-   regBad('Войди в окне Google. Оно закроется само.');const app=netApp,p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const u=(await app.auth().signInWithPopup(p)).user;regBad('Вхожу…');await regEnter(u);regBad('')}}
+  else{regBad('Открываю страницу Google…');await vhGo();setTimeout(()=>{b.disabled=false},4000);return}}   // the page goes away
  catch(e){regBad(regWhy(e))}
  b.disabled=false}
-window.regToken=async(s,t)=>{let want=[];try{want=(localStorage.getItem('bratva-login')||'').split(',').filter(Boolean)}catch{}if(!t||!want.includes(s)){if(!regIn()||REG.ask)regBad('Этот вход уже не действует. Нажми «Войти через Google» ещё раз.');return}try{localStorage.removeItem('bratva-login')}catch{}regBad('Вхожу…');   // the button may have been pressed more than once: any of the last windows will do
+window.regToken=async(s,t)=>{if(await vhBack(s,t))return;let want=[];try{want=(localStorage.getItem('bratva-login')||'').split(',').filter(Boolean)}catch{}if(!t||!want.includes(s)){if(!regIn()||REG.ask)regBad('Этот вход уже не действует. Нажми «Войти через Google» ещё раз.');return}try{localStorage.removeItem('bratva-login')}catch{}regBad('Вхожу…');   // the button may have been pressed more than once: any of the last windows will do
 
  try{const app=netApp||await regFire();await regEnter((await app.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t))).user)}catch(e){regBad(regWhy(e)||'Не получилось войти. Нажми ещё раз.')}};
 {const m=/^#login=([0-9a-f]+),([\w.-]+)$/.exec(location.hash);if(m){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>regToken(m[1],m[2]),300)}}
@@ -8753,24 +8761,32 @@ function maSwap(uid){if(ME.cfg)maShelve(MA.u,ME.cfg,MA.t);const mine=maShelf()[u
 function maDress(){meNames();const c=ME.cfg;return meMake(ME_ID,c).then(ok=>{if(!ok||ME.cfg!==c)return;mePortrait();if(!choosing&&!duel&&selected===ME_ID){dress(body,skins,ME_ID);mechCard()}else if(choosing&&meBox.hidden&&candidate===ME_ID)showCandidate(ME_ID);netMe?.()}).catch(e=>console.warn(e))}
 function maWear(o,c){ME.cfg=c;ME.asked=false;MA.t=+o.mt||0;MA.ask=null;GH.at=typeof o.ha==='string'&&/^[a-z0-9]{6,20}$/.test(o.ha)?o.ha:'';ghMark();if(c.ends===1)maDiana('2');try{localStorage.setItem('bratva-me',JSON.stringify(c))}catch{notify('Не хватило места для сохранения')}maDress()}
 
+/* ---- who is worn: the last choice of the player holds, whatever the entrance has put on him meanwhile ---- */
+const MA_KLAUS=Date.UTC(2026,11,29,11,45);   // the owner's word of that minute: his hero is Klaus. A later choice of his own stands over it
+let maBackT=0;function maBack(){clearInterval(maBackT);let n=0;maBackT=setInterval(()=>{const id=HERO_LAST.id;if(id===null||selected===id&&started||++n>120){clearInterval(maBackT);return}
+ if(started&&heroMay(id)&&selected!==id&&!duel&&!choosing&&!mech.driving&&!mech.riding&&!document.body.classList.contains('racing')&&!MAKER.on&&!maBusy())mechHero(id)},500)}
+async function maList(c){try{await ghKeep();if(GH.list.some(q=>maSame(q.cfg,c)))return;const o={id:ghId(),u:MA.u,b:Date.now(),t:Date.now(),n:c.ends===1?'Диана':'Герой '+(ghMine().length+1),p:'',cfg:c,c:ghText(c,await ghSmall(c.face).catch(()=>''))};GH.list.push(o);if(await ghPut(o))ghTouch()}catch(e){console.warn('heroes',e)}}
+
 /* ---- the record has come ---- */
 const maReady=c=>c?.ends===1&&maSame(c,DIANA_ME);
 function maTake(o,uid){   // o is undefined when the database did not answer
  if(MA.u&&MA.u!==uid)maSwap(uid);const was=MA.k;MA.u=uid;if(o===undefined){maKeep();return}
  o=o&&typeof o==='object'?o:{};const c=o.me&&typeof o.me==='object'?meClean(o.me):null,mt=+o.mt||0;
  MA.cloud={me:o.me,mt,ha:o.ha,hr:o.hr,ht:+o.ht||0,bt:+o.bt||0,lt:+o.lt||0};
+ let h=Number.isInteger(o.hr)?o.hr:null;if(ownerIs()&&Math.max(MA.cloud.ht,MA.ht)<MA_KLAUS){h=6;MA.cloud.ht=maNow(0)}if(h!==null&&(MA.cloud.ht>MA.ht||HERO_LAST.id===null)){MA.ht=MA.cloud.ht;HERO_LAST.id=h;try{localStorage.setItem('bratva-hero',h)}catch{}}
  if(!c){MA.k=uid;MA.ask=null}
  else if(!ME.cfg){MA.k=uid;maWear(o,c)}
  else if(maSame(ME.cfg,c)){MA.k=uid;MA.ask=null;MA.t=Math.max(MA.t,mt)}
  // the ready Diana was never chosen by anybody: a hero made by hand always wins over her
  else if(MA.k!==uid&&maReady(ME.cfg)){MA.k=uid;maWear(o,c)}
  else if(MA.k!==uid&&maReady(c)){MA.k=uid;MA.t=maNow(Math.max(MA.t,mt))}
+ // who plays a brother and has many heroes is asked nothing: the hero of the account goes to his list beside the one of this device
+ else if(MA.k!==uid&&ghMany()&&HERO_LAST.id!==null&&HERO_LAST.id!==ME_ID){MA.k=uid;MA.ask=null;MA.t=maNow(Math.max(MA.t,mt));maList(c)}
  else if(MA.k!==uid){if(!MA.ask||!maSame(MA.ask.c,c)){maAskBox.hidden=true;MA.ask={o:MA.cloud,c}}else MA.ask.o=MA.cloud;maAskSoon()}
  else if(mt>MA.t||!mt&&!MA.t)maWear(o,c);
  if(c){let d='';try{d=localStorage.getItem('bratva-diana')||''}catch{}if(!d)maDiana('1')}   // her account has a hero: the ready one is not put over it
  if(!MA.ask&&ME.cfg&&maReady(ME.cfg)&&was!==uid){let q=null;try{q=JSON.parse(localStorage.getItem('bratva-me-mine')||'null')}catch{}if(q){q=meClean(q);if(!maSame(q,ME.cfg)&&!maReady(q)){MA.ask={o:{me:q,mt:0,old:1},c:q};maAskSoon()}}}   // the hero over whom she was put
- const h=Number.isInteger(o.hr)?o.hr:null;if(h!==null&&(MA.cloud.ht>MA.ht||HERO_LAST.id===null)){MA.ht=MA.cloud.ht;HERO_LAST.id=h;try{localStorage.setItem('bratva-hero',h)}catch{}}
- maKeep();regHeroes()}
+ maKeep();regHeroes();maBack()}
 const maBusy=()=>MAKER.on||!meBox.hidden||GH.open||BW.edit>=0;
 function maGot(s,uid){clearTimeout(MA.late);if(s===MA.sent&&BC.uid===uid)return;if(netApp?.auth?.().currentUser?.uid!==uid)return;if(maBusy()){MA.late=setTimeout(()=>maGot(s,uid),1500);return}   // nothing changes under the hands of the one who is choosing clothes
  let o=null;try{o=JSON.parse(s||'null')}catch{}o=o&&typeof o==='object'?o:{};const first=BC.uid!==uid;maTake(o,uid);const ahead=ledTake(o,uid),more=maMine().some(([k,v])=>v>(+o[k]||0));broTake(o,uid);if(first||more)regCloudPut();else if(ahead){clearTimeout(LED.wait);LED.wait=setTimeout(()=>{LED.at=performance.now();regCloudPut()},Math.max(0,LED.at+20000-performance.now()))}}   // two devices never answer each other more often than that
@@ -8855,7 +8871,7 @@ function ledSwap(uid){let was={};try{was=JSON.parse(localStorage.getItem('bratva
  for(;;){try{localStorage.setItem('bratva-life-was',JSON.stringify(was));break}catch{const k=Object.keys(was)[0];if(!k||k===LED.u)break;delete was[k]}}
  LED.u=uid;LED.pend=mine?.pend||{};LED.base=mine?mine.base||null:ledFresh();ledOff();lifeTake(mine?.life||ledLife0());studyTake(mine?.study||ST_NEW());ST.u=uid;lifeChipSet();ledSave()}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=127;
+const UI_VERSION=128;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;

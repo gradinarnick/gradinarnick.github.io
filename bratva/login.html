@@ -1,6 +1,10 @@
 <!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Братва: вход</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;background:#14171b;color:#fff;font:18px/1.45 system-ui,sans-serif;padding:24px;box-sizing:border-box}h1{margin:0;font-size:44px;letter-spacing:-.02em}p{margin:0;color:#b9bfc6;max-width:26em}button,a{display:block;width:100%;box-sizing:border-box;text-align:center;padding:19px 24px;border:0;border-radius:14px;background:#fff;color:#14171b;font:700 18px system-ui;text-decoration:none;cursor:pointer}[hidden]{display:none}#bad{color:#ff9d95}</style></head>
-<body><h1>БРАТВА</h1><p id="text">Выбери аккаунт Google, и игра откроется снова.</p><button id="go" disabled>Войти через Google</button><a id="back" hidden>Вернуться в игру</a><p id="bad"></p>
+<body><script>
+// the way back from the page of Google (vhGo in vhod.js): the token goes on to the game in the part of the address which no server sees
+(()=>{const h=new URLSearchParams(location.hash.slice(1)),s=h.get('state')||'',t=h.get('id_token')||'';if(!/^[0-9a-f]{24}$/.test(s))return;let q='';try{q=JSON.parse(localStorage.getItem('bratva-go')).q||''}catch{}
+ document.documentElement.hidden=true;location.replace('./'+(/^\?[\w%&=.+-]*$/.test(q)?q:'')+'#login='+s+','+(/^[\w.-]{20,6000}$/.test(t)?t:'-'))})()
+</script><h1>БРАТВА</h1><p id="text">Выбери аккаунт Google, и игра откроется снова.</p><button id="go" disabled>Войти через Google</button><a id="back" hidden>Вернуться в игру</a><p id="bad"></p>
 <script src="firebase-app-compat.js"></script><script src="firebase-auth-compat.js"></script><script>
 const s=(new URLSearchParams(location.search).get('s')||'').replace(/[^0-9a-f]/g,''),$=i=>document.getElementById(i),app=firebase.initializeApp({apiKey:'AIzaSyB0uUqyPnJM-cCELT-6eW8Ed59zCjOyf2E',authDomain:'bratva-zaokski.firebaseapp.com',projectId:'bratva-zaokski',appId:'1:543556609502:web:eb7b3c411edbd6b515a94f'},'login'),auth=app.auth();
 if(!s){$('text').textContent='Эта страница нужна только приложению. Открой игру и нажми «Войти через Google».'}else auth.setPersistence(firebase.auth.Auth.Persistence.NONE).finally(()=>$('go').disabled=false);
