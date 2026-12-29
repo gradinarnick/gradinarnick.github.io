@@ -145,9 +145,9 @@ const add=o=>({map:glowMap,transparent:true,depthWrite:false,blending:T.Additive
 let pools=null,heads=null,stars=null;const beams=[];
 if(GL){const at=[],M=new T.Matrix4(),e=M.elements;
  scene.traverse(o=>{if(!o.isInstancedMesh)return;const lamp=o.material.emissive?.getHexString()==='ffd99a',pole=o.material===north.plain;if(!lamp&&!pole)return;
-  for(let i=0;i<o.count;i++){o.getMatrixAt(i,M);if(lamp)at.push([e[12],e[13],e[14],3.6]);else if(e[13]===7&&Math.abs(Math.hypot(e[4],e[5],e[6])-.1)<.002&&Math.abs(Math.hypot(e[0],e[1],e[2])-.24)<.002)at.push([e[12],6.9,e[14],8.5])}});
+  for(let i=0;i<o.count;i++){o.getMatrixAt(i,M);if(lamp)at.push([e[12],e[13],e[14],3.6]);else if(e[13]===7&&Math.abs(Math.hypot(e[4],e[5],e[6])-.1)<.002&&Math.abs(Math.hypot(e[0],e[1],e[2])-.24)<.002){const l=Math.hypot(e[8],e[10])||1;at.push([e[12],6.9,e[14],8.5,e[12]-1.5*e[8]/l,e[14]-1.5*e[10]/l])}}});
  const pg=new T.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);pools=new T.InstancedMesh(pg,new T.MeshBasicMaterial(add({color:'#ffbe78',opacity:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})),Math.max(1,at.length));
- const hp=[];at.forEach(([x,y,z,r],i)=>{pools.setMatrixAt(i,M.makeScale(r*2,1,r*2).setPosition(x,.1,z));hp.push(x,y,z)});pools.frustumCulled=false;pools.visible=false;scene.add(pools);
+ const hp=[];WORLD.lamps=at;at.forEach(([x,y,z,r],i)=>{pools.setMatrixAt(i,M.makeScale(r*2,1,r*2).setPosition(x,.1,z));hp.push(x,y,z)});pools.frustumCulled=false;pools.visible=false;scene.add(pools);
  const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(hp,3));heads=new T.Points(hg,new T.PointsMaterial(add({color:'#ffc98a',size:2.6,opacity:0})));heads.frustumCulled=false;heads.visible=false;scene.add(heads);
  // stars on a far dome
  const sp=[];let q=5;const R=()=>(q=q*16807%2147483647)/2147483647;for(let i=0;i<(PHONE?260:520);i++){const a=R()*Math.PI*2,y=.12+.88*R(),r=Math.sqrt(1-y*y);sp.push(Math.cos(a)*r*440,y*440,Math.sin(a)*r*440)}

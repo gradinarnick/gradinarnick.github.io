@@ -8897,7 +8897,7 @@ function ledSwap(uid){let was={};try{was=JSON.parse(localStorage.getItem('bratva
  for(;;){try{localStorage.setItem('bratva-life-was',JSON.stringify(was));break}catch{const k=Object.keys(was)[0];if(!k||k===LED.u)break;delete was[k]}}
  LED.u=uid;LED.pend=mine?.pend||{};LED.base=mine?mine.base||null:ledFresh();ledOff();lifeTake(mine?.life||ledLife0());studyTake(mine?.study||ST_NEW());ST.u=uid;lifeChipSet();ledSave()}
 /* ---------- the look of the game: own icons, one row of buttons, version ---------- */
-const UI_VERSION=130;
+const UI_VERSION=131;
 // size and transparency of the buttons that are not under the thumbs
 function uiTop(){const s=document.documentElement.style;s.setProperty('--tz',phoneCfg.top);s.setProperty('--ta',phoneCfg.topAlpha)}uiTop();window.uiTop=uiTop;
 {const L=(d,f='')=>`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${d.split('|').flatMap(p=>p.split(/(?=M)/)).map(p=>`<path d='${p}'${/z\s*$/.test(p)?" fill='#000' fill-opacity='.34'":''}/>`).join('')}${f}</svg>`,dot=(x,y,r)=>`<circle cx='${x}' cy='${y}' r='${r}' fill='#000' stroke='none'/>`;
@@ -11795,6 +11795,175 @@ function smartFrame(dt){const S=SMART;if(!S.on&&S.k<=0){if(S.g?.visible)S.g.visi
  else t=smMap(u,h,[[-1,1],[1,1],[1,-1],[-1,-1]].map(([x,y],i)=>{const v=SM_V[i].set(x*SM_W/2,y*SM_H/2,.0004).applyMatrix4(g.matrixWorld).project(camera);return[(v.x+1)/2*W,(1-v.y)/2*H]}));
  if(S.sent!==t+show){S.sent=t+show;b.style.transform=t;b.style.opacity=show}}
 addEventListener('resize',()=>{if(SMART.on)setTimeout(smLay,60)});
+/* ---------- New Year: the big tree before МФК, lights on the houses, small trees at every place, fireworks ----------
+   Comes and goes by itself: from the 20th of December to the 14th of January (Moscow). For a look out of season: ?newyear=1, without: ?newyear=0.
+   All bulbs of one house are one drawing (points with a shader of their own); small trees share their shapes and are made when the hero comes near. */
+const NG={on:false,year:0,time:{value:0},night:{value:0},px:{value:900},far:{value:200},tree:[-15.6,65.4],spots:[],shells:[],lit:null,shot:-1,wait:0,sfx:null};window.NG=NG;
+{const d=new Date(Date.now()+3*36e5),m=d.getUTCMonth(),n=d.getUTCDate(),q=new URLSearchParams(location.search).get('newyear');
+ NG.on=renderer.isWebGLRenderer&&(q?q==='1':m===11&&n>=20||m===0&&n<=14);NG.year=d.getUTCFullYear()+(m>5?1:0);
+ // the holiday brings winter once; whoever then chooses another season keeps it. Afterwards the former season comes back
+ const c=phoneCfg;if(NG.on&&c.ng!==NG.year){c.ng=NG.year;c.ngWas=c.season;c.season='winter';phoneSave()}
+ else if(!NG.on&&c.ng){if(c.season==='winter'&&c.ngWas)c.season=c.ngWas;delete c.ng;delete c.ngWas;phoneSave()}}
+
+/* ---- bulbs ---- */
+const NG_WARM=['#ffe3a6'],NG_ICE=['#cfe6ff','#ffffff'],NG_MIX=['#ffd76a','#ff4a55','#54b8ff','#5fe08a','#ff8fd0'],NG_C=new Map(),ngColor=h=>{let c=NG_C.get(h);if(!c)NG_C.set(h,c=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255));return c};
+// kind 0 a bulb, 1 a snowflake of light on a street lamp
+let ngBulbM=null;const ngBulbs=()=>ngBulbM??=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:NG.time,night:NG.night,px:NG.px,far:NG.far},
+ vertexShader:`attribute vec4 q;attribute vec3 tint;uniform float t,night,px,far;varying vec3 vC;varying float vA,vK,vS;
+ void main(){vec3 transformed=position;
+#include <project_vertex>
+vec4 m=mvPosition;m.z+=.16*q.w;float d=-m.z,b=.72+.28*sin(t*1.7+q.y*6.283);if(q.z>.5&&q.z<1.5)b=.3+.7*smoothstep(-.35,.5,sin(t*1.9-q.y*6.283));vC=tint;vK=q.w;vA=b*smoothstep(far,far*.7,d)*smoothstep(.5,1.7,d);
+ float core=q.x*px/max(d,.2);vS=q.w>.5?1.:mix(1.6,5.2,night);gl_PointSize=min(max(core,1.3)*vS,320.);if(vA<.01)gl_PointSize=0.;gl_Position=projectionMatrix*m;gl_Position.z-=.0006*gl_Position.w;}`,
+ fragmentShader:`uniform float night;varying vec3 vC;varying float vA,vK,vS;
+ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(vK>.5){float a=abs(mod(atan(p.y,p.x)+.5236,1.0472)-.5236),x=r*cos(a),y=r*sin(a),k=smoothstep(.055,.02,y)*step(x,.86);k=max(k,smoothstep(.05,.02,abs(y-(x-.42)*.75))*step(.42,x)*step(x,.66));k=max(k,smoothstep(.05,.02,abs(y-(x-.16)*.75))*step(.16,x)*step(x,.32));
+  float g=exp(-r*r*4.)*.3*night*(1.-smoothstep(.7,1.,r));vec3 c=mix(vC*.8,vec3(1.),.45*night);gl_FragColor=vec4((c*k+vC*g)*vA,k*vA);return;}
+  float e=r*vS,k=smoothstep(1.,.62,e),h=night*pow(max(0.,1.-r),2.6)*.62;vec3 c=mix(vC,vec3(1.),(.25+.45*night)*smoothstep(.9,.0,e));float on=smoothstep(0.,.3,vA);gl_FragColor=vec4(c*k*on*mix(.92,.35+.65*vA,night)+vC*h*vA,k*on);}`});
+const ngSpot=()=>({p:[],q:[],c:[]});
+function ngBulb(o,x,y,z,col,size=.13,phase=Math.random(),chase=0,kind=0){o.p.push(x,y,z);o.q.push(size,phase,chase,kind);o.c.push(...ngColor(col))}
+function ngPoints(o,parent=scene){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('q',new T.Float32BufferAttribute(o.q,4));g.setAttribute('tint',new T.Float32BufferAttribute(o.c,3));const p=new T.Points(g,ngBulbs());p.renderOrder=4;p.userData.noCast=true;parent.add(p);return p}
+// bulbs along a broken line of [x,y,z], one every `step` metres; `sag` lets every piece hang
+function ngLine(o,pts,step,pal,{size=.13,sag=0,wire=null,chase=0}={}){let n=o.n||0,left=step/2;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),at=k=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k-4*sag*k*(1-k),a[2]+(b[2]-a[2])*k];
+  for(;left<L;left+=step){const p=at(left/L);ngBulb(o,...p,pal[n++%pal.length],size,chase?n/chase:n*.37%1,chase?1:0)}left-=L;if(wire){const s=sag?6:1;for(let k=0;k<s;k++)wire.push([at(k/s),at((k+1)/s)])}}o.n=n}
+// little hanging threads of light under an eave
+function ngFringe(o,a,b,pal=NG_ICE,gap=.62){const L=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.max(1,Math.round(L/gap));for(let i=0;i<=n;i++){const k=i/n,l=[2,4,3,5,2,3][i%6];for(let j=0;j<l;j++)ngBulb(o,a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k-j*.24,a[2]+(b[2]-a[2])*k,pal[(i+j)%pal.length],.085,(i*.13+j*.17)%1,1)}}
+
+/* ---- solid things: many shapes in one, each with its colour ---- */
+function ngMerge(list){let n=0;const G=list.map(([g,m,c])=>{const q=(g.index?g.toNonIndexed():g.clone());if(m)q.applyMatrix4(m);n+=q.attributes.position.count;return[q,new T.Color(c)]}),P=new Float32Array(n*3),N=new Float32Array(n*3),C=new Float32Array(n*3);let k=0;
+ for(const [q,c] of G){const l=q.attributes.position.count;P.set(q.attributes.position.array,k*3);N.set(q.attributes.normal.array,k*3);for(let i=0;i<l;i++)C.set([c.r,c.g,c.b],(k+i)*3);k+=l;q.dispose()}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));g.setAttribute('color',new T.BufferAttribute(C,3));return g}
+const ngAt=(x,y,z,sx=1,sy=sx,sz=sx,ry=0,rx=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(sx,sy,sz));
+let ngMats=null;
+function ngMaterials(){if(ngMats)return ngMats;let s=9;const R=()=>(s=s*16807%2147483647)/2147483647,cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d'),st=(a,b,c,d,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};g.lineCap='round';
+ // one branch: twigs to both sides, thick with needles
+ st(0,64,238,64,'#33271a',6);for(let i=0;i<1100;i++){const u=Math.pow(R(),.85),x=u*232,r=58*(1-Math.pow(u,1.7)*.86),k=R()<.5?-1:1,y=64+k*R()*r;st(x,64+(y-64)*.62,x+10+R()*13,y+k*5,['#16341f','#1d4429','#27553180','#2f6338','#1a3d26','#3b7443'][R()*6|0],2.4+R()*2.6)}
+ const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const fir=new T.MeshStandardMaterial({map,alphaTest:.42,side:T.DoubleSide,roughness:.95,vertexColors:true,emissive:'#ffffff',emissiveMap:map,emissiveIntensity:0}),solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.12}),star=new T.MeshStandardMaterial({color:'#ffe9a8',emissive:'#ffdf8a',emissiveIntensity:.35,roughness:.3,metalness:.3,flatShading:true});
+ fir.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=mix(diffuseColor.rgb*vColor.r,vec3(.72,.78,.86),smoothstep(.12,.6,vColor.b));')};fir.customProgramCacheKey=()=>'ngfir';   // red holds the light of a branch, blue its snow
+ for(const m of [fir,solid,star])m.userData.dry=true;return ngMats={fir,solid,star}}
+// the fir itself, one metre high: whorls of drooping branches round a dark core. rows and full set how thick it is
+const NG_R=.285,ngWide=y=>NG_R*Math.pow(Math.max(0,1-(y-.07)/.93),.88);
+function ngFir(rows,full,seed=5){let s=seed;const R=()=>(s=s*16807%2147483647)/2147483647,P=[],U=[],N=[],C=[],I=[];
+ for(let j=0;j<rows;j++){const t=j/(rows-1),y=.08+.885*Math.pow(t,.93),w=ngWide(y)+.012,n=Math.max(5,Math.round(full*(w/NG_R)+4));
+  for(let i=0;i<n;i++){const a=(i+R()*.55)/n*6.2832+j*2.4,L=w*(.84+R()*.3),c=Math.cos(a),e=Math.sin(a),roll=(R()-.5)*.9,snow=R()<.42?.35+R()*.6:0,lum=.72+R()*.5,k=P.length/3;
+   for(const [u,dy,wd] of [[.06,.012,.32],[.55,-.012,.4],[1,-.034+R()*.012,.3]]){const r=u*L,h=L*wd*.72+.006;for(const q of [-1,1]){const lift=q*h*Math.sin(roll);P.push(c*r-e*h*q*Math.cos(roll),y+dy*(1.3-t)+lift,e*r+c*h*q*Math.cos(roll));U.push(u*.98,.5+q*.5);const v=new T.Vector3(c*.85,.62,e*.85).normalize();N.push(v.x,v.y,v.z);const z=snow*Math.max(0,u-.25)*1.15;C.push(lum,0,Math.min(1,z))}}
+   I.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4,k+3,k+5,k+4)}}
+ const g=new T.BufferGeometry();for(const [n,v,z] of [['position',P,3],['uv',U,2],['normal',N,3],['color',C,3]])g.setAttribute(n,new T.Float32BufferAttribute(v,z));g.setIndex(I);return g}
+const ngStarShape=()=>{const s=new T.Shape();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?.2:i%4?.62:1;s[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}s.closePath();const g=new T.ExtrudeGeometry(s,{depth:.08,bevelEnabled:true,bevelThickness:.16,bevelSize:.05,bevelSegments:1});g.translate(0,0,-.04);return g};
+const NG_BALLS=['#c1121f','#e0b545','#c1121f','#dfe5ea','#1f5fb0','#e0b545','#a30f3c'];
+// balls sit at the tips of the branches, in a golden spiral; everything in metres for a tree of height H
+function ngDress(H,balls,size,core=true){const L=[],ball=new T.SphereGeometry(1,CHEAP?8:12,CHEAP?6:9),cap=new T.CylinderGeometry(.24,.24,.3,6);
+ if(core){L.push([new T.ConeGeometry(NG_R*.62*H,H*.86,12),ngAt(0,H*.52,0),'#0f2417'],[new T.CylinderGeometry(.022*H,.03*H,.12*H,10),ngAt(0,.05*H,0),'#4a3524'])}
+ for(let i=0;i<balls;i++){const t=(i+.5)/balls,y=.1+.82*(1-Math.sqrt(1-t*.985)),a=i*2.39996,r=(ngWide(y)*(1.0+.08*Math.sin(i*5.1)))*H,q=size*(1.15-.45*y)*(.8+.4*(i*.618%1)),x=Math.cos(a)*r,z=Math.sin(a)*r,Y=(y-.022)*H;L.push([ball,ngAt(x,Y,z,q),NG_BALLS[i%7]]);if(!CHEAP)L.push([cap,ngAt(x,Y+q*1.05,z,q),'#d9b65a'])}
+ return L}
+function ngSpiral(o,H,turns,n,pal,size,chase,out=1.05,shift=0){for(let i=0;i<n;i++){const k=1-Math.sqrt(1-(i+.5)/n*.99),y=.085+.86*k,a=k*turns*6.2832+shift,r=(ngWide(y)*out+.006)*H;ngBulb(o,Math.cos(a)*r,y*H,Math.sin(a)*r,pal[i%pal.length],size,chase?i/chase:i*.37%1,chase?1:0)}}
+const ngPool=(x,z,r,y,parent=scene)=>{const n=document.createElement('canvas');n.width=n.height=64;const g=n.getContext('2d'),q=g.createRadialGradient(32,32,1,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.35,'#ffffff80');q.addColorStop(1,'#fff0');g.fillStyle=q;g.fillRect(0,0,64,64);
+ const o=new T.Mesh(new T.PlaneGeometry(r*2,r*2),new T.MeshBasicMaterial({map:new T.CanvasTexture(n),color:'#ffd28a',transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false,opacity:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.userData.noCast=true;parent.add(o);return o};
+const ngSolid=(g,cast,parent=scene)=>{const o=new T.Mesh(g,ngMaterials().solid);o.castShadow=cast;o.receiveShadow=true;parent.add(o);return o};
+
+/* ---- the big tree, its fence, the gifts, the snowmen, the year in lights ---- */
+const NG_DIGIT={0:[[[.5,0],[.12,.14],[0,.5],[.12,.86],[.5,1],[.88,.86],[1,.5],[.88,.14],[.5,0]]],1:[[[.15,.72],[.55,1],[.55,0]],[[.2,0],[.9,0]]],2:[[[.04,.74],[.2,.95],[.55,1],[.88,.88],[.92,.64],[.6,.36],[.02,0],[1,0]]],3:[[[.04,.86],[.4,1],[.85,.9],[.86,.64],[.42,.53],[.9,.42],[.94,.14],[.45,0],[.02,.12]]],4:[[[.74,0],[.74,1],[0,.32],[1,.32]]],5:[[[.92,1],[.14,1],[.08,.56],[.55,.62],[.95,.42],[.88,.1],[.42,0],[.02,.1]]],6:[[[.85,.95],[.4,.9],[.08,.5],[.1,.14],[.5,0],[.92,.14],[.94,.42],[.55,.56],[.1,.4]]],7:[[[0,1],[1,1],[.62,.5],[.38,0]]],8:[[[.5,.54],[.14,.68],[.2,.94],[.5,1],[.8,.94],[.86,.68],[.5,.54],[.06,.36],[.1,.08],[.5,0],[.9,.08],[.94,.36],[.5,.54]]],9:[[[.9,.6],[.45,.44],[.06,.58],[.08,.86],[.5,1],[.9,.86],[.92,.5],[.6,.1],[.15,.05]]]};
+function ngSquare(){
+ const M=ngMaterials(),[X,Z]=NG.tree,H=13.2,B=ngSpot(),big=new T.Group();big.position.set(X,.045,Z);scene.add(big);
+ const fir=new T.Mesh(ngFir(CHEAP?40:58,CHEAP?30:42),M.fir);fir.scale.setScalar(H);fir.castShadow=true;big.add(fir);
+ const L=ngDress(H,CHEAP?110:190,.2),box=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,CHEAP?10:16,CHEAP?8:12);
+ // a chain of golden beads goes round the tree between the lights
+ {const n=CHEAP?170:330,bead=new T.IcosahedronGeometry(.062,CHEAP?0:1);for(let i=0;i<n;i++){const k=1-Math.sqrt(1-(i+.5)/n*.985),y=.1+.84*k,a=-k*8*6.2832,r=(ngWide(y)*1.02)*H,w=Math.sin(i*.55)*.09;L.push([bead,ngAt(Math.cos(a)*r,y*H+w,Math.sin(a)*r),'#e3bd55'])}}
+ // snow at the foot, a low white fence
+ L.push([new T.SphereGeometry(1,24,8,0,6.2832,0,Math.PI/2),ngAt(0,-.02,0,2.7,.34,2.7),'#eef3f8']);
+ const n=28,r=2.75;for(let i=0;i<n;i++){const a=i/n*6.2832,x=Math.cos(a)*r,z=Math.sin(a)*r;L.push([box,ngAt(x,.36,z,.09,.72,.05,-a+Math.PI/2),'#f4f6f8'],[new T.ConeGeometry(.07,.12,4),ngAt(x,.78,z),'#f4f6f8']);const b=(i+.5)/n*6.2832,c=Math.cos(b)*r,d=Math.sin(b)*r,l=2*r*Math.sin(Math.PI/n)+.02;for(const y of [.22,.52])L.push([box,ngAt(c,y,d,l,.06,.035,-b+Math.PI/2),'#f4f6f8'])}
+ // gifts under the boughs
+ const gifts=[['#b3202c','#f0d9a0'],['#1d6b45','#f4f6f8'],['#e6e9ee','#b3202c'],['#1f4f94','#e8c766'],['#e0b545','#b3202c'],['#7d1a3c','#f0d9a0']];for(let i=0;i<13;i++){const a=i/13*6.2832+.2,q=1.75+.42*(i*.618%1),s=.36+.3*(i*.381%1),h=s*(.7+.6*(i*.77%1)),x=Math.cos(a)*q,z=Math.sin(a)*q,ry=i*1.3,y=.1,[c,d]=gifts[i%6];L.push([box,ngAt(x,y+h/2,z,s,h,s,ry),c],[box,ngAt(x,y+h/2,z,s*1.02,h*1.02,s*.16,ry),d],[box,ngAt(x,y+h/2,z,s*.16,h*1.02,s*1.02,ry),d]);for(const k of [-1,1])L.push([ball,ngAt(x+Math.cos(ry)*s*.16*k,y+h+s*.07,z-Math.sin(ry)*s*.16*k,s*.17,s*.08,s*.09,ry,0,k*.5),d])}
+ const dress=ngSolid(ngMerge(L),true,big);dress.userData.big=1;
+ const star=new T.Mesh(ngStarShape(),M.star);star.position.y=H+.52;star.scale.setScalar(.82);star.castShadow=true;big.add(star);NG.star=star;
+ ngSpiral(B,H,11,CHEAP?300:460,NG_MIX,.15,26);ngSpiral(B,H,-9,CHEAP?120:200,['#fff1cf'],.1,0,1.07,1);ngBulb(B,0,H+.52,0,'#ffe08a',.34,.2);
+ for(let i=0;i<56;i++){const a=i/56*6.2832;ngBulb(B,Math.cos(a)*r,.63,Math.sin(a)*r,NG_WARM[0],.075,i/14,1)}
+ ngPoints(B,big);NG.lit=[ngPool(X,Z,8.5,.13)];campus.collide.push([X-1.95,X+1.95,Z-2.75,Z+2.75],[X-2.75,X+2.75,Z-1.95,Z+1.95]);campus.north.solid(X,Z,1.2,1.2,0,12);
+
+ /* the year: red letters with a line of bulbs */
+ const S=[],Y=ngSpot(),D=String(NG.year),W=1.12,T0=1.9,cx=7.4,cz=69.3,step=1.62;for(let i=0;i<D.length;i++)for(const s of NG_DIGIT[D[i]]){const u0=cx+(D.length/2-.5-i)*step+W/2,at=([a,b])=>new T.Vector3(u0-a*W,.42+b*T0,cz),c=new T.CatmullRomCurve3(s.map(at),false,'catmullrom',D[i]==='1'||D[i]==='4'||D[i]==='7'?.01:.45),len=c.getLength();
+   S.push([new T.TubeGeometry(c,Math.round(len*12),.135,7),null,'#b3202c']);for(const e of [0,1]){const p=c.getPointAt(e);S.push([ball,ngAt(p.x,p.y,p.z,.135),'#b3202c'])}for(let d=.05;d<len;d+=.17){const p=c.getPointAt(d/len);ngBulb(Y,p.x,p.y,p.z-.15,'#fff0c4',.085,(d*.3+i*.25)%1)}}
+ S.push([box,ngAt(cx,.13,cz,D.length*step+.5,.26,.7),'#eef3f8']);
+ // two snowmen by the walk
+ for(const [x,z,k,ry,hat,scarf] of [[1.1,73.6,1,2.7,'#26313a','#b3202c'],[2.5,73.2,.72,2.9,'#7d1a3c','#1f4f94']]){const m=(g,X,Y0,Z,sx,sy,sz,c,rx=0,rz=0)=>S.push([g,new T.Matrix4().multiplyMatrices(ngAt(x,.05,z,k,k,k,ry),ngAt(X,Y0,Z,sx,sy,sz,0,rx,rz)),c]),cyl=new T.CylinderGeometry(1,1,1,14);
+  m(ball,0,.46,0,.54,.5,.54,'#f2f6fa');m(ball,0,1.13,0,.39,.37,.39,'#f2f6fa');m(ball,0,1.66,0,.27,.27,.27,'#f2f6fa');m(cyl,0,1.88,0,.31,.035,.31,hat);m(cyl,0,2.04,0,.2,.32,.2,hat);m(new T.TorusGeometry(1,.26,8,18),0,1.43,0,.25,.25,.28,scarf,Math.PI/2);m(box,.13,1.22,.36,.12,.4,.05,scarf,.1,.15);m(new T.ConeGeometry(1,1,8),0,1.65,.38,.045,.27,.045,'#c2543a',Math.PI/2);
+  for(const s of [-1,1]){m(ball,s*.095,1.73,.235,.032,.036,.03,'#15181b');m(new T.CylinderGeometry(.022,.03,.62,5),s*.58,1.28,.05,1,1,1,'#4a3524',0,-s*1.05)}for(const y of [1.02,1.18])m(ball,0,y,.375,.032,.032,.03,'#15181b');campus.collide.push([x-.4*k,x+.4*k,z-.4*k,z+.4*k])}
+ ngSolid(ngMerge(S),true);ngPoints(Y);campus.collide.push([cx-D.length*step/2-.25,cx+D.length*step/2+.25,cz-.35,cz+.35]);NG.lit.push(ngPool(cx,cz-1,4.5,.13))}
+
+/* ---- lights on the houses of the campus ---- */
+function ngHouses(){
+ const wire=[],draw=f=>{const o=ngSpot();f(o);if(o.p.length)ngPoints(o)},k=CHEAP?1.6:1,arch=(P,u,y,w,h)=>{const r=w/2,a=[[u-r,y],[u-r,y+h-r]];for(let i=1;i<10;i++){const q=Math.PI*(1-i/10);a.push([u+Math.cos(q)*r,y+h-r+Math.sin(q)*r])}a.push([u+r,y+h-r],[u+r,y]);return a.map(p=>P(...p))};
+ // МФК: the edge of the roof, the windows, the canopy
+ draw(o=>{const F=(v=.62)=>(u,y)=>{const [x,z]=MFK.at(u,-v);return[x,y,z]},P=F(),half=[[13.7,9.95],[12.5,10.95],[11.4,10.05],[6.6,10],[6.5,10.3],[3.95,10.3],[3.15,11.1],[2.6,11.1],[0,12.95]],edge=[...half.map(([u,y])=>[-u,y]),...half.slice(0,-1).reverse()];ngLine(o,edge.map(p=>P(...p)),.34*k,NG_WARM,{size:.13});
+  for(const [u,w,h,y,v] of [[0,2.05,3.45,4.85,.42],[-2.35,.8,2.9,4.8,.42],[2.35,.8,2.9,4.8,.42],...[-8.4,-4.65,4.65,8.4].map(u=>[u,.8,2.5,4.8,.2])])ngLine(o,arch(F(v),u,y-.05,w+.24,h+.16),.26*k,NG_ICE,{size:.09});
+  const C=F(2.3);ngFringe(o,C(-3.2,3.28),C(3.2,3.28));for(const s of [-1,1])ngFringe(o,F(.2)(s*3.2,3.28),C(s*3.2,3.28));for(const s of [-1,1]){const a=[];for(let i=0;i<34;i++){const q=i*.62,[x,z]=MFK.at(s*2.6+Math.cos(q)*.1,-2-Math.sin(q)*.1);a.push([x,.3+i*.085,z])}ngLine(o,a,.13*k,NG_WARM,{size:.06})}});
+ // the main building: eaves, the stepped gable, the balcony, threads of light under it
+ const gable=(w,h)=>{const a=[[.5,0],[.5,.22],[.37,.22],[.37,.42],[.25,.42],[.25,.63],[.13,.63],[.13,.83],[0,1]];return[...a.map(([x,y])=>[-x*w,y*h]),...a.slice(0,-1).reverse().map(([x,y])=>[x*w,y*h])]};
+ draw(o=>{for(const s of [-1,1])ngLine(o,[[s*22.1,11.25,6.4],[s*4.9,11.25,6.4]],.4*k,NG_WARM);ngLine(o,gable(9.8,7.5).map(([x,y])=>[x,11.25+y,6.42]),.32*k,NG_WARM);ngLine(o,[[-5.3,8.55,6.6],[-5.3,8.55,9.32],[5.3,8.55,9.32],[5.3,8.55,6.6]],.26*k,NG_WARM,{size:.11});ngFringe(o,[-5.2,6.95,9.34],[5.2,6.95,9.34]);
+  for(const s of [-1,1])for(let i=0;i<5;i++)ngLine(o,arch((u,y)=>[u,y,6.34],s*(6.75+i*3.15),5.4,3.05,3.3).slice(1,-1),.3*k,NG_ICE,{size:.09})});
+ // the western block and НУК
+ draw(o=>{for(const [a,b] of [[-49.2,-40.1],[-33.4,-24.4]])ngLine(o,[[a,7.85,8.36],[b,7.85,8.36]],.4*k,NG_WARM);ngLine(o,gable(6.4,5.1).map(([x,y])=>[-36.75+x,7.85+y,8.36]),.34*k,NG_WARM);ngLine(o,gable(2.9,1.6).map(([x,y])=>[-29.95+x,2.95+y,9.8]),.24*k,NG_ICE,{size:.09})});
+ draw(o=>{const x=-35.75;ngLine(o,[[x,9.9,-23.9],[x,9.9,-29.3],[x,12.15,-32],[x,9.9,-34.7],[x,9.9,-40.1]],.38*k,NG_WARM);const a=[];for(let i=0;i<=12;i++){const q=Math.PI*i/12;a.push([-33.5,2.95+Math.sin(q)*1.28,-32+Math.cos(q)*2.25])}ngLine(o,a,.22*k,NG_WARM,{size:.1});ngFringe(o,[-33.5,2.9,-34.2],[-33.5,2.9,-29.8],NG_ICE,.5)});
+ // the students' house: the porch and the long eaves of the front
+ draw(o=>{const x=49.4,z=MCN.door[1];for(const [a,b] of [[-79.9,-53.95],[-47.45,-36.2]])ngLine(o,[[50.95,12.25,a],[50.95,12.25,b]],.42*k,NG_WARM);{const a=[[.5,0],[.5,.26],[.38,.26],[.38,.5],[.255,.5],[.255,.74],[.12,.74],[.12,1]],q=(x,y)=>[51.75,14.45+y*4.35,-50.7+x*6.45];ngLine(o,[...a.map(([x,y])=>q(-x,y)),...a.reverse().map(([x,y])=>q(x,y))],.34*k,NG_WARM)}ngFringe(o,[x-.5,3.55,z-1.7],[x-.5,3.55,z+1.7],NG_ICE,.42);ngLine(o,[[x-.5,3.6,z-1.75],[x-.5,4.75,z],[x-.5,3.6,z+1.75]],.2*k,NG_WARM,{size:.1})});
+ // the garden: coloured strings on the fence, threads of light round the thujas, a string from lamp to lamp over the walk
+ draw(o=>{for(const [a,b] of [[-54,-3.4],[3.4,38.2]]){const n=Math.max(1,Math.round((b-a)/3.2)),p=[];for(let i=0;i<=n;i++)p.push([a+(b-a)*i/n,1.98,28.8]);ngLine(o,p,.52*k,NG_MIX,{size:.12,sag:.34,wire,chase:9})}
+  for(const s of [-1,1])for(const [x,z,h] of [[5.4,14.6,5.6],[5.4,22,5]]){const w=h*.27,n=Math.round(h*(CHEAP?14:22)),prof=y=>y<.22?.36+.14*y/.22:y<.5?.5-.06*(y-.22)/.28:.44*Math.pow((1-y)/.5,.8);for(let i=0;i<n;i++){const y=.04+.88*i/n,a=y*8*6.2832,r=prof(y)*w*1.1+.03;ngBulb(o,s*x+Math.cos(a)*r,y*h,z+Math.sin(a)*r,NG_WARM[0],.085,i*.37%1)}}
+  const L=[[-4.6,13],[4.6,13],[4.6,23.5],[-4.6,23.5],[-4.6,13]];ngLine(o,[[-4.6,3.5,13],[4.6,3.5,13]],.42*k,NG_MIX,{size:.12,sag:.3,wire,chase:7});ngLine(o,[[-4.6,3.5,23.5],[4.6,3.5,23.5]],.42*k,NG_MIX,{size:.12,sag:.3,wire,chase:7})});
+ // the fence of МФК towards the street
+ draw(o=>{for(const [a,b] of [[-18.7,-1.6],[1.6,18.7]]){const p=[];for(let i=0;i<=5;i++){const [x,z]=MFK.at(a+(b-a)*i/5,-5);p.push([x,1.86,z])}ngLine(o,p,.52*k,NG_MIX,{size:.12,sag:.32,wire,chase:9})}});
+ const M=new T.Matrix4(),w=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:'#1d2a24',roughness:.9}),wire.length),A=new T.Vector3(),B=new T.Vector3(),Q=new T.Quaternion(),E=new T.Vector3(0,0,1),S=new T.Vector3();w.material.userData.dry=true;
+ wire.forEach(([a,b],i)=>{A.set(...a);B.set(...b);const l=A.distanceTo(B);Q.setFromUnitVectors(E,S.subVectors(B,A).normalize());w.setMatrixAt(i,M.compose(A.add(B).multiplyScalar(.5),Q,S.set(.018,.018,l)))});w.userData.noCast=true;scene.add(w)}
+
+/* ---- a small tree at every place of the map ---- */
+// [height]: the rest get 4.4 m; '' none, because something of its own stands there
+const NG_SIZE={skydom:0,mfk:0,square:0,main:0,gallery:0,fountain:4,nuk:3.6,square2:9,station:7,yas:6,pol:6,krasny:5,most:0,crossing:0,loop:0,press:0,'pol-cross':0,'yas-tiho':0,'pol-ska':0,'yas-ska':0,'pol-hram':0};
+let ngSmallG=null;
+function ngSmall(x,z,h){const M=ngMaterials(),G=ngSmallG??={fir:ngFir(CHEAP?17:24,CHEAP?15:20,31),dress:ngMerge([...ngDress(1,CHEAP?26:44,.026),[new T.SphereGeometry(1,14,5,0,6.2832,0,Math.PI/2),ngAt(0,-.01,0,.17,.045,.17),'#eef3f8']]),star:ngStarShape()},g=new T.Group(),y=campus.north.ground(x,z);
+ g.position.set(x,y,z);g.rotation.y=x*7.3%6;const f=new T.Mesh(G.fir,M.fir);f.scale.setScalar(h);f.castShadow=true;const d=new T.Mesh(G.dress,M.solid);d.scale.setScalar(h);const s=new T.Mesh(G.star,M.star);s.position.y=h*1.03;s.scale.setScalar(.05*h+.03);g.add(f,d,s);
+ const o=ngSpot();ngSpiral(o,h,7,Math.round((CHEAP?46:74)*(.55+h/10)),NG_MIX,.055+.009*h,11);ngBulb(o,0,h*1.03,0,'#ffe08a',.02*h+.03,.3);ngPoints(o,g);scene.add(g);campus.north.solid(x,z,h*.16,h*.16,0,h);NG.lit.push(ngPool(0,0,h*.75,.14,g));return g}
+// a free piece of ground near a place: no walls within the boughs, no road, no slope; the same for all players
+function ngFree(X,Z,h){const N=campus.north,R=h*NG_R+.35,near=campus.roads.filter(r=>Math.min(r[0],r[2])<X+34&&Math.max(r[0],r[2])>X-34&&Math.min(r[1],r[3])<Z+34&&Math.max(r[1],r[3])>Z-34),
+ road=(x,z)=>near.every(([a,b,c,d,w])=>{const u=c-a,v=d-b,q=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));return Math.hypot(x-a-u*q,z-b-v*q)>w/2+R*.75+.3}),y0=N.ground(X,Z);
+ const leaf=[];for(const l of DEREVO.cells.values())for(const t of l)if(Math.abs(t[1]-X)<34&&Math.abs(t[2]-Z)<34)leaf.push(t);
+ // not between the mark and a wall right behind it: a door is there. The second look forgives that
+ for(const strict of [true,false])for(let r=R+2.6;r<22;r+=1.1)for(let i=0,n=Math.round(r*2.4);i<n;i++){const a=i/n*6.2832+.8,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(!road(x,z)||N.wet(x,z)||campus.metas.some(m=>Math.hypot(m.x-x,m.z-z)<R+1.8))continue;let ok=true;for(let j=0;j<13&&ok;j++){const q=j?R*(j%2?1:1.35):0,b=j*.5236,px=x+Math.cos(b)*q,pz=z+Math.sin(b)*q,y=N.ground(px,pz);if(campus.blocked(px,pz)||Math.abs(y-y0)>1.4||Math.abs(y-N.ground(x,z))>.3)ok=false}
+  if(ok&&strict)for(let q=r;q<r+R+6&&ok;q+=.7)if(campus.blocked(X+Math.cos(a)*q,Z+Math.sin(a)*q))ok=false;
+  if(ok&&!leaf.some(t=>Math.hypot(t[1]-x,t[2]-z)<R+Math.min(3.4,(t[4]||5)*.3))&&!campus.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<R+1)&&!mechTreeNear(x,z,R))return[x,z]}return null}
+const mechTreeNear=(x,z,R)=>typeof mechTrees!=='undefined'&&mechTrees.some(t=>Math.abs(t[0]-x)<R+1.4&&Math.abs(t[1]-z)<R+1.4);
+
+/* ---- fireworks over the big tree: at nine in the evening and at midnight, or by the button at the tree ---- */
+const NG_SHELL=6,NG_BITS=()=>CHEAP?70:130;let ngSky=null;
+function ngFire(){const n=NG_BITS(),N=n*NG_SHELL,p=new Float32Array(N*3),k=new Float32Array(N*2);let s=17;const R=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<N;i++){const y=1-2*((i%n)+.5)/n,a=i*2.39996,r=Math.sqrt(1-y*y),v=.82+.18*R();p.set([Math.cos(a)*r*v,y*v,Math.sin(a)*r*v],i*3);k.set([i/n|0,R()],i*2)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('k',new T.BufferAttribute(k,2));
+ ngSky=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{px:NG.px,age:{value:new Float32Array(NG_SHELL).fill(99)},at:{value:Array.from({length:NG_SHELL},()=>new T.Vector4())},col:{value:Array.from({length:NG_SHELL},()=>new T.Vector3())}},
+  vertexShader:`attribute vec2 k;uniform float px,age[${NG_SHELL}];uniform vec4 at[${NG_SHELL}];uniform vec3 col[${NG_SHELL}];varying vec3 vC;void main(){int i=int(k.x+.5);float a=age[i],up=1.25;vec4 o=at[i];vec3 v=o.xyz;float s=0.,b=0.;
+ if(a<up){float q=a/up,u=max(0.,q-k.y*.13);v.y=o.y*(1.-(1.-u)*(1.-u));v.x+=sin(k.y*40.+a*9.)*.12;s=.2;b=k.y<.35?.8*(1.-k.y*2.):0.;vC=vec3(1.,.85,.55)*b;}
+ else{float q=a-up,l=2.3+k.y*.9;v+=position*o.w*(1.-exp(-q*2.3));v.y-=q*q*.95;b=smoothstep(l,l*.35,q);float tw=q>1.1?step(.45,fract(k.y*31.+q*7.)):1.;vC=mix(vec3(1.),col[i],smoothstep(0.,.35,q))*b*tw*1.3;s=.42*(1.-.45*q/l);}
+ vec4 m=viewMatrix*vec4(v,1.);gl_Position=projectionMatrix*m;gl_PointSize=b<.01?0.:clamp(s*px*1.6/max(-m.z,1.),2.,60.);}`,
+  fragmentShader:`varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.),a=exp(-r*r*5.)+smoothstep(.35,.1,r);gl_FragColor=vec4(vC*a*(1.-smoothstep(.8,1.,r)),1.);}`}));ngSky.frustumCulled=false;ngSky.visible=false;ngSky.renderOrder=6;ngSky.userData.noCast=true;scene.add(ngSky)}
+function ngBoom(d,up){if(!sound||sound.state!=='running'||MFK.now||SV.on)return;const v=Math.max(0,1-d/190)*(up?.05:.2);if(v<.004)return;const t=sound.currentTime+d/340;if(!NG.sfx){const n=sound.sampleRate*1.4|0,b=sound.createBuffer(1,n,sound.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.exp(-i/n*(i<n*.1?2:7));NG.sfx=b}
+ const s=sound.createBufferSource(),f=sound.createBiquadFilter(),g=sound.createGain();s.buffer=NG.sfx;f.type=up?'bandpass':'lowpass';f.frequency.value=up?1500:420;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+(up?.5:1.3));s.connect(f).connect(g).connect(sound.destination);s.start(t)}
+function ngSalute(seconds=22){NG.until=NG.time.value+seconds;if(!ngSky)ngFire()}
+function ngFly(dt){if(!ngSky)return;const u=ngSky.material.uniforms,A=u.age.value,d=Math.hypot(player.x-NG.tree[0],player.z-NG.tree[1]);let busy=false;
+ for(let i=0;i<NG_SHELL;i++){const was=A[i];A[i]+=dt;if(was<1.25&&A[i]>=1.25)ngBoom(d);if(A[i]<4.6)busy=true}
+ if(NG.time.value<NG.until&&(NG.gap=(NG.gap||0)-dt)<=0){const i=A.findIndex(a=>a>4.6);if(i>=0){A[i]=0;u.at.value[i].set(NG.tree[0]-9+Math.random()*22,26+Math.random()*13,NG.tree[1]+24+Math.random()*16,8+Math.random()*5);const c=ngColor(['#ffd76a','#ff4a6a','#58b4ff','#6df0a0','#e08bff','#fff2d0'][Math.random()*6|0]);u.col.value[i].set(...c);ngBoom(d,true);busy=true}NG.gap=.35+Math.random()*.75}
+ ngSky.visible=busy}
+
+/* ---- every frame ---- */
+function ngStep(dt){if(!NG.on)return;const T0=NG.time;T0.value=(T0.value+dt)%9e4;NG.night.value=T.MathUtils.smoothstep(WORLD.night,.1,.6)*WORLD.power;NG.px.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));NG.far.value=phoneFar()*1.05;ngFly(dt);
+ if((NG.wait-=dt)>0)return;NG.wait=.25;const k=NG.night.value,M=ngMats;for(const o of NG.lit)o.material.opacity=.42*k;M.fir.emissiveIntensity=.16*k;M.star.emissiveIntensity=.35+1.1*k;ngBulbs().visible=WORLD.power>0;
+ if(WORLD.lamps&&!NG.flakes){const o=ngSpot();WORLD.lamps.forEach(([x,y,z,r,px,pz],i)=>{if(r>8)ngBulb(o,px,5.3,pz,NG_ICE[0],1.1,i*.37%1,0,1)});NG.flakes=o.p.length?ngPoints(o):true;if(NG.flakes.isPoints)NG.flakes.frustumCulled=false}
+ for(const s of NG.spots)if(!s.done&&Math.hypot(s.x-player.x,s.z-player.z)<phoneFar()+20){const p=s.in?[s.x,s.z]:ngFree(s.x,s.z,s.h);if(p)s.at=p,s.g=ngSmall(...p,s.h);s.n=(s.n||0)+1;s.done=!!p||s.n>40;if(!p)continue;break}   // a train that passes may be in the way: look again
+ const h=worldHour(),b=h>=21&&h<21.25?21:h<.25?0:-1;if(b!==NG.shot){NG.shot=b;if(b>=0&&Math.hypot(player.x-NG.tree[0],player.z-NG.tree[1])<190)ngSalute(26)}}
+if(NG.on){ngSquare();ngHouses();
+ const seen=new Set();for(const m of campus.metas){const h=NG_SIZE[m.id]??4.4;if(!h||seen.has(m.x|0))continue;seen.add(m.x|0);NG.spots.push({id:m.id,x:m.x,z:m.z,h})}
+ NG.spots.push({id:'hall',x:-2.85,z:4.4,h:2,in:true});   // and in the entrance hall of the main building
+ const act=()=>Math.hypot(player.x-NG.tree[0],player.z-NG.tree[1])<9&&!(NG.time.value<NG.until)?{t:'Запустить салют',i:'ng-salute',go(){lifeAudio();haptic('good');ngSalute()}}:null;act.free=true;stActs.unshift(act);
+ // a string of lights over the first screen
+ const e=document.createElement('div'),W=1200,n=24;let w='',b='';for(let i=0;i<n;i++){const a=i*W/n,c=(i+1)*W/n;w+=`${i?'':`M${a} 3`}Q${(a+c)/2} 21 ${c} 3`;for(const k of [.25,.75]){const x=a+(c-a)*k;b+=`<g class="b${(i*2+(k>.5?1:0))%4}"><path d="M${x-1.8} 9h3.600v3.500h-3.600z" fill="#2b343c"/><ellipse cx="${x}" cy="16.500" rx="3.400" ry="5"/></g>`}}
+ e.id='ngMenu';e.setAttribute('aria-hidden','true');e.innerHTML=`<svg viewBox="0 0 ${W} 24" preserveAspectRatio="xMidYMin slice"><path d="${w}" fill="none" stroke="#2b343c" stroke-width="1.600"/>${b}</svg>`;$('intro').append(e);
+ const s=document.createElement('style'),ico=encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round'><path d='M12 21v-7M12 6V2.500M8.500 7.500L6 5M15.500 7.500L18 5M7.500 11H4M16.500 11H20M9 14l-2 2M15 14l2 2'/><circle cx='12' cy='10.500' r='1.300' fill='#000'/></svg>").replace(/'/g,'%27');
+ s.textContent=`.bi.s-ng-salute{--i:url("data:image/svg+xml,${ico}")}#ngMenu{position:absolute;left:0;right:0;top:0;height:max(24px,2vw);pointer-events:none;overflow:hidden}#ngMenu svg{display:block;width:100%;height:100%}#ngMenu ellipse{animation:ngb 2.4s ease-in-out infinite}#ngMenu .b0 ellipse{fill:#ffd76a}#ngMenu .b1 ellipse{fill:#ff4a55;animation-delay:-.6s}#ngMenu .b2 ellipse{fill:#54b8ff;animation-delay:-1.2s}#ngMenu .b3 ellipse{fill:#5fe08a;animation-delay:-1.8s}@keyframes ngb{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#ngMenu ellipse{animation:none}}`;document.head.append(s)}
 /* ---------- speed: nothing is drawn that cannot be seen, and nothing new is prepared inside a picture ---------- */
 // 1. A thing behind the haze, or smaller than a dot on the screen, is passed by. 2. Shapes, pictures and shaders of the places ahead are
 // handed to the graphics card a few at a time, before the hero gets there: otherwise the picture stood still for a moment at every new street.
@@ -11992,7 +12161,7 @@ function loop(now){requestAnimationFrame(loop);if(!phoneTick(now))return;phoneFr
  scene.fog.near=overview?250:phoneFar()*.255;scene.fog.far=overview?520:phoneFar();document.body.classList.toggle("aerial",overview);if(overview!==lastView){$("atlas").textContent=overview?"К герою":"С высоты";lastView=overview}document.body.classList.toggle("closeup",portraitMode);const lens=portraitMode?12:overview?Math.max(28,2*Math.atan(.38/camera.aspect)*180/Math.PI):mech.driving?mech.lens():mech.firstPerson?68:53+7*T.MathUtils.clamp((vel.length()-4.3)/3.9,0,1);if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
  smartFrame(dt);speedStep();
  if(window.__free){const f=window.__free;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}
- dogFrame(dt);petStep(dt);WORLD.frame(dt,t);mfkLight();swimFrame(dt);if(!swimDraw(dt)){stage(player.x,player.z,t);
+ dogFrame(dt);petStep(dt);WORLD.frame(dt,t);ngStep(dt);mfkLight();swimFrame(dt);if(!swimDraw(dt)){stage(player.x,player.z,t);
  renderer.render(scene,camera)}if(Math.floor(t*15)!==Math.floor((t-dt)*15))minimap();}
 window.__map={over(v){overview=v},info(){return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles}}};
 readyFaces.then(()=>{if(PHONE)warmList=[0,1,6];setTimeout(warmNext,400)});
