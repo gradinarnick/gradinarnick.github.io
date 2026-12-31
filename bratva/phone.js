@@ -86,8 +86,9 @@ function phoneInit({renderer,resize,keys,driving,riding,drift,tap,hold,redraw}){
  if(/BratvaApp/.test(navigator.userAgent))body.classList.add('whole');document.addEventListener('fullscreenchange',()=>{body.classList.toggle('whole',!!document.fullscreenElement);setTimeout(phoneFit,120)});
  if(canFull){const big=document.createElement('button');big.id='introFull';big.className='primary';big.textContent='На весь экран';$('double').after(big);
   big.onclick=async()=>{if(!await goFull())big.textContent='Открой ссылку в Chrome'};document.addEventListener('fullscreenchange',()=>{big.hidden=!!document.fullscreenElement})}
- // the browser's own bar: the first touch hides it, and every later one if it has come back (after signing in, after a call)
- let fullAt=0;if(canFull)document.addEventListener('click',e=>{if(document.fullscreenElement||phoneInit.noFull||e.target.closest?.('[data-r=google],[data-r=chrome],[data-do=full],a,input')||performance.now()-fullAt<1500)return;fullAt=performance.now();goFull()},true);
+ // the browser's own bar: the first touch hides it, and every later one if it has come back (after signing in, after a call).
+ // A button that opens a file is left alone: going full screen would use up the touch and the file window would not open
+ let fullAt=0;if(canFull)document.addEventListener('click',e=>{if(document.fullscreenElement||phoneInit.noFull||e.target.closest?.('[data-r=google],[data-r=chrome],[data-do=full],[data-file],[data-c=file],[data-c=phone],[data-add],a,input')||performance.now()-fullAt<1500)return;fullAt=performance.now();goFull()},true);
 
  // ---------- steering by turning the phone ----------
  let level=0,levelAt=0;
