@@ -160,8 +160,8 @@ function typeSettings() {
       s.size +
       '</b><button class="btn soft" onclick="resizeText(s.size+1)">A+</button></div><p class="muted">' +
       L(
-        "Разведите два пальца на тексте, чтобы увеличить шрифт. Сведите их, чтобы уменьшить.",
-        "Depărtează două degete pe text ca să mărești literele. Apropie-le pentru a le micșora.",
+        "Двумя пальцами меняйте размер шрифта. Листайте главы одним пальцем влево и вправо.",
+        "Schimbă mărimea literelor cu două degete. Glisează la stânga sau la dreapta pentru a schimba capitolul.",
       ) +
       '</p><button class="chip space" onclick="modal.close();go(4)">' +
       L("Шрифты и темы", "Fonturi și teme") +
@@ -224,6 +224,12 @@ function pinchEnd(e) {
   }
 }
 function gestures() {
+  document.addEventListener("touchstart", swipeStart, { passive: true });
+  document.addEventListener("touchmove", swipeMove, { passive: false });
+  document.addEventListener("touchend", swipeEnd, { passive: false });
+  document.addEventListener("touchcancel", () => {
+    swipe = null;
+  });
   document.addEventListener(
     "click",
     (e) => {
@@ -306,6 +312,140 @@ function parseLink(q) {
   if (i >= 0 && +m[2] >= 1 && +m[2] <= books[i][2])
     return [books[i][1] + Number(m[2]) - 1, Number(m[3] || 1)];
 }
+const entryKey = "b365.entry";
+let entry = localStorage.getItem(entryKey) || "",
+  readyAuth = null;
+function welcome() {
+  return (
+    '<div class="intro"><div class="cover">' +
+    engraving() +
+    "</div><h1>" +
+    L("Библия за год", "Biblia într-un an") +
+    "</h1><p>" +
+    L(
+      "Читайте по 3–4 главы в день, отмечайте прочитанное и делайте заметки.",
+      "Citește 3–4 capitole pe zi, bifează ce ai citit și scrie notițe.",
+    ) +
+    '</p><div id="account">' +
+    accountHTML() +
+    '</div><button class="guest" onclick="enterApp(\'guest\')">' +
+    L("Продолжить без входа", "Continuă fără cont") +
+    "</button><small>" +
+    L(
+      "Заметки и прогресс сохраняются в этом браузере при любом способе входа.",
+      "Indiferent de opțiune, notițele și progresul rămân în acest browser.",
+    ) +
+    "</small></div>"
+  );
+}
+function enterApp(mode) {
+  entry = mode;
+  localStorage.setItem(entryKey, mode);
+  go(0);
+}
+function restoreLogin() {
+  if (entry === "guest") return;
+  loadGoogle()
+    .then(({ instance }) => {
+      if (entry === "google" && !instance.currentUser) {
+        entry = "";
+        localStorage.removeItem(entryKey);
+        draw();
+      }
+    })
+    .catch(() => {});
+}
+let swipe = null;
+function swipeStart(e) {
+  swipe = null;
+  if (
+    e.touches.length !== 1 ||
+    pinching ||
+    chapter < 0 ||
+    modal.open ||
+    !e.target.closest("#verses") ||
+    e.target.closest("button,a,input")
+  )
+    return;
+  const t = e.touches[0];
+  if (
+    t.clientX < 23 ||
+    t.clientX > innerWidth - 23 ||
+    !window.getSelection().isCollapsed
+  )
+    return;
+  swipe = {
+    id: t.identifier,
+    x: t.clientX,
+    y: t.clientY,
+    chapter,
+    scroll: scrollY,
+    start: e.timeStamp,
+  };
+}
+function swipeMove(e) {
+  if (!swipe) return;
+  const t = e.touches[0];
+  if (e.touches.length !== 1 || pinching || swipe.id !== t.identifier) {
+    swipe = null;
+    return;
+  }
+  const dx = Math.abs(t.clientX - swipe.x),
+    dy = Math.abs(t.clientY - swipe.y);
+  if (dy > 10 && dy >= dx * 0.75) {
+    swipe = null;
+    return;
+  }
+  if (dx > 12 && dx > 1.6 * dy && e.cancelable) e.preventDefault();
+}
+function swipeEnd(e) {
+  const a = swipe;
+  swipe = null;
+  if (
+    !a ||
+    e.touches.length ||
+    pinching ||
+    chapter !== a.chapter ||
+    modal.open ||
+    Math.abs(scrollY - a.scroll) > 8 ||
+    !window.getSelection().isCollapsed
+  )
+    return;
+  const t = e.changedTouches[0];
+  if (!t || t.identifier !== a.id || e.timeStamp - a.start > 1150) return;
+  const dx = t.clientX - a.x,
+    dy = Math.abs(t.clientY - a.y);
+  if (
+    Math.abs(dx) < Math.max(48, Math.min(96, innerWidth * 0.15)) ||
+    Math.abs(dx) < dy * 1.65
+  )
+    return;
+  if (e.cancelable) e.preventDefault();
+  blockUntil = Date.now() + 350;
+  const next = chapter + (dx < 0 ? 1 : -1);
+  if (next < 0 || next >= 1189) {
+    flash(
+      next < 0
+        ? L("Первая глава", "Primul capitol")
+        : L("Последняя глава", "Ultimul capitol"),
+    );
+    return;
+  }
+  buzz(9);
+  read(next);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    $("#verses")?.animate(
+      [
+        {
+          opacity: 0.55,
+          transform: "translateX(" + (dx < 0 ? 18 : -18) + "px)",
+        },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 190, easing: "ease-out" },
+    );
+}
+
 let account,
   loginModule,
   loginBusy = false,
@@ -348,11 +488,17 @@ function loadGoogle() {
       const instance = auth.getAuth(fb);
       auth.onAuthStateChanged(instance, (user) => {
         account = user;
+        if (user && entry !== "google") enterApp("google");
+        else if (!user && entry === "google" && !loginBusy) {
+          entry = "";
+          localStorage.removeItem(entryKey);
+          go(0);
+        }
         refreshAccount();
       });
       await instance.authStateReady();
       account = instance.currentUser;
-      return { instance, auth };
+      return (readyAuth = { instance, auth });
     })
     .catch((e) => {
       loginModule = null;
@@ -360,17 +506,30 @@ function loadGoogle() {
     }));
 }
 async function googleLogin() {
+  const signingOut = !!account;
   if (loginBusy) return;
   loginBusy = true;
   refreshAccount();
   try {
-    const { auth, instance } = await loadGoogle();
+    const { auth, instance } = readyAuth || (await loadGoogle());
+    if (entry === "guest" && page !== 4) return;
     instance.languageCode = ro ? "ro" : "ru";
-    if (account) await auth.signOut(instance);
-    else {
+    if (signingOut) {
+      await auth.signOut(instance);
+      account = null;
+      entry = "";
+      localStorage.removeItem(entryKey);
+      go(0);
+    } else {
+      if (instance.currentUser) {
+        enterApp("google");
+        return;
+      }
       const google = new auth.GoogleAuthProvider();
       google.setCustomParameters({ prompt: "select_account" });
-      await auth.signInWithPopup(instance, google);
+      const result = await auth.signInWithPopup(instance, google);
+      account = result.user;
+      if (entry !== "google") enterApp("google");
     }
   } catch (e) {
     if (!/popup-closed-by-user|cancelled-popup-request/.test(e.code || ""))
@@ -1501,6 +1660,12 @@ async function restore(f) {
 }
 function draw() {
   stylePage();
+  document.body.classList.toggle("welcome", !entry);
+  if (!entry) {
+    main.innerHTML = welcome();
+    $("nav").innerHTML = "";
+    return;
+  }
   main.innerHTML =
     chapter >= 0 ? reader() : [home, plan, bible, notes, settings][page]();
   if (page === 4 && chapter < 0 && !loginModule) loadGoogle().catch(() => {});
@@ -1866,6 +2031,7 @@ function printDays() {
 }
 gestures();
 draw();
+restoreLogin();
 async function setup() {
   let hash = location.hash.slice(1),
     k = hash || localStorage.getItem("personal365");

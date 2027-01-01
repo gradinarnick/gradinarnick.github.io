@@ -1282,3 +1282,80 @@ nav button:not(.on) svg {
     font-size: 14px;
   }
 }
+body.welcome {
+  padding-bottom: 0;
+  background: var(--paper);
+}
+.welcome nav {
+  display: none;
+}
+.welcome main {
+  min-height: calc(100svh - 68px - env(safe-area-inset-top));
+  display: grid;
+  place-items: center;
+  padding: 24px 22px calc(24px + env(safe-area-inset-bottom));
+}
+.intro {
+  width: min(100%, 365px);
+  text-align: center;
+}
+.intro .cover {
+  margin: 0 auto 23px;
+  width: clamp(106px, 21svh, 166px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  background: var(--deep);
+}
+.intro .engrave {
+  position: static;
+  width: 90%;
+  height: auto;
+  transform: none;
+  z-index: auto;
+  color: #ffe5af;
+}
+.intro h1 {
+  font:
+    normal clamp(31px, 8vw, 40px)/1.15 Georgia,
+    "Liberation Serif",
+    serif;
+  margin: 0 0 12px;
+}
+.intro p {
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1.52;
+  text-wrap: balance;
+}
+.intro .login {
+  margin: 30px 0 12px;
+}
+.intro .login small {
+  display: none;
+}
+.intro .gbtn,
+.intro .guest {
+  width: 100%;
+  min-height: 53px;
+  font-size: 16px;
+  border-radius: 16px;
+  font-weight: 600;
+}
+.intro .gbtn {
+  background: white;
+  color: #222;
+  border: 1px solid #c8d4ce;
+}
+.intro .guest {
+  background: var(--deep);
+  color: white;
+}
+.intro > small {
+  display: block;
+  font-size: 13px;
+  margin: 19px auto 0;
+  line-height: 1.5;
+  text-wrap: balance;
+}
