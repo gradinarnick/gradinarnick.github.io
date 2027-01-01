@@ -45,7 +45,7 @@ const edition = (v) =>
   v !== "RST" && installed(v)?.name
     ? esc(installed(v).name)
     : {
-        RST: L("Синодальный", "Sinodală rusă"),
+        RST: L("Синодальный", "Sinodală"),
         BTI: L("Кулаков · 2015", "Kulakov · 2015"),
         VDCL: "D. Cornilescu · 1931",
       }[v];
@@ -53,7 +53,7 @@ function versionTitle(v) {
   const mod = v === "RST" ? null : installed(v);
   if (mod?.name) return esc(mod.name);
   return v === "RST"
-    ? L("Синодальный", "Sinodală rusă")
+    ? L("Синодальный", "Sinodală")
     : v === "BTI"
       ? L("Кулаков", "Kulakov")
       : "D. Cornilescu";
@@ -90,7 +90,7 @@ function versionsMenu() {
             (v === "RST"
               ? L("На русском языке", "În limba rusă")
               : v === "BTI"
-                ? L("Под редакцией Кулаковых", "Traducere rusă")
+                ? L("Под редакцией Кулаковых", "În limba rusă")
                 : L("На румынском языке", "În limba română")) +
             "</small></span>" +
             (v === version ? ic("check") : "") +
@@ -125,7 +125,7 @@ function readingBar(c) {
     '" onclick="shelf()">' +
     ic("pin") +
     '</button><button class="round aa" onclick="typeSettings()" aria-label="' +
-    L("Размер текста", "Mărime text") +
+    L("Размер текста", "Mărimea textului") +
     '">Aa</button></div>'
   );
 }
@@ -155,13 +155,13 @@ function chooseChapter() {
 }
 function typeSettings() {
   popup(
-    L("Размер текста", "Mărime text"),
+    L("Размер текста", "Mărimea textului"),
     '<div class="sizeRow"><button class="btn soft" onclick="resizeText(s.size-1)">A−</button><b id="countSize">' +
       s.size +
       '</b><button class="btn soft" onclick="resizeText(s.size+1)">A+</button></div><p class="muted">' +
       L(
         "Двумя пальцами меняйте размер шрифта. Листайте главы одним пальцем влево и вправо.",
-        "Schimbă mărimea literelor cu două degete. Glisează la stânga sau la dreapta pentru a schimba capitolul.",
+        "Depărtează două degete pe ecran ca să mărești textul. Apropie-le ca să-l micșorezi. Glisează spre stânga pentru capitolul următor sau spre dreapta pentru cel anterior.",
       ) +
       '</p><button class="chip space" onclick="modal.close();go(4)">' +
       L("Шрифты и темы", "Fonturi și teme") +
@@ -272,7 +272,7 @@ function features() {
     ref(last) +
     '</b></span></button><button onclick="shelf()">' +
     ic("pin") +
-    L("Закладки", "Semne") +
+    L("Закладки", "Semne de carte") +
     "</button></div>"
   );
 }
@@ -300,6 +300,7 @@ function parseLink(q) {
       ioan: 42,
       gen: 0,
       ps: 18,
+      psalmul: 18,
     }[name];
   if (i == null)
     i = books.findIndex((b, j) =>
@@ -328,7 +329,7 @@ function welcome() {
     "</button><small>" +
     L(
       "Заметки и прогресс остаются в этом браузере.",
-      "Notițele și progresul rămân în acest browser.",
+      "Notițele și progresul se salvează doar în acest browser.",
     ) +
     "</small></div>"
   );
@@ -455,12 +456,12 @@ function accountHTML() {
       : account
         ? esc(account.email || account.displayName || "Google") +
           " · " +
-          L("Выйти", "Ieși")
-        : L("Войти через Google", "Conectare cu Google")) +
+          L("Выйти", "Deconectează-te")
+        : L("Войти через Google", "Conectează-te cu Google")) +
     "</span></button><small>" +
     L(
       "Вход по желанию. Заметки и прогресс хранятся только в этом браузере.",
-      "Conectarea este opțională. Notițele și progresul rămân doar în acest browser.",
+      "Te poți conecta dacă dorești. Notițele și progresul se salvează doar în acest browser.",
     ) +
     "</small></div>"
   );
@@ -533,7 +534,7 @@ async function googleLogin() {
         '<p class="space">' +
           L(
             "Не удалось войти. Откройте приложение в Safari или Chrome и разрешите всплывающие окна.",
-            "Conectarea nu a reușit. Deschide în Safari sau Chrome și permite ferestrele pop-up.",
+            "Nu te-ai putut conecta. Deschide aplicația în Safari sau Chrome și permite deschiderea ferestrelor pop-up.",
           ) +
           "</p><small>" +
           esc(e.code || "offline") +
@@ -591,10 +592,11 @@ function stylePage() {
     b.style.setProperty("--" + k, v);
   b.classList.toggle("continuous", !!prefs.continuous);
   b.classList.toggle("nonum", !!prefs.nonum);
-  document.documentElement.lang = ro ? "ro" : "ru";
+  document.documentElement.lang = ro ? "ro-MD" : "ru";
   document.title = L("Библия", "Biblia") + " 365";
   books.forEach((b, j) => (b[0] = (ro ? roBooks : ruBooks)[j]));
   $("#logo img").src = ro ? "logo-ro.svg" : "logo.svg";
+  $('meta[name="apple-mobile-web-app-title"]').content = document.title;
   $("#logo").ariaLabel = document.title;
   $("#brandText").textContent = L("Библия 365", "Biblia 365");
   $("#lang").innerHTML =
@@ -643,9 +645,9 @@ function look() {
   let t = themes[themeIndex()];
   return (
     '<div class="list"><button class="line row" onclick="language()">' +
-    L("Язык интерфейса", "Limba interfeței") +
+    L("Язык интерфейса", "Limba aplicației") +
     "<b>" +
-    L("Русский / RO", "Română / RU") +
+    L("Русский / RO", "Română") +
     "</b></button>" +
     selector() +
     '</div><h3 class="section">' +
@@ -671,7 +673,7 @@ function look() {
       .join("") +
     '</div><div class="list">' +
     [
-      ["accent", L("Цвет оформления", "Culoare principală"), t[5]],
+      ["accent", L("Цвет оформления", "Culoarea principală"), t[5]],
       ["ink", L("Цвет текста", "Culoarea textului"), t[4]],
     ]
       .map(
@@ -688,7 +690,7 @@ function look() {
     '<label class="line row">' +
     L("Шрифт", "Font") +
     "<select onchange=\"pref('font',+this.value)\">" +
-    ["Georgia", L("Системный", "Sistem"), "Palatino", "Verdana", "Times"]
+    ["Georgia", L("Системный", "Implicit"), "Palatino", "Verdana", "Times"]
       .map(
         (f, i) =>
           '<option value="' +
@@ -702,7 +704,7 @@ function look() {
       .join("") +
     "</select></label>" +
     [
-      ["leading", L("Интервал", "Spațiere"), 1.3, 2.2, 0.1, 1.7],
+      ["leading", L("Интервал", "Spațiu între rânduri"), 1.3, 2.2, 0.1, 1.7],
       ["margin", L("Поля", "Margini"), 0, 32, 2, 0],
     ]
       .map(
@@ -739,7 +741,7 @@ function look() {
       )
       .join("") +
     '</div><button class="chip" onclick="resetStyle()">' +
-    L("Сбросить оформление", "Restabilește aspectul") +
+    L("Сбросить оформление", "Revino la aspectul inițial") +
     "</button>"
   );
 }
@@ -937,7 +939,7 @@ function imports() {
     '</summary><p class="muted space">' +
     L(
       "Переводы из «Слова» в этом браузере читаются автоматически. Можно подключить свой файл .SQLite3. Он остаётся на устройстве.",
-      "Traducerile din Slovo din acest browser sunt detectate automat. Poți adăuga un fișier .SQLite3. Acesta rămâne pe dispozitiv.",
+      "Aplicația recunoaște automat traducerile salvate de Slovo în acest browser. Poți adăuga și un fișier .SQLite3. Fișierul rămâne pe dispozitivul tău.",
     ) +
     "</p>" +
     ["BTI", "VDCL"]
@@ -960,12 +962,12 @@ function progress() {
     p = (count * 100) / 1189;
   return (
     '<section class="meter"><div class="row"><strong>' +
-    L("Прочитано", "Citit") +
+    L("Прочитано", "Capitole citite") +
     " · " +
     count +
-    L(" из 1 189 глав", " din 1 189 capitole") +
+    L(" из 1 189 глав", " din 1 189") +
     "</strong><b>" +
-    p.toLocaleString(ro ? "ro" : "ru", { maximumFractionDigits: 2 }) +
+    p.toLocaleString(ro ? "ro-MD" : "ru", { maximumFractionDigits: 2 }) +
     '%</b></div><div class="scale"><div style="width:' +
     p +
     '%"></div></div><div class="row muted"><span>' +
@@ -1054,7 +1056,7 @@ const current = () =>
     ),
   date = (i, long = false) =>
     new Date(Date.parse(s.start) + 86400000 * i)
-      .toLocaleDateString(ro ? "ro-RO" : "ru-RU", {
+      .toLocaleDateString(ro ? "ro-MD" : "ru-RU", {
         timeZone: "UTC",
         day: "numeric",
         month: long ? "long" : "short",
@@ -1068,7 +1070,7 @@ const first = (d) => Math.floor((d * 1189) / 365),
   ),
   of = (c) => Math.ceil(((c + 1) * 365) / 1189) - 1,
   book = (c) => books.findLast((b) => b[1] <= c),
-  ref = (c) => book(c)[0] + " " + (c - book(c)[1] + 1),
+  ref = (c) => (ro && book(c)[0] === "Psalmii" ? "Psalmul" : book(c)[0]) + " " + (c - book(c)[1] + 1),
   done = (d) => days[d].every((c) => s.done[c]),
   total = () => Object.keys(s.done).length;
 function title(d) {
@@ -1082,7 +1084,7 @@ function title(d) {
     }, [])
     .map(
       (g) =>
-        ref(g[0]) + (g.length > 1 ? "–" + (g.at(-1) - book(g[0])[1] + 1) : ""),
+        (ro && g.length > 1 && book(g[0])[0] === "Psalmii" ? ref(g[0]).replace("Psalmul ", "Psalmii ") : ref(g[0])) + (g.length > 1 ? "–" + (g.at(-1) - book(g[0])[1] + 1) : ""),
     )
     .join(", ");
 }
@@ -1093,7 +1095,7 @@ function save() {
     alert(
       L(
         "Не удалось сохранить изменения. Выгрузите копию в настройках.",
-        "Modificările nu au fost salvate. Exportă o copie din setări.",
+        "Modificările nu s-au salvat. Salvează o copie din meniul „Setări”.",
       ),
     );
   }
@@ -1110,7 +1112,7 @@ function selectDay(i) {
 }
 function tick(c) {
   buzz(s.done[c] ? 6 : 14);
-  if (!s.done[c]) flash(ref(c) + L(" · Прочитано", " · Citit"));
+  if (!s.done[c]) flash(ref(c) + L(" · Прочитано", " · Capitol citit"));
   if (s.done[c]) delete s.done[c];
   else s.done[c] = today();
   save();
@@ -1165,7 +1167,7 @@ function dates() {
       date(364, true) +
       L(
         '</b></div><p class="muted space">План займёт 365 дней. Отметки и заметки сохранятся за своими главами.</p><button class="btn wide" onclick="changeDate()">Сохранить</button>',
-        '</b></div><p class="muted space">Planul durează 365 de zile. Marcajele și notițele rămân la aceleași capitole.</p><button class="btn wide" onclick="changeDate()">Salvează</button>',
+        '</b></div><p class="muted space">Planul durează 365 de zile. Dacă schimbi data de început, păstrezi toate notițele și bifele.</p><button class="btn wide" onclick="changeDate()">Salvează</button>',
       ),
   );
 }
@@ -1193,7 +1195,7 @@ function note(d) {
       (d + 1) +
       L(
         '</small><textarea maxlength="30000" rows="7" placeholder="Что запомнилось из прочитанного?">',
-        '</small><textarea maxlength="30000" rows="7" placeholder="Ce ai reținut din lectură?">',
+        '</small><textarea maxlength="30000" rows="7" placeholder="Ce ți-a rămas în minte din ce ai citit?">',
       ) +
       esc(s.notes[d] || "") +
       L(
@@ -1207,7 +1209,7 @@ function note(d) {
 }
 function writeNote(d) {
   buzz(14);
-  flash(L("Сохранено", "Salvat"));
+  flash(L("Сохранено", "Modificările au fost salvate."));
   let t = $("textarea").value.trim();
   if (t) s.notes[d] = t;
   else delete s.notes[d];
@@ -1277,8 +1279,8 @@ function home() {
     "</button></div>" +
     '<div class="timeline"><div class="row"><span>' +
     L("День ", "Ziua ") + '<b id="dest">' + (day+1) + L("</b> из 365","</b> din 365") +
-    '</span><small>' + L("Прочитано ", "Citit ") +
-    (total()*100/1189).toLocaleString(ro?"ro":"ru",{maximumFractionDigits:1}) +
+    '</span><small>' + L("Прочитано ", "Progres: ") +
+    (total()*100/1189).toLocaleString(ro?"ro-MD":"ru",{maximumFractionDigits:1}) +
     '%</small></div>' + daySlider() + '</div>' +
     '<div class="list">' +
     days[day]
@@ -1286,7 +1288,7 @@ function home() {
         (i) =>
           L(
             '<div class="line"><button aria-label="Отметить ',
-            '<div class="line"><button aria-label="Marchează ',
+            '<div class="line"><button aria-label="' + (s.done[i] ? "Debifează " : "Bifează "),
           ) +
           ref(i) +
           '" aria-pressed="' +
@@ -1306,8 +1308,8 @@ function home() {
     '</div><div class="row actions"><button class="chip" onclick="finish(day)">' +
     ic("check", 18) +
     (done(day)
-      ? L("Снять отметки за день", "Șterge marcajele zilei")
-      : L("Отметить весь день", "Marchează toată ziua")) +
+      ? L("Снять отметки за день", "Debifează toate capitolele")
+      : L("Отметить весь день", "Bifează toate capitolele")) +
     '</button></div><div class="dailyNote">' +
     comment(day) + '</div></div>'
 
@@ -1322,12 +1324,12 @@ function plan() {
     L("<section><h2>План чтения</h2>", "<section><h2>Plan de lectură</h2>") +
     L(
       '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Дата начала</small><b>',
-      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Data începerii</small><b>',
+      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Data de început</small><b>',
     ) +
     date(0) +
     L(
       "</b></div></div><i></i><div><small>Дата завершения</small><b>",
-      "</b></div></div><i></i><div><small>Data încheierii</small><b>",
+      "</b></div></div><i></i><div><small>Data de încheiere</small><b>",
     ) +
     date(364) +
     "</b></div>" +
@@ -1396,7 +1398,7 @@ function plan() {
     "</div></section>" +
     L(
       '<footer class="center">Отдел молодёжного служения<br>Унион Церквей Молдовы<button class="chip" onclick="sharePlan()">Группа в Telegram</button><p>Прочитай Библию за год и получи памятный значок у лидера молодёжи.</p></footer>',
-      '<footer class="center">Departamentul de Tineret<br>Uniunea de Biserici din Moldova<button class="chip" onclick="sharePlan()">Grupul Telegram</button><p>Citește Biblia într-un an și primești o insignă de la liderul de tineret.</p></footer>',
+      '<footer class="center">Departamentul de Tineret<br>Uniunea de Biserici din Moldova<button class="chip" onclick="sharePlan()">Grupul de pe Telegram</button><p>După ce citești Biblia într-un an, poți primi o insignă de la liderul de tineret.</p></footer>',
     )
   );
 }
@@ -1475,8 +1477,8 @@ function reader() {
     '" onclick="tick(chapter)">' +
     ic("check") +
     (s.done[c]
-      ? L("Прочитано · Снять отметку", "Citit · Demarchează")
-      : L("Отметить прочитанным", "Marchează drept citit")) +
+      ? L("Прочитано · Снять отметку", "Capitol citit · Debifează")
+      : L("Отметить прочитанным", "Am citit capitolul")) +
     '</button><div class="list">' +
     comment(day) +
     '</div><div class="chapterNav">' +
@@ -1497,7 +1499,7 @@ function notes() {
     savedList() +
     L(
       '<p class="muted space">Видны только на этом устройстве.</p><button class="btn" onclick="note(day)">',
-      '<p class="muted space">Vizibile doar pe acest dispozitiv.</p><button class="btn" onclick="note(day)">',
+      '<p class="muted space">Notițele se păstrează doar în acest browser.</p><button class="btn" onclick="note(day)">',
     ) +
     ic("note") +
     title(day) +
@@ -1506,7 +1508,7 @@ function notes() {
       ? '<div class="list">' + a.map(comment).join("") + "</div>"
       : L(
           '<p class="space">Здесь появятся ваши мысли о прочитанных главах.</p>',
-          '<p class="space">Aici vor apărea notițele tale despre capitolele citite.</p>',
+          '<p class="space">Aici vei găsi notițele tale.</p>',
         )) +
     "</section>"
   );
@@ -1538,7 +1540,7 @@ function settings() {
     imports() +
     L(
       '<div class="list"><div class="line"><span class="grow">Размер текста</span><button class="btn soft" onclick="fontSize(-1)">−</button>',
-      '<div class="list"><div class="line"><span class="grow">Mărime text</span><button class="btn soft" onclick="fontSize(-1)">−</button>',
+      '<div class="list"><div class="line"><span class="grow">Mărimea textului</span><button class="btn soft" onclick="fontSize(-1)">−</button>',
     ) +
     s.size +
     '<button class="btn soft" onclick="fontSize(1)">+</button></div></div><article style="font-size:' +
@@ -1547,7 +1549,7 @@ function settings() {
     (s.serif ? "Georgia,serif" : "system-ui") +
     L(
       '">В начале сотворил Бог небо и землю.</article><h3>Мои данные</h3><p class="muted space">Данные хранятся в этом браузере. Перед очисткой или сменой телефона сохраните копию.</p><button class="btn wide" onclick="backup()">Сохранить копию</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Восстановить из файла</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Синодальный перевод · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
-      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele sunt păstrate în acest browser. Salvează o copie înainte de a șterge datele sau de a schimba telefonul.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
+      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele tale se păstrează doar în acest browser. Salvează o copie înainte să schimbi telefonul sau să ștergi datele din browser.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește datele din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
     )
   );
 }
@@ -1600,7 +1602,7 @@ async function restore(f) {
       confirm(
         L(
           "Заменить отметки, заметки и настройки данными из файла?",
-          "Înlocuiești marcajele, notițele și setările cu datele din fișier?",
+          "Vrei să înlocuiești progresul, notițele și setările cu cele din fișier?",
         ),
       )
     ) {
@@ -1653,7 +1655,7 @@ async function restore(f) {
     alert(
       L(
         "Файл не подходит для Библии 365.",
-        "Fișier incompatibil cu Biblia 365.",
+        "Acest fișier nu este compatibil cu Biblia 365.",
       ),
     );
   }
@@ -1803,7 +1805,7 @@ function verseMenu(c, n) {
 }
 function saveVerse(c, n) {
   buzz(14);
-  flash(L("Сохранено", "Salvat"));
+  flash(L("Сохранено", "Modificările au fost salvate."));
   let k = c + ":" + n,
     m = {
       pin: $("#pin").checked,
@@ -1978,9 +1980,9 @@ async function findText() {
           }),
         );
       }
-    out.innerHTML = a.join("") || L("Ничего не найдено", "Nu s-a găsit nimic");
+    out.innerHTML = a.join("") || L("Ничего не найдено", "Nu am găsit niciun rezultat.");
   } catch {
-    out.textContent = L("Проверьте подключение", "Verifică conexiunea");
+    out.textContent = L("Проверьте подключение", "Verifică dacă ai acces la internet.");
   }
 }
 
@@ -2079,10 +2081,10 @@ async function setup() {
     };
     if (hash)
       popup(
-        L("Личный вход включён", "Acces personal activat"),
+        L("Личный вход включён", "Accesul personal a fost activat"),
         L(
           '<p class="space">Нажмите пять раз подряд на логотип книги, чтобы открыть «Слово».</p>',
-          '<p class="space">Apasă de cinci ori pe sigla cărții pentru a deschide Slovo.</p>',
+          '<p class="space">Apasă de cinci ori la rând pe sigla aplicației ca să deschizi Slovo.</p>',
         ),
       );
   } catch {}
