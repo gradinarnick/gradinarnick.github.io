@@ -17,28 +17,34 @@ function savePrefs() {
   localStorage.setItem(prefsKey, JSON.stringify(prefs));
 }
 function language() {
+  const previous = version;
   ro = !ro;
   prefs.lang = ro ? "ro" : "ru";
   if (!prefs.lock) version = prefs.version = ro ? "VDCL" : "RST";
   savePrefs();
-  if (chapter >= 0) keepReading();
+  if (chapter >= 0) keepReading(previous);
   else draw();
 }
-async function keepReading() {
+async function keepReading(previous) {
+  const top =
+    document.querySelector(".readingBar")?.getBoundingClientRect().bottom || 80;
   const a = [...document.querySelectorAll("#verses p")].find(
-    (p) => p.getBoundingClientRect().bottom > 95,
+    (p) => p.getBoundingClientRect().bottom > top + 3,
   );
-  const y = a?.getBoundingClientRect().top,
-    c = chapter;
-  await read(c);
-  if (a && chapter === c && $("#" + a.id))
-    scrollBy(0, $("#" + a.id).getBoundingClientRect().top - y);
+  const n = Number(a?.id.slice(1)) || bounds(chapter, readingDay)?.[0] || 1;
+  const [c, k] = convert(chapter, n, previous, version);
+  const targetDay = readingDay;
+  await read(c, targetDay);
+  if (chapter !== c) return;
+  const node = $("#v" + k);
+  if (node && k > 1) scrollBy(0, node.getBoundingClientRect().top - top - 8);
 }
 function changeVersion(v) {
+  const previous = version;
   prefs.lock = true;
   version = prefs.version = v;
   savePrefs();
-  if (chapter >= 0) keepReading();
+  if (chapter >= 0) keepReading(previous);
   else draw();
 }
 const edition = (v) =>
@@ -109,7 +115,7 @@ function readingBar(c) {
     '</button><div class="refgroup"><button aria-label="' +
     L("Выбрать главу", "Alege capitolul") +
     '" onclick="chooseChapter()"><b>' +
-    ref(c) +
+    dailyRef(c, readingDay) +
     "</b>" +
     ic("down", 17) +
     '</button><button class="under" onclick="versionsMenu()"><span>' +
@@ -141,7 +147,7 @@ function chooseChapter() {
         .map(
           (j) =>
             '<button class="' +
-            (start + j === chapter ? "yes" : s.done[start + j] ? "soft" : "") +
+            (start + j === chapter ? "yes" : checked(start + j) ? "soft" : "") +
             '" onclick="modal.close();read(' +
             (start + j) +
             ')">' +
@@ -256,7 +262,13 @@ function gestures() {
     );
 }
 function features() {
-  const last = Number(localStorage.getItem("b365.last") || 0);
+  const saved = Number(localStorage.getItem("b365.last") || 0);
+  const last = convert(
+    saved,
+    Number(localStorage.getItem("b365.lastVerse") || 1),
+    localStorage.getItem("b365.lastEdition") || version,
+    version,
+  )[0];
   return (
     '<button class="findBox" onclick="searchBox()">' +
     ic("search") +
@@ -418,7 +430,7 @@ function swipeEnd(e) {
     return;
   if (e.cancelable) e.preventDefault();
   blockUntil = Date.now() + 350;
-  const next = chapter + (dx < 0 ? 1 : -1);
+  const [next, d] = neighbor(dx < 0 ? 1 : -1);
   if (next < 0 || next >= 1189) {
     flash(
       next < 0
@@ -428,7 +440,7 @@ function swipeEnd(e) {
     return;
   }
   buzz(9);
-  read(next);
+  read(next, d);
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
     $("#verses")?.animate(
       [
@@ -857,21 +869,22 @@ function sourceLink(i, v) {
   let { b, n } = passage(i);
   return (
     "https://www.bible.com/" +
-    (v === "BTI" ? "ru/bible/313/" : "ro/bible/191/") +
+    (v === "BTI" ? "ru/bible/313/" : "ro/bible/1996/") +
     usfm[b] +
     "." +
     n +
     "." +
-    (v === "BTI" ? "BTI" : "VDC")
+    (v === "BTI" ? "BTI" : "VDCL")
   );
 }
 let request = 0,
   failed = false;
-async function read(i) {
+async function read(i, d = null) {
+  readingDay = d != null && schedule()[d]?.includes(i) ? d : null;
   if (chapter < 0) scrollBack = scrollY;
   chapter = i;
   bookOpen = book(i)[1];
-  day = of(i);
+  day = readingDay ?? of(i);
   let v = version,
     id = ++request,
     { b, n } = passage(i);
@@ -928,7 +941,7 @@ function references(i) {
     '">' +
     (v === "BTI"
       ? L("Кулаков на Bible.com", "Kulakov pe Bible.com")
-      : "D. Cornilescu 1924 · Bible.com") +
+      : "D. Cornilescu 1931 · Bible.com") +
     "</a></div>"
   );
 }
@@ -976,7 +989,9 @@ function progress() {
     (day + 1) +
     '</b> / 365</span><span id="preview">' +
     title(day) +
-    '</span></div>' + daySlider() + '</section>'
+    "</span></div>" +
+    daySlider() +
+    "</section>"
   );
 }
 function daySlider() {
@@ -1064,27 +1079,209 @@ const current = () =>
       })
       .replace(" г.", "");
 let day = current();
-const first = (d) => Math.floor((d * 1189) / 365),
-  days = range(365).map((d) =>
-    range(first(d + 1) - first(d)).map((i) => i + first(d)),
-  ),
-  of = (c) => Math.ceil(((c + 1) * 365) / 1189) - 1,
-  book = (c) => books.findLast((b) => b[1] <= c),
-  ref = (c) => (ro && book(c)[0] === "Psalmii" ? "Psalmul" : book(c)[0]) + " " + (c - book(c)[1] + 1),
-  done = (d) => days[d].every((c) => s.done[c]),
-  total = () => Object.keys(s.done).length;
+// Chapter IDs refer to the open edition. Each bridge is a shared reading unit.
+// Columns: Synodal chapter id, first verse, Cornilescu chapter id, first verse.
+// Compared with SIL RSC/ENG versification and Cornilescu 1931 (Bible.com/1996).
+const nativeDay = (i) => Math.ceil(((i + 1) * 365) / 1189) - 1;
+const ruUnits = range(1189).map(() => []),
+  roUnits = range(1189).map(() => []);
+function unit(r, a, c, b) {
+  const u = { r, a, c, b, id: r + "-" + c, d: nativeDay(r) };
+  ruUnits[r].push(u);
+  roUnits[c].push(u);
+}
+const shifts = [
+  [129, 1, 128, 16],
+  [129, 2, 129, 1], // Num 13
+  [146, 1, 145, 40],
+  [146, 2, 146, 1],
+  [191, 1, 191, 1],
+  [191, 16, 192, 1],
+  [192, 1, 192, 2], // Josh 5–6
+  [259, 1, 258, 29],
+  [259, 2, 259, 1],
+  [474, 1, 474, 1],
+  [474, 31, 475, 1],
+  [475, 1, 475, 6],
+  [475, 20, 476, 1],
+  [476, 1, 476, 9],
+  [662, 1, 662, 1],
+  [662, 17, 663, 1],
+  [663, 1, 663, 2],
+  [671, 1, 671, 2],
+  [677, 1, 676, 13],
+  [677, 2, 677, 1],
+  [852, 1, 852, 1],
+  [852, 98, 853, 1],
+  [853, 1, 853, 4],
+  [875, 1, 874, 16],
+  [875, 2, 875, 1],
+  [890, 1, 889, 17],
+  [890, 2, 890, 1],
+  [1080, 1, 1080, 1],
+  [1080, 24, 1082, 25],
+  [1082, 1, 1082, 1],
+];
+shifts.forEach((row) => unit(...row));
+const headings = new Set([
+  3, 4, 5, 6, 7, 8, 9, 12, 13, 18, 19, 20, 21, 22, 30, 31, 34, 36, 38, 39, 40,
+  41, 42, 44, 45, 46, 47, 48, 49, 53, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65,
+  67, 68, 69, 70, 75, 76, 77, 80, 81, 83, 84, 85, 88, 89, 92, 102, 108, 140,
+]);
+for (let p = 1; p <= 150; p++) {
+  let r = p <= 9 || p >= 148 ? p : p - 1;
+  if (p === 10) unit(486, 22, 487, 1);
+  else if (p === 115) unit(590, 9, 592, 1);
+  else if (p === 116) {
+    unit(591, 1, 593, 1);
+    unit(592, 1, 593, 10);
+  } else if (p === 147) {
+    unit(623, 1, 624, 1);
+    unit(624, 1, 624, 12);
+  } else
+    unit(
+      477 + r,
+      headings.has(p) ? 2 : [51, 52, 54, 60].includes(p) ? 3 : 1,
+      477 + p,
+      1,
+    );
+}
+for (let i = 0; i < 1189; i++) if (!ruUnits[i].length) unit(i, 1, i, 1);
+roUnits.forEach((list) => list.sort((x, y) => x.b - y.b));
+const units = (v = version) => (v === "VDCL" ? roUnits : ruUnits);
+function locate(c, n, v) {
+  const list = units(v)[c];
+  return list.findLast((u) => (v === "VDCL" ? u.b : u.a) <= n) || list[0];
+}
+function convert(c, n, from, to) {
+  n = Number(n);
+  if ((from === "VDCL") === (to === "VDCL")) return [c, n];
+  const u = locate(c, n, from),
+    forward = to === "VDCL";
+  let r = forward ? n : n - u.b + u.a,
+    t = forward ? n - u.a + u.b : n;
+  // Additional verses in the bundled Synodal text.
+  if (u.r === 852 && u.c === 852) {
+    if (forward && n >= 24 && n <= 90) return [852, 0];
+    if (forward && n >= 91) t -= 67;
+    if (!forward && n >= 24) r += 67;
+  }
+  for (const [i, j] of [
+    [640, 14],
+    [645, 8],
+  ]) {
+    if (u.r !== i) continue;
+    if (forward && n === j) return [i, 0];
+    if (forward && n > j) t--;
+    if (!forward && n >= j) r++;
+  }
+  if (u.r === 489) {
+    if (forward && n === 6) t = 5;
+    if (!forward && n === 6) r = 6;
+  }
+  if (u.r === 591 && !forward && n === 9) r = 8;
+  if (u.r === 103 || u.r === 681) {
+    const z = u.r === 103 ? 55 : 19;
+    if (forward && n > z) t++;
+    if (!forward && n > z) r--;
+  }
+  return forward ? [u.c, Math.max(0, t)] : [u.r, Math.max(0, r)];
+}
+const dayLists = [ruUnits, roUnits].map((group) => {
+  const out = range(365).map(() => []);
+  group.forEach((list, i) => {
+    for (const d of new Set(list.map((u) => u.d))) out[d].push(i);
+  });
+  return out;
+});
+const schedule = () => dayLists[version === "VDCL" ? 1 : 0];
+const first = (d) => schedule()[d][0],
+  of = (c) => units()[c][0].d;
+const selected = (c, d) => units()[c].filter((u) => d == null || u.d === d);
+const checked = (c, d) =>
+  selected(c, d).every((u) => s.done[u.r] || s.parts?.[u.id]);
+function mark(c, d, on) {
+  s.parts ||= {};
+  for (const u of selected(c, d)) {
+    const all = ruUnits[u.r];
+    if (s.done[u.r]) {
+      for (const x of all) s.parts[x.id] = s.done[u.r];
+      delete s.done[u.r];
+    }
+    if (on) s.parts[u.id] ||= today();
+    else delete s.parts[u.id];
+    if (all.every((x) => s.parts[x.id])) {
+      s.done[u.r] = s.parts[u.id];
+      for (const x of all) delete s.parts[x.id];
+    }
+  }
+}
+function bounds(c, d) {
+  const list = units()[c];
+  if (d == null || list.every((u) => u.d === d)) return null;
+  const i = list.findIndex((u) => u.d === d);
+  if (i < 0) return null;
+  return [
+    i ? list[i].b : 1,
+    list[i + 1]?.b - 1 ||
+      { 145: 40, 192: 27, 475: 24, 593: 19, 676: 13, 853: 37, 1082: 27 }[c],
+  ];
+}
+function dailyRef(c, d) {
+  const z = bounds(c, d);
+  return ref(c) + (z ? ":" + z[0] + (z[0] !== z[1] ? "–" + z[1] : "") : "");
+}
+let readingDay = null;
+function markKey(c, n) {
+  const [i, k] = convert(c, n, version, "RST");
+  return k > 0 && convert(i, k, "RST", version)[1] === +n
+    ? i + ":" + k
+    : "ro:" + c + ":" + n;
+}
+function markTarget(k) {
+  const [c, n] = k.replace(/^ro:/, "").split(":").map(Number);
+  const src = k.startsWith("ro:") ? "VDCL" : "RST";
+  const [i, v] = convert(c, n, src, version);
+  return v > 0 && convert(i, v, version, src)[1] === n
+    ? [i, v, version]
+    : [c, n, src];
+}
+function goMark(c, n, v) {
+  if (version !== v) {
+    version = prefs.version = v;
+    savePrefs();
+  }
+  jump(c, n);
+}
+
+const book = (c) => books.findLast((b) => b[1] <= c),
+  ref = (c) =>
+    (ro && book(c)[0] === "Psalmii" ? "Psalmul" : book(c)[0]) +
+    " " +
+    (c - book(c)[1] + 1),
+  done = (d) => schedule()[d].every((c) => checked(c, d)),
+  total = () => units().reduce((sum, _, i) => sum + Number(checked(i)), 0);
 function title(d) {
-  let a = days[d],
-    b = a.at(-1);
+  let a = schedule()[d];
   return a
     .reduce((groups, c) => {
-      if (!groups.length || book(groups.at(-1)[0]) !== book(c)) groups.push([]);
+      if (
+        !groups.length ||
+        book(groups.at(-1)[0]) !== book(c) ||
+        bounds(c, d) ||
+        bounds(groups.at(-1)[0], d) ||
+        groups.at(-1).at(-1) + 1 !== c
+      )
+        groups.push([]);
       groups.at(-1).push(c);
       return groups;
     }, [])
     .map(
       (g) =>
-        (ro && g.length > 1 && book(g[0])[0] === "Psalmii" ? ref(g[0]).replace("Psalmul ", "Psalmii ") : ref(g[0])) + (g.length > 1 ? "–" + (g.at(-1) - book(g[0])[1] + 1) : ""),
+        (ro && g.length > 1 && book(g[0])[0] === "Psalmii"
+          ? ref(g[0]).replace("Psalmul ", "Psalmii ")
+          : dailyRef(g[0], d)) +
+        (g.length > 1 ? "–" + (g.at(-1) - book(g[0])[1] + 1) : ""),
     )
     .join(", ");
 }
@@ -1101,6 +1298,7 @@ function save() {
   }
 }
 function go(p) {
+  readingDay = null;
   page = p;
   chapter = -1;
   draw();
@@ -1110,20 +1308,18 @@ function selectDay(i) {
   day = i;
   go(0);
 }
-function tick(c) {
-  buzz(s.done[c] ? 6 : 14);
-  if (!s.done[c]) flash(ref(c) + L(" · Прочитано", " · Capitol citit"));
-  if (s.done[c]) delete s.done[c];
-  else s.done[c] = today();
+function tick(c, d = readingDay) {
+  const on = !checked(c, d);
+  buzz(on ? 14 : 6);
+  if (on) flash(dailyRef(c, d) + L(" · Прочитано", " · Citit"));
+  mark(c, d, on);
   save();
   draw();
 }
 function finish(d) {
   buzz(18);
-  let remove = done(d);
-  for (let c of days[d])
-    if (remove) delete s.done[c];
-    else s.done[c] ||= today();
+  const on = !done(d);
+  for (const c of schedule()[d]) mark(c, d, on);
   save();
   draw();
 }
@@ -1238,7 +1434,7 @@ function comment(d) {
 }
 
 function home() {
-  let c = days[day].find((i) => !s.done[i]) ?? first(day);
+  let c = schedule()[day].find((i) => !checked(i, day)) ?? first(day);
   return (
     '<div class="daily">' +
     L(
@@ -1264,12 +1460,13 @@ function home() {
     '<div class="hero">' +
     engraving() +
     '<button class="translation" onclick="versionsMenu()">' +
-    versionTitle(version) + ic("down",16) +
+    versionTitle(version) +
+    ic("down", 16) +
     '</button><h1 id="preview">' +
     title(day) +
     '</h1><button class="btn" onclick="read(' +
     c +
-    ')">' +
+    ',day)">' +
     ic("book", 20) +
     (done(day)
       ? L("Перечитать", "Recitește")
@@ -1278,29 +1475,38 @@ function home() {
         : L("Продолжить", "Continuă")) +
     "</button></div>" +
     '<div class="timeline"><div class="row"><span>' +
-    L("День ", "Ziua ") + '<b id="dest">' + (day+1) + L("</b> из 365","</b> din 365") +
-    '</span><small>' + L("Прочитано ", "Progres: ") +
-    (total()*100/1189).toLocaleString(ro?"ro-MD":"ru",{maximumFractionDigits:1}) +
-    '%</small></div>' + daySlider() + '</div>' +
+    L("День ", "Ziua ") +
+    '<b id="dest">' +
+    (day + 1) +
+    L("</b> из 365", "</b> din 365") +
+    "</span><small>" +
+    L("Прочитано ", "Progres: ") +
+    ((total() * 100) / 1189).toLocaleString(ro ? "ro-MD" : "ru", {
+      maximumFractionDigits: 1,
+    }) +
+    "%</small></div>" +
+    daySlider() +
+    "</div>" +
     '<div class="list">' +
-    days[day]
-      .map(
+    schedule()
+      [day].map(
         (i) =>
           L(
             '<div class="line"><button aria-label="Отметить ',
-            '<div class="line"><button aria-label="' + (s.done[i] ? "Debifează " : "Bifează "),
+            '<div class="line"><button aria-label="' +
+              (checked(i, day) ? "Debifează " : "Bifează "),
           ) +
-          ref(i) +
+          dailyRef(i, day) +
           '" aria-pressed="' +
-          !!s.done[i] +
+          !!checked(i, day) +
           '" onclick="tick(' +
           i +
-          ')">' +
-          check(s.done[i]) +
+          ',day)">' +
+          check(checked(i, day)) +
           '</button><button class="row grow" onclick="read(' +
           i +
-          ')">' +
-          ref(i) +
+          ',day)">' +
+          dailyRef(i, day) +
           ic("next", 18) +
           "</button></div>",
       )
@@ -1311,8 +1517,8 @@ function home() {
       ? L("Снять отметки за день", "Debifează toate capitolele")
       : L("Отметить весь день", "Bifează toate capitolele")) +
     '</button></div><div class="dailyNote">' +
-    comment(day) + '</div></div>'
-
+    comment(day) +
+    "</div></div>"
   );
 }
 function showPlan() {
@@ -1389,9 +1595,9 @@ function plan() {
           "</small><br>" +
           title(d) +
           "</div>" +
-          days[d].filter((c) => s.done[c]).length +
+          schedule()[d].filter((c) => checked(c, d)).length +
           "/" +
-          days[d].length +
+          schedule()[d].length +
           "</button>",
       )
       .join("") +
@@ -1428,7 +1634,7 @@ function bible() {
                 "><summary>" +
                 n +
                 "<small>" +
-                range(k).filter((x) => s.done[j + x]).length +
+                range(k).filter((x) => checked(j + x)).length +
                 " / " +
                 k +
                 '</small></summary><div class="grid">' +
@@ -1436,7 +1642,7 @@ function bible() {
                   .map(
                     (x) =>
                       '<button class="' +
-                      (s.done[j + x] ? "yes" : "") +
+                      (checked(j + x) ? "yes" : "") +
                       '" onclick="read(' +
                       (j + x) +
                       ')">' +
@@ -1456,6 +1662,7 @@ function bible() {
 let scrollBack = 0;
 
 function back() {
+  readingDay = null;
   chapter = -1;
   draw();
   scrollTo(0, scrollBack);
@@ -1471,24 +1678,26 @@ function reader() {
     '">' +
     (texts[c] ? verses(c) : failed ? retry() : L("Загрузка…", "Se încarcă…")) +
     "</article>" +
+    (bounds(c, readingDay)
+      ? '<button class="chip" onclick="read(chapter)">' +
+        L("Открыть всю главу", "Citește tot capitolul") +
+        "</button>"
+      : "") +
     references(c) +
     '<button class="btn wide ' +
-    (s.done[c] ? "soft" : "") +
+    (checked(c, readingDay) ? "soft" : "") +
     '" onclick="tick(chapter)">' +
     ic("check") +
-    (s.done[c]
-      ? L("Прочитано · Снять отметку", "Capitol citit · Debifează")
-      : L("Отметить прочитанным", "Am citit capitolul")) +
+    (checked(c, readingDay)
+      ? L("Прочитано · Снять отметку", "Citit · Debifează")
+      : bounds(c, readingDay)
+        ? L("Отметить отрывок", "Am citit pasajul")
+        : L("Отметить прочитанным", "Am citit capitolul")) +
     '</button><div class="list">' +
     comment(day) +
     '</div><div class="chapterNav">' +
-    (c
-      ? '<button onclick="read(chapter-1)">' +
-        ic("prev", 18) +
-        ref(c - 1) +
-        "</button>"
-      : "<span></span>") +
-    nextChapter(c) +
+    navLink(-1) +
+    navLink(1) +
     "</div>"
   );
 }
@@ -1570,6 +1779,7 @@ async function restore(f) {
     let {
         start,
         done,
+        parts = {},
         notes,
         size,
         serif,
@@ -1590,6 +1800,11 @@ async function restore(f) {
     if (
       !valid(start) ||
       !ok(done, 1189, valid) ||
+      !parts ||
+      parts.constructor !== Object ||
+      !Object.entries(parts).every(
+        ([k, v]) => /^\d{1,4}-\d{1,4}$/.test(k) && valid(v),
+      ) ||
       !ok(notes, 365, (t) => typeof t === "string" && t.length <= 30000) ||
       !Number.isInteger(size) ||
       size < 16 ||
@@ -1611,8 +1826,8 @@ async function restore(f) {
         ms.constructor === Object &&
         Object.entries(ms).every(
           ([k, m]) =>
-            /^\d{1,4}:\d{1,3}$/.test(k) &&
-            +k.split(":")[0] < 1189 &&
+            /^(?:ro:)?\d{1,4}:\d{1,3}$/.test(k) &&
+            +k.split(":").at(-2) < 1189 &&
             typeof m.note === "string" &&
             typeof m.pin === "boolean" &&
             Number.isInteger(m.color) &&
@@ -1647,7 +1862,7 @@ async function restore(f) {
             prefs[k] = pr[k];
         savePrefs();
       }
-      s = { start, done, notes, size, serif, dark };
+      s = { start, done, parts, notes, size, serif, dark };
       save();
       selectDay(current());
     }
@@ -1715,17 +1930,33 @@ function engraving() {
     '<path fill="currentColor" d="M120 45L123 133L129 127L136 130L130 42Z"/></g></svg>'
   );
 }
-function nextChapter(c) {
-  return c < 1188
-    ? '<button onclick="read(chapter+1)">' +
-        ref(c + 1) +
-        ic("next", 18) +
-        "</button>"
-    : "";
+function neighbor(dir) {
+  if (readingDay == null) return [chapter + dir, null];
+  const list = schedule()[readingDay],
+    i = list.indexOf(chapter) + dir;
+  if (list[i] != null) return [list[i], readingDay];
+  const d = readingDay + dir,
+    other = schedule()[d];
+  return other ? [other.at(dir > 0 ? 0 : -1), d] : [chapter + dir, null];
+}
+function navLink(dir) {
+  const [c, d] = neighbor(dir);
+  if (c < 0 || c >= 1189) return "<span></span>";
+  return (
+    '<button onclick="read(' +
+    c +
+    "," +
+    d +
+    ')">' +
+    (dir < 0 ? ic("prev", 18) : "") +
+    dailyRef(c, d) +
+    (dir > 0 ? ic("next", 18) : "") +
+    "</button>"
+  );
 }
 function retry() {
   return (
-    '<button class="btn" onclick="read(chapter)">' +
+    '<button class="btn" onclick="read(chapter,readingDay)">' +
     L("Загрузить снова", "Reîncearcă") +
     "</button>"
   );
@@ -1733,9 +1964,13 @@ function retry() {
 
 function verses(c) {
   localStorage.setItem("b365.last", c);
+  localStorage.setItem("b365.lastEdition", version);
+  const limits = bounds(c, readingDay);
+  localStorage.setItem("b365.lastVerse", limits?.[0] || 1);
   return Object.entries(texts[c])
+    .filter(([n]) => !limits || (+n >= limits[0] && +n <= limits[1]))
     .map(([n, t]) => {
-      let m = marks[c + ":" + n] || {};
+      let m = marks[markKey(c, n)] || {};
       return (
         '<p id="v' +
         n +
@@ -1760,7 +1995,7 @@ function verses(c) {
 }
 function verseMenu(c, n) {
   if (pinching || Date.now() < blockUntil) return;
-  let m = marks[c + ":" + n] || {};
+  let m = marks[markKey(c, n)] || {};
   popup(
     ref(c) + ":" + n,
     '<p class="space">' +
@@ -1806,7 +2041,7 @@ function verseMenu(c, n) {
 function saveVerse(c, n) {
   buzz(14);
   flash(L("Сохранено", "Modificările au fost salvate."));
-  let k = c + ":" + n,
+  let k = markKey(c, n),
     m = {
       pin: $("#pin").checked,
       color: +$("input[name=paint]:checked").value,
@@ -1824,13 +2059,17 @@ function savedList(pins = false) {
     ? '<div class="list">' +
         a
           .map(([k, m]) => {
-            let [c, n] = k.split(":").map(Number);
+            let [c, n, src] = markTarget(k);
             return (
-              '<button class="line" onclick="jump(' +
+              '<button class="line" onclick="goMark(' +
               c +
               "," +
               n +
+              ",&quot;" +
+              src +
+              "&quot;" +
               ')"><div class="grow"><b>' +
+              (src === version ? "" : edition(src) + " · ") +
               ref(c) +
               ":" +
               n +
@@ -1862,25 +2101,27 @@ async function jump(c, n) {
   $("#v" + n)?.scrollIntoView({ block: "center" });
 }
 async function compare(c, n) {
-  let out = $("#parallel"),
-    { b, n: ch } = passage(c);
+  let out = $("#parallel");
   out.textContent = "…";
   let parts = await Promise.all(
     ["RST", "BTI", "VDCL"]
       .filter((v) => v !== version)
       .map(async (v) => {
+        const [dest, verse] = convert(c, n, version, v);
+        const { b, n: ch } = passage(dest);
         let t;
         try {
-          if (v === "RST")
+          if (!verse) t = null;
+          else if (v === "RST")
             t = (
               await (
-                await fetch("text/" + Math.floor(c / 100) + ".json")
+                await fetch("text/" + Math.floor(dest / 100) + ".json")
               ).json()
-            )[c % 100][n];
+            )[dest % 100][verse];
           else {
             let rows = await local(v, b, ch).catch(() => null);
             t = rows
-              ? rows.find((a) => +a[0] === n)?.[1]
+              ? rows.find((a) => +a[0] === verse)?.[1]
               : (
                   await (
                     await fetch(
@@ -1894,12 +2135,13 @@ async function compare(c, n) {
                       { signal: AbortSignal.timeout(9000) },
                     )
                   ).json()
-                ).find((x) => +x.verse === n)?.text;
+                ).find((x) => +x.verse === verse)?.text;
           }
         } catch {}
         return (
           '<p class="space"><b>' +
           edition(v) +
+          (verse ? " · " + ref(dest) + ":" + verse : "") +
           "</b><br>" +
           esc(t ? plain(t) : L("Стих недоступен", "Verset indisponibil")) +
           "</p>"
@@ -1980,9 +2222,13 @@ async function findText() {
           }),
         );
       }
-    out.innerHTML = a.join("") || L("Ничего не найдено", "Nu am găsit niciun rezultat.");
+    out.innerHTML =
+      a.join("") || L("Ничего не найдено", "Nu am găsit niciun rezultat.");
   } catch {
-    out.textContent = L("Проверьте подключение", "Verifică dacă ai acces la internet.");
+    out.textContent = L(
+      "Проверьте подключение",
+      "Verifică dacă ai acces la internet.",
+    );
   }
 }
 
@@ -2020,7 +2266,7 @@ function printDays() {
             .map(
               (x) =>
                 '<span class="' +
-                (s.done[j + x] ? "marked" : "") +
+                (checked(j + x) ? "marked" : "") +
                 '">' +
                 (x + 1) +
                 "</span>",
