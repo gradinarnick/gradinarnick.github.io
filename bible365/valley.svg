@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b6d5c2"/><stop offset=".67" stop-color="#ffe4a5"/></linearGradient>
+<pattern id="rows" width="8" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-21)"><path d="M0 0H8" stroke="#f1df92" stroke-width="1.7"/></pattern>
+<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".53" numOctaves="3" stitchTiles="stitch"/></filter>
+<path id="tree" d="M0 0l-1 -12C-17 -9 -6 -81 0 -94C7 -73 14 -11 2 -12L2 0Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H720V280H0Z"/>
+<circle cx="528" cy="109" r="63" fill="#fff4cc"/>
+<path fill="#fff5d5" opacity=".73" d="M565 67q23 -9 50 -6q26 -16 50 -3l55 9M284 80q30 -6 63 -5q30 -19 60 -2l44 7"/>
+<path fill="#87afa0" d="M0 140L333 113 398 92 478 142 512 132 551 139 637 93 668 96 720 69V280H0"/>
+<path fill="#518f80" d="M0 95Q190 70 338 140T610 145L720 132V280H0"/>
+<path fill="#abc078" d="M0 210 Q213 127 441 171Q567 190 720 107V280H0"/>
+<path fill="#efcf82" d="M493 178Q641 169 720 132V165Q624 174 600 186Z"/>
+<path fill="#367762" d="M0 134Q332 128 720 255V280H0"/>
+<path fill="#205e50" d="M250 280Q585 166 720 168V280"/>
+<path fill="url(#rows)" opacity=".55" d="M388 280Q550 196 720 180V280"/>
+<path fill="#ffdf97" d="M491 178C587 184 403 192 507 205S521 237 446 280H345C432 233 612 224 490 210S569 186 491 178"/>
+<g fill="#103f36"><use href="#tree" transform="translate(622 198) scale(.88 1.13)"/><use href="#tree" transform="translate(649 190) scale(.95 .87)"/><use href="#tree" transform="translate(604 197) scale(.66 .62)"/><use href="#tree" transform="translate(417 183) scale(.38 .42)"/><use href="#tree" transform="translate(402 182) scale(.32 .29)"/>
+<path d="M455 280Q593 230 720 219V280"/></g>
+<path stroke="#174e42" stroke-width="2.6" fill="none" stroke-linecap="round" d="M421 41q10 -1 15 6q2 -7 12 -10M461 29q6 0 10 4q2 -6 8 -7M460 58q6 -1 9 3q2 -5 7 -6"/>
+<path filter="url(#n)" opacity=".19" d="M0 0H720V280H0Z"/>
+</svg>
