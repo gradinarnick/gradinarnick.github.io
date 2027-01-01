@@ -321,19 +321,14 @@ function welcome() {
     engraving() +
     "</div><h1>" +
     L("Библия за год", "Biblia într-un an") +
-    "</h1><p>" +
-    L(
-      "Читайте по 3–4 главы в день, отмечайте прочитанное и делайте заметки.",
-      "Citește 3–4 capitole pe zi, bifează ce ai citit și scrie notițe.",
-    ) +
-    '</p><div id="account">' +
+    '</h1><div id="account">' +
     accountHTML() +
     '</div><button class="guest" onclick="enterApp(\'guest\')">' +
     L("Продолжить без входа", "Continuă fără cont") +
     "</button><small>" +
     L(
-      "Заметки и прогресс сохраняются в этом браузере при любом способе входа.",
-      "Indiferent de opțiune, notițele și progresul rămân în acest browser.",
+      "Заметки и прогресс остаются в этом браузере.",
+      "Notițele și progresul rămân în acest browser.",
     ) +
     "</small></div>"
   );
@@ -979,13 +974,18 @@ function progress() {
     (day + 1) +
     '</b> / 365</span><span id="preview">' +
     title(day) +
-    '</span></div><input class="seek" aria-label="' +
+    '</span></div>' + daySlider() + '</section>'
+  );
+}
+function daySlider() {
+  return (
+    '<input class="seek" aria-label="' +
     L("Перейти к дню", "Alege ziua") +
     '" type="range" min="1" max="365" value="' +
     (day + 1) +
     '" style="--pos:' +
     (day / 364) * 100 +
-    '%" oninput="seek(this)" onchange="selectDay(+this.value-1)"></section>'
+    '%" oninput="seek(this)" onchange="selectDay(+this.value-1)">'
   );
 }
 function seek(e) {
@@ -1238,37 +1238,7 @@ function comment(d) {
 function home() {
   let c = days[day].find((i) => !s.done[i]) ?? first(day);
   return (
-    L(
-      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Дата начала</small><b>',
-      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Data începerii</small><b>',
-    ) +
-    date(0) +
-    L(
-      "</b></div></div><i></i><div><small>Дата завершения</small><b>",
-      "</b></div></div><i></i><div><small>Data încheierii</small><b>",
-    ) +
-    date(364) +
-    "</b></div>" +
-    ic("cal", 21) +
-    "</button>" +
-    '<div class="hero">' +
-    engraving() +
-    L('<div class="tag">День ', '<div class="tag">Ziua ') +
-    (day + 1) +
-    L(" из 365</div><h1>", " din 365</div><h1>") +
-    title(day) +
-    '</h1><button class="btn" onclick="read(' +
-    c +
-    ')">' +
-    ic("book", 20) +
-    (done(day)
-      ? L("Перечитать", "Recitește")
-      : c === first(day)
-        ? L("Читать", "Citește")
-        : L("Продолжить", "Continuă")) +
-    "</button></div>" +
-    progress() +
-    selector() +
+    '<div class="daily">' +
     L(
       '<section class="row"><button aria-label="Предыдущий день" ',
       '<section class="row"><button aria-label="Ziua precedentă" ',
@@ -1289,6 +1259,27 @@ function home() {
     ' onclick="selectDay(day+1)">' +
     ic("next") +
     "</button></section>" +
+    '<div class="hero">' +
+    engraving() +
+    '<button class="translation" onclick="versionsMenu()">' +
+    versionTitle(version) + ic("down",16) +
+    '</button><h1 id="preview">' +
+    title(day) +
+    '</h1><button class="btn" onclick="read(' +
+    c +
+    ')">' +
+    ic("book", 20) +
+    (done(day)
+      ? L("Перечитать", "Recitește")
+      : c === first(day)
+        ? L("Читать", "Citește")
+        : L("Продолжить", "Continuă")) +
+    "</button></div>" +
+    '<div class="timeline"><div class="row"><span>' +
+    L("День ", "Ziua ") + '<b id="dest">' + (day+1) + L("</b> из 365","</b> din 365") +
+    '</span><small>' + L("Прочитано ", "Citit ") +
+    (total()*100/1189).toLocaleString(ro?"ro":"ru",{maximumFractionDigits:1}) +
+    '%</small></div>' + daySlider() + '</div>' +
     '<div class="list">' +
     days[day]
       .map(
@@ -1312,22 +1303,14 @@ function home() {
           "</button></div>",
       )
       .join("") +
-    '</div><div class="row"><small>' +
-    days[day].filter((i) => s.done[i]).length +
-    L(" из ", " din ") +
-    days[day].length +
-    '</small><button class="chip" onclick="finish(day)">' +
+    '</div><div class="row actions"><button class="chip" onclick="finish(day)">' +
     ic("check", 18) +
     (done(day)
       ? L("Снять отметки за день", "Șterge marcajele zilei")
       : L("Отметить весь день", "Marchează toată ziua")) +
-    '</button></div><div class="list">' +
-    comment(day) +
-    "</div>" +
-    L(
-      '<footer class="center">Отдел молодёжного служения<br>Унион Церквей Молдовы<button class="chip" onclick="sharePlan()">Группа в Telegram</button><p>Прочитай Библию за год и получи памятный значок у лидера молодёжи.</p></footer>',
-      '<footer class="center">Departamentul de Tineret<br>Uniunea de Biserici din Moldova<button class="chip" onclick="sharePlan()">Grupul Telegram</button><p>Citește Biblia într-un an și primești o insignă de la liderul de tineret.</p></footer>',
-    )
+    '</button></div><div class="dailyNote">' +
+    comment(day) + '</div></div>'
+
   );
 }
 function showPlan() {
@@ -1337,6 +1320,19 @@ function showPlan() {
 function plan() {
   return (
     L("<section><h2>План чтения</h2>", "<section><h2>Plan de lectură</h2>") +
+    L(
+      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Дата начала</small><b>',
+      '<button class="dates row wide" onclick="dates()"><div class="row"><div><small>Data începerii</small><b>',
+    ) +
+    date(0) +
+    L(
+      "</b></div></div><i></i><div><small>Дата завершения</small><b>",
+      "</b></div></div><i></i><div><small>Data încheierii</small><b>",
+    ) +
+    date(364) +
+    "</b></div>" +
+    ic("cal", 21) +
+    "</button>" +
     progress() +
     L(
       '<div class="row space"><button aria-label="Назад" ',
@@ -1397,7 +1393,11 @@ function plan() {
           "</button>",
       )
       .join("") +
-    "</div></section>"
+    "</div></section>" +
+    L(
+      '<footer class="center">Отдел молодёжного служения<br>Унион Церквей Молдовы<button class="chip" onclick="sharePlan()">Группа в Telegram</button><p>Прочитай Библию за год и получи памятный значок у лидера молодёжи.</p></footer>',
+      '<footer class="center">Departamentul de Tineret<br>Uniunea de Biserici din Moldova<button class="chip" onclick="sharePlan()">Grupul Telegram</button><p>Citește Biblia într-un an și primești o insignă de la liderul de tineret.</p></footer>',
+    )
   );
 }
 function bible() {

@@ -1359,3 +1359,14 @@ body.welcome {
   line-height: 1.5;
   text-wrap: balance;
 }
+.daily > section { margin: 6px 0 12px }
+.daily .hero { padding: 16px 21px 23px }
+.daily .hero h1 { margin: 2px 0 20px; font-size: clamp(29px,8vw,40px) }
+.translation { display:flex; align-items:center; gap:5px; font-size:14px; color:#fff9e9; min-height:39px; padding:0; max-width:69%; text-align:left }
+.timeline { margin:24px 5px 12px; font-size:15px }
+.timeline .seek { height:40px; display:block }
+.daily .line { min-height:59px }
+.daily .actions { justify-content:center; margin:6px 0 }
+.dailyNote .line { color:var(--green); justify-content:center; text-align:center }
+.dailyNote .grow { flex:0 1 auto }
+.dailyNote .note { text-align:left; color:var(--ink) }
