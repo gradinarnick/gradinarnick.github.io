@@ -1,1 +1,41 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Библия 365</title><meta name="theme-color" content="#124c40"><link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=3"><body><header><div class="brand"><button id="logo" aria-label="Библия 365"><img src="logo.svg" width="54"></button><div id="brandText"><strong>БИБЛИЯ 365<span>✦</span></strong><div>Прочитай Слово Божье за 1 год</div></div><button id="lang" onclick="language()">RO</button><button id="qr" onclick="sharePlan()" aria-label="QR-код Telegram"><img src="qr.png" width="60"></button></div></header><main></main><nav></nav><dialog></dialog><script src="books.js"></script><script defer src="sql/sql-wasm.js"></script><script src="app.js?v=3"></script></body></html>
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>Библия 365</title
+  ><meta name="theme-color" content="#124c40" /><link
+    rel="icon"
+    type="image/svg+xml"
+    href="bible365.svg"
+  /><link rel="icon" sizes="192x192" href="bible365-192.png" /><link
+    rel="apple-touch-icon"
+    sizes="180x180"
+    href="bible365-180.png"
+  /><link rel="manifest" href="manifest.webmanifest" /><meta
+    name="apple-mobile-web-app-title"
+    content="Библия 365"
+  /><meta name="apple-mobile-web-app-capable" content="yes" /><link
+    rel="stylesheet"
+    href="style.css?v=4"
+  />
+  <body>
+    <header>
+      <div class="brand">
+        <button id="logo" aria-label="Библия 365">
+          <img src="logo.svg" width="38" />
+        </button>
+        <div id="brandText">Библия 365</div>
+        <button id="lang" onclick="language()">RU / RO</button>
+      </div>
+    </header>
+    <main></main>
+    <nav></nav>
+    <dialog></dialog>
+    <div id="flash" role="status"></div>
+    <aside id="printDays"></aside>
+    <script src="books.js"></script>
+    <script defer src="sql/sql-wasm.js"></script>
+    <script src="app.js?v=4"></script>
+  </body>
+</html>

@@ -21,14 +21,24 @@ function language() {
   prefs.lang = ro ? "ro" : "ru";
   if (!prefs.lock) version = prefs.version = ro ? "VDCL" : "RST";
   savePrefs();
-  if (chapter >= 0) read(chapter);
+  if (chapter >= 0) keepReading();
   else draw();
+}
+async function keepReading() {
+  const a = [...document.querySelectorAll("#verses p")].find(
+    (p) => p.getBoundingClientRect().bottom > 95,
+  );
+  const y = a?.getBoundingClientRect().top,
+    c = chapter;
+  await read(c);
+  if (a && chapter === c && $("#" + a.id))
+    scrollBy(0, $("#" + a.id).getBoundingClientRect().top - y);
 }
 function changeVersion(v) {
   prefs.lock = true;
   version = prefs.version = v;
   savePrefs();
-  if (chapter >= 0) read(chapter);
+  if (chapter >= 0) keepReading();
   else draw();
 }
 const edition = (v) =>
@@ -39,30 +49,348 @@ const edition = (v) =>
         BTI: L("Кулаков · 2015", "Kulakov · 2015"),
         VDCL: "D. Cornilescu · 1931",
       }[v];
+function versionTitle(v) {
+  const mod = v === "RST" ? null : installed(v);
+  if (mod?.name) return esc(mod.name);
+  return v === "RST"
+    ? L("Синодальный", "Sinodală rusă")
+    : v === "BTI"
+      ? L("Кулаков", "Kulakov")
+      : "D. Cornilescu";
+}
 function selector() {
   return (
-    '<label class="selector">' +
-    ic("book", 19) +
-    '<select aria-label="' +
-    L("Перевод Библии", "Traducerea Bibliei") +
-    '" onchange="changeVersion(this.value)">' +
-    ["RST", "BTI", "VDCL"]
-      .map(
-        (v) =>
-          '<option value="' +
-          v +
-          '" ' +
-          (version === v ? "selected" : "") +
-          ">" +
-          edition(v) +
-          " · " +
-          (v === "VDCL" ? "RO" : "RU") +
-          "</option>",
-      )
-      .join("") +
-    "</select></label>"
+    '<button class="selector" onclick="versionsMenu()">' +
+    ic("book", 20) +
+    "<span>" +
+    versionTitle(version) +
+    "</span><small>" +
+    (version === "VDCL" ? "RO" : "RU") +
+    "</small>" +
+    ic("down", 18) +
+    "</button>"
   );
 }
+function versionsMenu() {
+  popup(
+    L("Перевод Библии", "Traducerea Bibliei"),
+    '<div class="editions">' +
+      ["RST", "BTI", "VDCL"]
+        .map(
+          (v) =>
+            '<button class="edition ' +
+            (v === version ? "chosen" : "") +
+            '" onclick="modal.close(); changeVersion(\'' +
+            v +
+            '\')"><span class="monogram">' +
+            (v === "VDCL" ? "RO" : "RU") +
+            '</span><span class="grow">' +
+            edition(v) +
+            "<small>" +
+            (v === "RST"
+              ? L("На русском языке", "În limba rusă")
+              : v === "BTI"
+                ? L("Под редакцией Кулаковых", "Traducere rusă")
+                : L("На румынском языке", "În limba română")) +
+            "</small></span>" +
+            (v === version ? ic("check") : "") +
+            "</button>",
+        )
+        .join("") +
+      "</div>",
+  );
+}
+function readingBar(c) {
+  return (
+    '<div class="readingBar"><button class="round" aria-label="' +
+    L("Назад", "Înapoi") +
+    '" onclick="back()">' +
+    ic("prev", 25) +
+    '</button><div class="refgroup"><button aria-label="' +
+    L("Выбрать главу", "Alege capitolul") +
+    '" onclick="chooseChapter()"><b>' +
+    ref(c) +
+    "</b>" +
+    ic("down", 17) +
+    '</button><button class="under" onclick="versionsMenu()"><span>' +
+    versionTitle(version) +
+    "</span>" +
+    ic("down", 14) +
+    '</button></div><button class="round" aria-label="' +
+    L("Поиск", "Caută") +
+    '" onclick="searchBox()">' +
+    ic("search") +
+    '</button><button class="round" aria-label="' +
+    L("Закладки", "Semne de carte") +
+    '" onclick="shelf()">' +
+    ic("pin") +
+    '</button><button class="round aa" onclick="typeSettings()" aria-label="' +
+    L("Размер текста", "Mărime text") +
+    '">Aa</button></div>'
+  );
+}
+function chooseChapter() {
+  let [name, start, count] = book(chapter);
+  popup(
+    name,
+    '<button class="chip" onclick="modal.close();go(2)">' +
+      ic("book") +
+      L("Все книги", "Toate cărțile") +
+      '</button><div class="grid">' +
+      range(count)
+        .map(
+          (j) =>
+            '<button class="' +
+            (start + j === chapter ? "yes" : s.done[start + j] ? "soft" : "") +
+            '" onclick="modal.close();read(' +
+            (start + j) +
+            ')">' +
+            (j + 1) +
+            "</button>",
+        )
+        .join("") +
+      "</div>",
+  );
+  modal.querySelector(".yes")?.scrollIntoView({ block: "nearest" });
+}
+function typeSettings() {
+  popup(
+    L("Размер текста", "Mărime text"),
+    '<div class="sizeRow"><button class="btn soft" onclick="resizeText(s.size-1)">A−</button><b id="countSize">' +
+      s.size +
+      '</b><button class="btn soft" onclick="resizeText(s.size+1)">A+</button></div><p class="muted">' +
+      L(
+        "Разведите два пальца на тексте, чтобы увеличить шрифт. Сведите их, чтобы уменьшить.",
+        "Depărtează două degete pe text ca să mărești literele. Apropie-le pentru a le micșora.",
+      ) +
+      '</p><button class="chip space" onclick="modal.close();go(4)">' +
+      L("Шрифты и темы", "Fonturi și teme") +
+      "</button>",
+  );
+}
+function resizeText(next, at) {
+  const article = $("#verses");
+  if (!article) return;
+  const size = Math.max(16, Math.min(34, Math.round(next)));
+  if (size === s.size) return;
+  const anchor = at?.isConnected
+    ? at
+    : [...article.children].find(
+        (el) => el.getBoundingClientRect().bottom > 95,
+      );
+  const y = anchor?.getBoundingClientRect().top;
+  s.size = size;
+  article.style.fontSize = size + "px";
+  if (anchor) scrollBy(0, anchor.getBoundingClientRect().top - y);
+  if ($("#countSize")) $("#countSize").textContent = size;
+  if (!pinching) save();
+}
+let pinching = null,
+  blockUntil = 0;
+function distance(t) {
+  return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+}
+function pinchStart(e) {
+  if (
+    chapter < 0 ||
+    modal.open ||
+    e.touches.length !== 2 ||
+    !e.target.closest("#verses")
+  )
+    return;
+  let t = e.touches,
+    anchor = document
+      .elementFromPoint(
+        (t[0].clientX + t[1].clientX) / 2,
+        (t[0].clientY + t[1].clientY) / 2,
+      )
+      ?.closest("#verses p");
+  pinching = { start: Math.max(1, distance(t)), size: s.size, anchor };
+  if (e.cancelable) e.preventDefault();
+}
+function pinchMove(e) {
+  if (!pinching || e.touches.length !== 2) return;
+  if (e.cancelable) e.preventDefault();
+  resizeText(
+    (pinching.size * distance(e.touches)) / pinching.start,
+    pinching.anchor,
+  );
+}
+function pinchEnd(e) {
+  if (pinching && e.touches.length < 2) {
+    pinching = null;
+    blockUntil = Date.now() + 450;
+    save();
+  }
+}
+function gestures() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (
+        e.target.closest(
+          ".edition,.swatches button,nav button,#lang,.grid button",
+        )
+      )
+        buzz(7);
+    },
+    true,
+  );
+  document.addEventListener("touchstart", pinchStart, { passive: false });
+  document.addEventListener("touchmove", pinchMove, { passive: false });
+  for (let name of ["touchend", "touchcancel"])
+    document.addEventListener(name, pinchEnd);
+  for (let name of ["gesturestart", "gesturechange"])
+    document.addEventListener(
+      name,
+      (e) => {
+        if (pinching || e.target.closest?.("#verses")) e.preventDefault();
+      },
+      { passive: false },
+    );
+}
+function features() {
+  const last = Number(localStorage.getItem("b365.last") || 0);
+  return (
+    '<button class="findBox" onclick="searchBox()">' +
+    ic("search") +
+    "<span>" +
+    L("Слово, фраза или Ин 3:16", "Cuvânt, expresie sau Ioan 3:16") +
+    '</span></button><div class="quick"><button onclick="read(' +
+    last +
+    ')">' +
+    ic("book") +
+    "<span><small>" +
+    L("Продолжить", "Continuă") +
+    "</small><b>" +
+    ref(last) +
+    '</b></span></button><button onclick="shelf()">' +
+    ic("pin") +
+    L("Закладки", "Semne") +
+    "</button></div>"
+  );
+}
+function parseLink(q) {
+  let m = q.match(/^(.+?)\s*(\d{1,3})(?:\s*[:.,]\s*(\d{1,3}))?$/u);
+  if (!m) return;
+  const norm = (t) =>
+    t
+      .toLowerCase()
+      .replace(/[.\s]/g, "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  let name = norm(m[1]),
+    i = {
+      ин: 42,
+      иоан: 42,
+      быт: 0,
+      мф: 39,
+      мк: 40,
+      лк: 41,
+      пс: 18,
+      откр: 65,
+      рим: 51,
+      евр: 64,
+      ioan: 42,
+      gen: 0,
+      ps: 18,
+    }[name];
+  if (i == null)
+    i = books.findIndex((b, j) =>
+      [ruBooks[j], roBooks[j], usfm[j]].some((t) => norm(t) === name),
+    );
+  if (i < 0 && name.length > 1)
+    i = books.findIndex((b, j) =>
+      [ruBooks[j], roBooks[j]].some((t) => norm(t).startsWith(name)),
+    );
+  if (i >= 0 && +m[2] >= 1 && +m[2] <= books[i][2])
+    return [books[i][1] + Number(m[2]) - 1, Number(m[3] || 1)];
+}
+let account,
+  loginModule,
+  loginBusy = false,
+  authFailed = false;
+function accountHTML() {
+  return (
+    '<div class="login"><button class="gbtn" onclick="googleLogin()" ' +
+    (loginBusy ? "disabled" : "") +
+    '><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="4"><path stroke="#4285f4" d="M12 12H21Q21 17 17.5 19.5"/><path stroke="#34a853" d="M17.8 19.2A9 9 0 0 1 4 16"/><path stroke="#fbbc05" d="M4 16A9 9 0 0 1 4 8"/><path stroke="#ea4335" d="M4 8A9 9 0 0 1 18.4 5.7"/></svg><span>' +
+    (loginBusy
+      ? "…"
+      : account
+        ? esc(account.email || account.displayName || "Google") +
+          " · " +
+          L("Выйти", "Ieși")
+        : L("Войти через Google", "Conectare cu Google")) +
+    "</span></button><small>" +
+    L(
+      "Вход по желанию. Заметки и прогресс хранятся только в этом браузере.",
+      "Conectarea este opțională. Notițele și progresul rămân doar în acest browser.",
+    ) +
+    "</small></div>"
+  );
+}
+function refreshAccount() {
+  if ($("#account")) $("#account").innerHTML = accountHTML();
+}
+function loadGoogle() {
+  if (loginModule) return loginModule;
+  const sdk = "https://www.gstatic.com/firebasejs/10.12.2/";
+  return (loginModule = Promise.all([
+    import("/slovo/config.js"),
+    import(sdk + "firebase-app.js"),
+    import(sdk + "firebase-auth.js"),
+  ])
+    .then(async ([config, app, auth]) => {
+      const fb =
+        app.getApps().find((a) => a.name === "bible365") ||
+        app.initializeApp(config.firebaseConfig, "bible365");
+      const instance = auth.getAuth(fb);
+      auth.onAuthStateChanged(instance, (user) => {
+        account = user;
+        refreshAccount();
+      });
+      await instance.authStateReady();
+      account = instance.currentUser;
+      return { instance, auth };
+    })
+    .catch((e) => {
+      loginModule = null;
+      throw e;
+    }));
+}
+async function googleLogin() {
+  if (loginBusy) return;
+  loginBusy = true;
+  refreshAccount();
+  try {
+    const { auth, instance } = await loadGoogle();
+    instance.languageCode = ro ? "ro" : "ru";
+    if (account) await auth.signOut(instance);
+    else {
+      const google = new auth.GoogleAuthProvider();
+      google.setCustomParameters({ prompt: "select_account" });
+      await auth.signInWithPopup(instance, google);
+    }
+  } catch (e) {
+    if (!/popup-closed-by-user|cancelled-popup-request/.test(e.code || ""))
+      popup(
+        "Google",
+        '<p class="space">' +
+          L(
+            "Не удалось войти. Откройте приложение в Safari или Chrome и разрешите всплывающие окна.",
+            "Conectarea nu a reușit. Deschide în Safari sau Chrome și permite ferestrele pop-up.",
+          ) +
+          "</p><small>" +
+          esc(e.code || "offline") +
+          "</small>",
+      );
+  } finally {
+    loginBusy = false;
+    refreshAccount();
+  }
+}
+
 const themes = [
   ["Бумага", "Hârtie", "#fbf9f4", "#fff", "#202e2d", "#14574a"],
   ["Песок", "Nisip", "#e3cfa9", "#efdfc1", "#32271d", "#704227"],
@@ -114,15 +442,18 @@ function stylePage() {
   books.forEach((b, j) => (b[0] = (ro ? roBooks : ruBooks)[j]));
   $("#logo img").src = ro ? "logo-ro.svg" : "logo.svg";
   $("#logo").ariaLabel = document.title;
-  $("#brandText").innerHTML =
-    "<strong>" +
-    L("БИБЛИЯ", "BIBLIA") +
-    " 365<span>✦</span></strong><div>" +
-    L("Прочитай Слово Божье за 1 год", "Citește Biblia într-un an") +
-    "</div>";
-  $("#lang").textContent = ro ? "RU" : "RO";
+  $("#brandText").textContent = L("Библия 365", "Biblia 365");
+  $("#lang").innerHTML =
+    '<span class="' +
+    (!ro ? "here" : "") +
+    '">RU</span><span class="' +
+    (ro ? "here" : "") +
+    '">RO</span>';
   $("#lang").ariaLabel = ro ? "Русский" : "Română";
-  $("#qr").ariaLabel = L("QR-код Telegram", "Cod QR Telegram");
+  document.body.classList.toggle("reading", chapter >= 0);
+  $('meta[name="theme-color"]').content =
+    getComputedStyle(document.body).getPropertyValue("--deep").trim() ||
+    "#124c40";
 }
 function pref(k, v) {
   prefs[k] = v;
@@ -270,7 +601,13 @@ const loaded = {},
   remote = {},
   sources = {};
 function installed(v) {
-  let list = JSON.parse(localStorage.getItem("slovo.mods") || "[]");
+  let list;
+  try {
+    list = JSON.parse(localStorage.getItem("slovo.mods") || "[]");
+  } catch {
+    return;
+  }
+  if (!Array.isArray(list)) return;
   return list.find(
     (m) =>
       m.type === "bible" &&
@@ -493,6 +830,7 @@ function progress() {
   );
 }
 function seek(e) {
+  if (+e.value % 10 === 0) buzz(5);
   $("#dest").textContent = e.value;
   $("#preview").textContent = title(+e.value - 1);
   e.style.setProperty("--pos", ((e.value - 1) / 364) * 100 + "%");
@@ -504,6 +842,10 @@ const $ = (s) => document.querySelector(s),
   key = "b365.v1",
   tg = "https://t.me/+4QFMwOuRZSIwMjcy";
 const icons = {
+  down: "M6 9l6 6 6-6",
+  search: "M18 10a8 8 0 1 1-16 0a8 8 0 1 1 16 0M16 16l6 6",
+  pin: "M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-4Z",
+  print: "M6 8V3H18V8M6 17H3V8H21V17H18M6 14H18V21H6ZM17 11H18",
   home: "M3 10L12 3L21 10V21H15V14H9V21H3Z",
   cal: "M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 15L10 18L16 13",
   book: "M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21",
@@ -608,12 +950,15 @@ function selectDay(i) {
   go(0);
 }
 function tick(c) {
+  buzz(s.done[c] ? 6 : 14);
+  if (!s.done[c]) flash(ref(c) + L(" · Прочитано", " · Citit"));
   if (s.done[c]) delete s.done[c];
   else s.done[c] = today();
   save();
   draw();
 }
 function finish(d) {
+  buzz(18);
   let remove = done(d);
   for (let c of days[d])
     if (remove) delete s.done[c];
@@ -644,18 +989,7 @@ function popup(h, b) {
   modal.showModal();
 }
 function sharePlan() {
-  popup(
-    L("Библия 365 в Telegram", "Biblia 365 pe Telegram"),
-    L(
-      '<img src="qr.png" alt="QR-код приглашения"><a class="btn" href="',
-      '<img src="qr.png" alt="Cod QR de invitație"><a class="btn" href="',
-    ) +
-      tg +
-      L(
-        '" target="_blank" rel="noopener">Открыть Telegram</a><p class="space center"><small>Отдел молодёжного служения<br>Унион Церквей Молдовы</small></p>',
-        '" target="_blank" rel="noopener">Deschide Telegram</a><p class="space center"><small>Departamentul de Tineret<br>Uniunea de Biserici din Moldova</small></p>',
-      ),
-  );
+  window.open(tg, "_blank", "noopener");
 }
 function dates() {
   popup(
@@ -713,6 +1047,8 @@ function note(d) {
   $("textarea").focus();
 }
 function writeNote(d) {
+  buzz(14);
+  flash(L("Сохранено", "Salvat"));
   let t = $("textarea").value.trim();
   if (t) s.notes[d] = t;
   else delete s.notes[d];
@@ -907,7 +1243,10 @@ function plan() {
 }
 function bible() {
   return (
-    L("<section><h2>Библия</h2>", "<section><h2>Biblia</h2>") +
+    L(
+      "<section class=catalog><h2>Библия</h2>",
+      "<section class=catalog><h2>Biblia</h2>",
+    ) +
     selector() +
     features() +
     "" +
@@ -963,17 +1302,8 @@ function back() {
 function reader() {
   let c = chapter;
   return (
-    L(
-      '<div class="row section"><button class="chip" onclick="back()">Закрыть</button><button class="chip" onclick="go(2)">Все книги</button><button class="chip" onclick="fontSize(-1)">А−</button><button class="chip" onclick="fontSize(1)">А+</button></div><h2>',
-      '<div class="row section"><button class="chip" onclick="back()">Închide</button><button class="chip" onclick="go(2)">Toate cărțile</button><button class="chip" onclick="fontSize(-1)">A−</button><button class="chip" onclick="fontSize(1)">A+</button></div><h2>',
-    ) +
-    ref(c) +
-    "</h2>" +
-    selector() +
-    features() +
-    L("<small>День ", "<small>Ziua ") +
-    (day + 1) +
-    '</small><article id="verses" style="font-size:' +
+    readingBar(c) +
+    '<article id="verses" style="font-size:' +
     s.size +
     "px;font-family:" +
     (s.serif ? "Georgia,serif" : "system-ui") +
@@ -990,20 +1320,14 @@ function reader() {
       : L("Отметить прочитанным", "Marchează drept citit")) +
     '</button><div class="list">' +
     comment(day) +
-    '</div><div class="row space">' +
+    '</div><div class="chapterNav">' +
     (c
-      ? '<button class="chip" onclick="read(chapter-1)">' +
+      ? '<button onclick="read(chapter-1)">' +
+        ic("prev", 18) +
         ref(c - 1) +
         "</button>"
-      : "") +
-    (c === days[day].at(-1)
-      ? L(
-          '<button class="btn soft" onclick="selectDay(day)">К плану дня</button>',
-          '<button class="btn soft" onclick="selectDay(day)">Planul zilei</button>',
-        ) + nextChapter(c)
-      : '<button class="btn soft" onclick="read(chapter+1)">' +
-        ref(c + 1) +
-        "</button>") +
+      : "<span></span>") +
+    nextChapter(c) +
     "</div>"
   );
 }
@@ -1041,7 +1365,17 @@ function settings() {
     ) +
     ic("cal") +
     "</button></div>" +
+    '<div id="account">' +
+    accountHTML() +
+    "</div>" +
     look() +
+    '<div class="list"><button class="line" onclick="pref(\'silent\',!prefs.silent)">' +
+    check(!prefs.silent) +
+    L("Вибрация при нажатии", "Vibrații la atingere") +
+    '</button><button class="line" onclick="printDays()">' +
+    ic("print") +
+    L("Распечатать план", "Tipărește planul") +
+    "</button></div>" +
     imports() +
     L(
       '<div class="list"><div class="line"><span class="grow">Размер текста</span><button class="btn soft" onclick="fontSize(-1)">−</button>',
@@ -1053,8 +1387,8 @@ function settings() {
     "px;font-family:" +
     (s.serif ? "Georgia,serif" : "system-ui") +
     L(
-      '">В начале сотворил Бог небо и землю.</article><h3>Мои данные</h3><p class="muted space">Данные хранятся в этом браузере. Перед очисткой или сменой телефона сохраните копию.</p><button class="btn wide" onclick="backup()">Сохранить копию</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Восстановить из файла</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Синодальный перевод · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram и QR-код</button></footer></section>',
-      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele sunt păstrate în acest browser. Salvează o copie înainte de a șterge datele sau de a schimba telefonul.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram și QR-cod</button></footer></section>',
+      '">В начале сотворил Бог небо и землю.</article><h3>Мои данные</h3><p class="muted space">Данные хранятся в этом браузере. Перед очисткой или сменой телефона сохраните копию.</p><button class="btn wide" onclick="backup()">Сохранить копию</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Восстановить из файла</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Синодальный перевод · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
+      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele sunt păstrate în acest browser. Salvează o copie înainte de a șterge datele sau de a schimba telefonul.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
     )
   );
 }
@@ -1169,6 +1503,7 @@ function draw() {
   stylePage();
   main.innerHTML =
     chapter >= 0 ? reader() : [home, plan, bible, notes, settings][page]();
+  if (page === 4 && chapter < 0 && !loginModule) loadGoogle().catch(() => {});
   $("nav").innerHTML = [
     L("Сегодня", "Astăzi"),
     L("План", "Plan"),
@@ -1215,8 +1550,9 @@ function engraving() {
 }
 function nextChapter(c) {
   return c < 1188
-    ? '<button class="chip" onclick="read(chapter+1)">' +
+    ? '<button onclick="read(chapter+1)">' +
         ref(c + 1) +
+        ic("next", 18) +
         "</button>"
     : "";
 }
@@ -1227,23 +1563,7 @@ function retry() {
     "</button>"
   );
 }
-function features() {
-  return (
-    '<div class="row tools"><button class="chip" onclick="searchBox()">' +
-    L("Поиск", "Caută") +
-    '</button><button class="chip" onclick="shelf()">' +
-    L("Закладки", "Semne") +
-    "</button>" +
-    (chapter >= 0
-      ? '<button class="chip" onclick="go(2)">' +
-        L("Книги", "Cărți") +
-        "</button>"
-      : '<button class="chip" onclick="read(+(localStorage.getItem(\'b365.last\')||0))">' +
-        L("Продолжить", "Continuă") +
-        "</button>") +
-    "</div>"
-  );
-}
+
 function verses(c) {
   localStorage.setItem("b365.last", c);
   return Object.entries(texts[c])
@@ -1272,6 +1592,7 @@ function verses(c) {
     .join("");
 }
 function verseMenu(c, n) {
+  if (pinching || Date.now() < blockUntil) return;
   let m = marks[c + ":" + n] || {};
   popup(
     ref(c) + ":" + n,
@@ -1316,6 +1637,8 @@ function verseMenu(c, n) {
   );
 }
 function saveVerse(c, n) {
+  buzz(14);
+  flash(L("Сохранено", "Salvat"));
   let k = c + ":" + n,
     m = {
       pin: $("#pin").checked,
@@ -1422,7 +1745,7 @@ function searchBox() {
   popup(
     L("Поиск · ", "Căutare · ") + edition(version),
     '<form class="row space" onsubmit="event.preventDefault();findText()"><input id="query" class="grow" required minlength="2" placeholder="' +
-      L("Слово или фраза", "Cuvânt sau expresie") +
+      L("Слово или Ин 3:16", "Cuvânt sau Ioan 3:16") +
       '"><button class="btn">' +
       L("Найти", "Caută") +
       '</button></form><div id="found"></div>',
@@ -1432,6 +1755,8 @@ function searchBox() {
 async function findText() {
   let q = $("#query").value.trim().toLowerCase(),
     out = $("#found");
+  let match = parseLink(q);
+  if (match) return jump(...match);
   out.textContent = "…";
   try {
     let a = [];
@@ -1494,6 +1819,52 @@ async function findText() {
   }
 }
 
+let toastTimer;
+function flash(t) {
+  let el = $("#flash");
+  el.textContent = t;
+  el.className = "visible";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.className = ""), 1350);
+}
+function buzz(ms) {
+  if (!prefs.silent && navigator.vibrate)
+    try {
+      navigator.vibrate(ms);
+    } catch {}
+}
+function printDays() {
+  const list = $("#printDays");
+  list.innerHTML =
+    "<h1>" +
+    document.title +
+    "</h1><p>" +
+    date(0, true) +
+    " — " +
+    date(364, true) +
+    " · gradinarnick.github.io/bible365/</p><div>" +
+    books
+      .map(
+        ([n, j, k]) =>
+          "<b>" +
+          n +
+          "</b> " +
+          range(k)
+            .map(
+              (x) =>
+                '<span class="' +
+                (s.done[j + x] ? "marked" : "") +
+                '">' +
+                (x + 1) +
+                "</span>",
+            )
+            .join(" "),
+      )
+      .join(" ") +
+    "</div>";
+  window.print();
+}
+gestures();
 draw();
 async function setup() {
   let hash = location.hash.slice(1),
