@@ -51,7 +51,7 @@ const edition = (v) =>
   v !== "RST" && installed(v)?.name
     ? esc(installed(v).name)
     : {
-        RST: L("Синодальный", "Sinodală"),
+        RST: L("Синодальный", "Traducerea sinodală"),
         BTI: L("Кулаков · 2015", "Kulakov · 2015"),
         VDCL: "D. Cornilescu · 1931",
       }[v];
@@ -94,7 +94,7 @@ function versionsMenu() {
             edition(v) +
             "<small>" +
             (v === "RST"
-              ? L("На русском языке", "În limba rusă")
+              ? L("Классический · 66 книг", "Ediția clasică · 66 de cărți")
               : v === "BTI"
                 ? L("Под редакцией Кулаковых", "În limba rusă")
                 : L("На румынском языке", "În limba română")) +
@@ -896,7 +896,7 @@ async function read(i, d = null) {
   try {
     let part = remote[v];
     if (v === "RST") {
-      let r = await fetch("text/" + Math.floor(i / 100) + ".json");
+      let r = await fetch("text/" + Math.floor(i / 100) + ".json?v=rst66");
       if (!r.ok) throw Error();
       (await r.json()).forEach(
         (item, j) => (part[100 * Math.floor(i / 100) + j] = item),
@@ -1112,7 +1112,7 @@ const shifts = [
   [677, 1, 676, 13],
   [677, 2, 677, 1],
   [852, 1, 852, 1],
-  [852, 98, 853, 1],
+  [852, 31, 853, 1],
   [853, 1, 853, 4],
   [875, 1, 874, 16],
   [875, 2, 875, 1],
@@ -1160,26 +1160,11 @@ function convert(c, n, from, to) {
     forward = to === "VDCL";
   let r = forward ? n : n - u.b + u.a,
     t = forward ? n - u.a + u.b : n;
-  // Additional verses in the bundled Synodal text.
-  if (u.r === 852 && u.c === 852) {
-    if (forward && n >= 24 && n <= 90) return [852, 0];
-    if (forward && n >= 91) t -= 67;
-    if (!forward && n >= 24) r += 67;
-  }
-  for (const [i, j] of [
-    [640, 14],
-    [645, 8],
-  ]) {
-    if (u.r !== i) continue;
-    if (forward && n === j) return [i, 0];
-    if (forward && n > j) t--;
-    if (!forward && n >= j) r++;
-  }
   if (u.r === 489) {
     if (forward && n === 6) t = 5;
     if (!forward && n === 6) r = 6;
   }
-  if (u.r === 591 && !forward && n === 9) r = 8;
+
   if (u.r === 103 || u.r === 681) {
     const z = u.r === 103 ? 55 : 19;
     if (forward && n > z) t++;
@@ -1232,14 +1217,29 @@ function dailyRef(c, d) {
   return ref(c) + (z ? ":" + z[0] + (z[0] !== z[1] ? "–" + z[1] : "") : "");
 }
 let readingDay = null;
+// Older backups and bookmarks use the numbering of the previous Russian edition.
+function storedVerse(c, n) {
+  if (c === 852 && n >= 24) return n + 67;
+  if ((c === 640 && n >= 14) || (c === 645 && n >= 8)) return n + 1;
+  return n;
+}
+function classicVerse(c, n) {
+  if (c === 852 && n >= 24) return n >= 91 ? n - 67 : 0;
+  if (c === 640 && n >= 14) return n === 14 ? 0 : n - 1;
+  if (c === 645 && n >= 8) return n === 8 ? 0 : n - 1;
+  if ((c === 631 && n > 27) || (c === 210 && n > 33)) return 0;
+  return n;
+}
 function markKey(c, n) {
   const [i, k] = convert(c, n, version, "RST");
   return k > 0 && convert(i, k, "RST", version)[1] === +n
-    ? i + ":" + k
+    ? i + ":" + storedVerse(i, k)
     : "ro:" + c + ":" + n;
 }
 function markTarget(k) {
-  const [c, n] = k.replace(/^ro:/, "").split(":").map(Number);
+  const [c, old] = k.replace(/^ro:/, "").split(":").map(Number);
+  const n = k.startsWith("ro:") ? old : classicVerse(c, old);
+  if (!n) return [c, 0, "RST"];
   const src = k.startsWith("ro:") ? "VDCL" : "RST";
   const [i, v] = convert(c, n, src, version);
   return v > 0 && convert(i, v, version, src)[1] === n
@@ -1757,8 +1757,8 @@ function settings() {
     "px;font-family:" +
     (s.serif ? "Georgia,serif" : "system-ui") +
     L(
-      '">В начале сотворил Бог небо и землю.</article><h3>Мои данные</h3><p class="muted space">Данные хранятся в этом браузере. Перед очисткой или сменой телефона сохраните копию.</p><button class="btn wide" onclick="backup()">Сохранить копию</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Восстановить из файла</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Синодальный перевод · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
-      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele tale se păstrează doar în acest browser. Salvează o copie înainte să schimbi telefonul sau să ștergi datele din browser.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește datele din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/scrollmapper/bible_databases/blob/master/formats/csv/RusSynodal.csv" target="_blank" rel="noopener">RusSynodal</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
+      '">В начале сотворил Бог небо и землю.</article><h3>Мои данные</h3><p class="muted space">Данные хранятся в этом браузере. Перед очисткой или сменой телефона сохраните копию.</p><button class="btn wide" onclick="backup()">Сохранить копию</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Восстановить из файла</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Синодальный перевод · <a href="https://github.com/onlydotbible/rst/tree/00ae4ffbd7a4ac1fb70ebb941109439316e4f5c9/parsed66" target="_blank" rel="noopener">Only.Bible · RST66</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
+      '">La început, Dumnezeu a făcut cerurile și pământul.</article><h3>Datele mele</h3><p class="muted space">Datele tale se păstrează doar în acest browser. Salvează o copie înainte să schimbi telefonul sau să ștergi datele din browser.</p><button class="btn wide" onclick="backup()">Salvează o copie</button><button class="chip space" onclick="document.querySelector(&quot;#file&quot;).click()">Restabilește datele din fișier</button><input hidden type="file" id="file" accept=".json" onchange="restore(this.files[0])"><footer>Traducerea sinodală rusă · <a href="https://github.com/onlydotbible/rst/tree/00ae4ffbd7a4ac1fb70ebb941109439316e4f5c9/parsed66" target="_blank" rel="noopener">Only.Bible · RST66</a><button class="chip" onclick="sharePlan()">Telegram</button></footer></section>',
     )
   );
 }
@@ -1962,6 +1962,61 @@ function retry() {
   );
 }
 
+const emphasis = {
+  "3:8": ["пойдем в поле"],
+  "182:16": ["Если будешь слушать заповеди Господа, Бога твоего,"],
+  "201:59": [
+    "Феко, Ефрафа, иначе Вифлеем, Фагор, Етам, Кулон, Татами, Сорес, Карем, Галлим, Вефир и Манохо: одиннадцать городов с их селами.",
+  ],
+  "226:13": ["и прибьешь ее гвоздем, то я буду бессилен, как и прочие люди"],
+  "226:14": [
+    "И усыпила его Далида на коленях своих. И когда он уснул, взяла Далида семь кос головы его и воткала в ткань",
+  ],
+  "348:22": ["сыновей"],
+  "410:5": ["Зафоя"],
+  "410:10": ["Ваания"],
+  "718:5": ["спасение Божие"],
+  "936:18": ["ученикам"],
+  "944:20": ["Иисус"],
+  "1024:13": ["они пришли"],
+  "1028:13": ["святого"],
+  "1029:25": ["в Антиохию"],
+  "1032:34": ["А Иуда возвратился в Иерусалим."],
+  "1035:21": ["Акила же и Прискилла остались в Ефесе."],
+  "1043:23": ["Иудейскому"],
+  "1051:13": ["возлюбленные"],
+  "1052:25": ["не имея пастыря"],
+  "1053:12": ["чтобы истребить их с земли"],
+  "1054:3": ["мужеложству, скотоложству, помыслам"],
+  "1062:2": ["и духа заблуждения"],
+  "1063:12": ["Божия"],
+  "1066:16": ["нечестиво и беззаконно"],
+  "1066:19": ["от единства веры"],
+  "1081:9": ["Господи"],
+  "1115:4": ["Единородного"],
+  "1116:20": ["соблазны,"],
+  "1140:10": ["клеветников, скотоложников,"],
+  "1140:14": ["Иисуса Христа"],
+  "1153:2": ["сестре"],
+  "1154:3": ["престола"],
+  "1164:7": ["весь"],
+  "1164:11": ["будучи неплодна"],
+  "1164:31": ["и проводив их другим путем"],
+  "1164:32": ["других"],
+  "1165:20": ["или поражен стрелою"],
+  "1166:20": ["Христа"],
+  "1168:11": ["слышать"],
+  "1168:17": ["слышать"],
+  "1168:29": ["слышать"],
+};
+function classicText(c, n, t) {
+  let out = esc(t);
+  for (const word of emphasis[c + ":" + n] || []) {
+    const phrase = esc(word);
+    out = out.replace(phrase, () => "<i>" + phrase + "</i>");
+  }
+  return out;
+}
 function verses(c) {
   localStorage.setItem("b365.last", c);
   localStorage.setItem("b365.lastEdition", version);
@@ -1970,6 +2025,8 @@ function verses(c) {
   return Object.entries(texts[c])
     .filter(([n]) => !limits || (+n >= limits[0] && +n <= limits[1]))
     .map(([n, t]) => {
+      if (n === "0")
+        return '<div class="muted space"><i>' + esc(t) + "</i></div>";
       let m = marks[markKey(c, n)] || {};
       return (
         '<p id="v' +
@@ -1986,7 +2043,7 @@ function verses(c) {
         n +
         "</sup>" +
         (m.pin ? "⚑ " : "") +
-        esc(t) +
+        (version === "RST" ? classicText(c, n, t) : esc(t)) +
         (m.note ? " ✎" : "") +
         "</p>"
       );
@@ -2071,8 +2128,11 @@ function savedList(pins = false) {
               ')"><div class="grow"><b>' +
               (src === version ? "" : edition(src) + " · ") +
               ref(c) +
-              ":" +
-              n +
+              (n
+                ? ":" + n
+                : ":" +
+                  k.split(":").at(-1) +
+                  L(" (прежнее издание)", " (ediția anterioară)")) +
               "</b> " +
               (m.pin ? "⚑ " : "") +
               esc(m.note) +
@@ -2115,7 +2175,7 @@ async function compare(c, n) {
           else if (v === "RST")
             t = (
               await (
-                await fetch("text/" + Math.floor(dest / 100) + ".json")
+                await fetch("text/" + Math.floor(dest / 100) + ".json?v=rst66")
               ).json()
             )[dest % 100][verse];
           else {
@@ -2201,11 +2261,18 @@ async function findText() {
     } else
       for (let i = 0; i < 12 && a.length < 100; i++) {
         if (!out.isConnected || !modal.open) return;
-        let part = await (await fetch("text/" + i + ".json")).json();
+        let part = await (await fetch("text/" + i + ".json?v=rst66")).json();
         part.forEach((vers, j) =>
           Object.entries(vers).forEach(([n, t]) => {
             let c = i * 100 + j;
-            if (t.toLowerCase().includes(q) && a.length < 100)
+            if (
+              +n &&
+              t
+                .toLowerCase()
+                .replace(/\u0301/g, "")
+                .includes(q.replace(/\u0301/g, "")) &&
+              a.length < 100
+            )
               a.push(
                 '<button class="line" onclick="version=\'RST\';jump(' +
                   c +
